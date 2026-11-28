@@ -341,24 +341,19 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     namen.forEach((name, i) => {
       if (istZwei) {
-        if (i === 0) {
-          // Erster Name: dunkelblau, kleiner (wie Vorname)
-          ctx.fillStyle = '#003366';
-          ctx.font = `800 italic ${Math.round(H*0.069)}px Montserrat, Arial, sans-serif`;
-          ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
-          y += Math.round(H*0.062);
-        } else {
-          // Zweiter Name: Akzentfarbe, größer (wie Nachname)
-          ctx.fillStyle = akzentFarbe;
-          ctx.font = `900 italic ${Math.round(H*0.086)}px Montserrat, Arial, sans-serif`;
-          ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
-          y += Math.round(H*0.078);
-        }
+        // Beide Namen: gleiche Größe (Mittelwert aus Vorname/Nachname), gleicher Weight
+        // Erster: dunkelblau, Zweiter: Akzentfarbe
+        const zweiSz = Math.round(H*0.075);
+        ctx.fillStyle = i === 0 ? '#003366' : akzentFarbe;
+        ctx.font = `800 italic ${zweiSz}px Montserrat, Arial, sans-serif`;
+        ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
+        y += Math.round(zweiSz * 1.25);
+        if (i === 0) y += Math.round(H*0.008); // kleiner Abstand zwischen den Namen
       } else {
-        // Mehr als 2: abwechselnd dunkelblau / Akzentfarbe, gleiche Größe
+        // Mehr als 2: abwechselnd dunkelblau / Akzentfarbe, GLEICHE Größe + Weight
         const nameSz = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (namen.length * 1.3))));
         ctx.fillStyle = i % 2 === 0 ? '#003366' : akzentFarbe;
-        ctx.font = `${i % 2 === 0 ? '800' : '900'} italic ${nameSz}px Montserrat, Arial, sans-serif`;
+        ctx.font = `800 italic ${nameSz}px Montserrat, Arial, sans-serif`;
         ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
         y += Math.round(nameSz * 1.35);
       }
