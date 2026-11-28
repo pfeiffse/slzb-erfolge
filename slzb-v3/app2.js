@@ -11665,7 +11665,7 @@ async function loescheGespeicherteVeranstaltung(id) {
 }
 
 
-function avSpeichereWorkspace() {
+async function avSpeichereWorkspace() {
   // Daten aus Formular-Feldern lesen (falls noch kein Vorschau-Modal geöffnet war)
   let opts = window._avOptsBase;
   let athleten = window._avAthleten;
@@ -11716,7 +11716,7 @@ function avSpeichereWorkspace() {
     }))
   };
 
-  speichereVeranstaltung(daten);
+  await speichereVeranstaltung(daten);
   toast('✅ Veranstaltung gespeichert – unter "📋 Gespeicherte Veranstaltungen" abrufbar', 'success');
 }
 

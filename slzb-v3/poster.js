@@ -324,21 +324,43 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   }
 
   // Vorname (dunkelblau, groß, italic)
-  if (opts.vorname) {
-    ctx.fillStyle = '#003366';
-    ctx.font = `800 italic ${Math.round(H*0.069)}px Montserrat, Arial, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText(opts.vorname.toUpperCase(), cx, y, cardW-cardPad*2);
-    y += Math.round(H*0.062);
-  }
+  // Namen-Rendering: Einzelperson = Vorname klein + Nachname groß/farbig
+  // Mehrere Personen (& oder ,) = alle gleichberechtigt, gleiche Größe
+  const vollName = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
+  const istMehrerePersonen = vollName.includes(' & ') || vollName.includes(', ') ||
+    (opts.titel && (opts.titel.includes(' & ') || opts.titel.includes(', ')));
 
-  // Nachname (akzentfarbe, größer, italic)
-  if (opts.nachname) {
-    ctx.fillStyle = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
-    ctx.font = `900 italic ${Math.round(H*0.086)}px Montserrat, Arial, sans-serif`;
+  if (istMehrerePersonen) {
+    // Mehrere Athleten: alle Namen gleichberechtigt, mittelgroß, weiß
+    const nameText = vollName || opts.titel || '';
+    // Aufteilen bei & oder ,
+    const namen = nameText.split(/\s*[&,]\s*/).map(n => n.trim()).filter(Boolean);
+    const nameSz = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.048), Math.floor((H*0.18) / (namen.length * 1.3))));
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 italic ${nameSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText(opts.nachname.toUpperCase(), cx, y, cardW-cardPad*2);
-    y += Math.round(H*0.078);
+    namen.forEach(name => {
+      ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
+      y += Math.round(nameSz * 1.3);
+    });
+    y += Math.round(H*0.010);
+  } else {
+    // Einzelperson: Vorname klein + Nachname groß/farbig
+    if (opts.vorname) {
+      ctx.fillStyle = '#003366';
+      ctx.font = `800 italic ${Math.round(H*0.069)}px Montserrat, Arial, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(opts.vorname.toUpperCase(), cx, y, cardW-cardPad*2);
+      y += Math.round(H*0.062);
+    }
+    // Nachname (akzentfarbe, größer, italic)
+    if (opts.nachname) {
+      ctx.fillStyle = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
+      ctx.font = `900 italic ${Math.round(H*0.086)}px Montserrat, Arial, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(opts.nachname.toUpperCase(), cx, y, cardW-cardPad*2);
+      y += Math.round(H*0.078);
+    }
   }
 
   // Wenn kein Vor/Nachname: Titel zweizeilig
