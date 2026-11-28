@@ -393,16 +393,21 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   y += Math.round(H*0.012);
 
   // Info-Row: Professionelles Medaillen-Badge + Wettbewerb
-  if (opts.platz || opts.wettbewerb) {
-    const autoMedaille = opts.platz===1?'Gold':opts.platz===2?'Silber':opts.platz===3?'Bronze':null;
+  // Medaille als Platz-Fallback: Gold=1, Silber=2, Bronze=3
+  const _platzAusMedaille = !opts.platz && opts.medaille && opts.medaille!=='keine'
+    ? (opts.medaille==='Gold'?1:opts.medaille==='Silber'?2:opts.medaille==='Bronze'?3:null)
+    : null;
+  const _platzEffektiv = opts.platz || _platzAusMedaille;
+  if (_platzEffektiv || opts.wettbewerb) {
+    const autoMedaille = _platzEffektiv===1?'Gold':_platzEffektiv===2?'Silber':_platzEffektiv===3?'Bronze':null;
     const mColor = (opts.medaille && opts.medaille!=='keine') ? medailleColor(opts.medaille) : autoMedaille ? medailleColor(autoMedaille) : '#efc54d';
-    const medalEmoji = opts.platz===1?'🥇':opts.platz===2?'🥈':opts.platz===3?'🥉':null;
+    const medalEmoji = _platzEffektiv===1?'🥇':_platzEffektiv===2?'🥈':_platzEffektiv===3?'🥉':null;
 
-    if (opts.platz) {
+    if (_platzEffektiv) {
       // Kompaktes Badge: nur Emoji + Zahl, zentriert
       const badgeSz = Math.round(H*0.032);
       const badgeH = Math.round(H*0.055);
-      const platzStr = `${opts.platz}. Platz`;
+      const platzStr = `${_platzEffektiv}. Platz`;
       ctx.font=`bold ${badgeSz}px Montserrat, Arial, sans-serif`;
       const platzW = ctx.measureText(platzStr).width;
       const emojiW = medalEmoji ? badgeSz * 1.3 : 0;
@@ -411,9 +416,9 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
 
       // Verlauf je nach Medaille
       const grad = ctx.createLinearGradient(badgeX, y, badgeX, y+badgeH);
-      if (opts.platz===1||autoMedaille==='Gold') { grad.addColorStop(0,'#FFD700'); grad.addColorStop(0.5,'#FFC200'); grad.addColorStop(1,'#B8860B'); }
-      else if (opts.platz===2||autoMedaille==='Silber') { grad.addColorStop(0,'#E8E8E8'); grad.addColorStop(0.5,'#C8C8C8'); grad.addColorStop(1,'#909090'); }
-      else if (opts.platz===3||autoMedaille==='Bronze') { grad.addColorStop(0,'#CD7F32'); grad.addColorStop(0.5,'#B87333'); grad.addColorStop(1,'#8B4513'); }
+      if (_platzEffektiv===1||autoMedaille==='Gold') { grad.addColorStop(0,'#FFD700'); grad.addColorStop(0.5,'#FFC200'); grad.addColorStop(1,'#B8860B'); }
+      else if (_platzEffektiv===2||autoMedaille==='Silber') { grad.addColorStop(0,'#E8E8E8'); grad.addColorStop(0.5,'#C8C8C8'); grad.addColorStop(1,'#909090'); }
+      else if (_platzEffektiv===3||autoMedaille==='Bronze') { grad.addColorStop(0,'#CD7F32'); grad.addColorStop(0.5,'#B87333'); grad.addColorStop(1,'#8B4513'); }
       else { grad.addColorStop(0,mColor); grad.addColorStop(1,mColor); }
 
       ctx.fillStyle=grad; slzbRoundRect(ctx,badgeX,y,badgeW,badgeH,badgeH/2); ctx.fill();
@@ -706,14 +711,23 @@ async function zeichnePosterLandscape(ctx, e, bild, meta) {
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   // Athletenname: aus beteiligte oder Titel
-  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
-  const teile = _ath ? _ath.trim().split(' ') : [];
-  const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
-  const nachname = teile.length>0 ? teile[teile.length-1] : '';
+  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(' & ');
+  const _istMehrere = _ath.includes(' & ') || _ath.includes(', ');
+  let vorname = '', nachname = '';
+  if (_istMehrere) {
+    // Mehrere Athleten: vorname = gesamter String, nachname leer
+    // zeichneSlzbKarte erkennt & und stellt gleichberechtigt dar
+    vorname = _ath;
+    nachname = '';
+  } else {
+    const teile = _ath ? _ath.trim().split(' ') : [];
+    vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
+    nachname = teile.length>0 ? teile[teile.length-1] : '';
+  }
   zeichneSlzbKarte(ctx, W, H, {
     subtitle: sportart,
     vorname: vorname || null, nachname: nachname || null,
-    titel: null,
+    titel: _ath ? null : titel,
     platz, medaille,
     zusatz: e.disziplin||null,
     wettbewerb: e.wettbewerbText,
@@ -740,9 +754,15 @@ async function zeichnePosterPortrait(ctx, e, bild, meta) {
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   // Athletenname: aus beteiligte oder Titel
   const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
-  const teile = _ath ? _ath.trim().split(' ') : [];
-  const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
-  const nachname = teile.length>0 ? teile[teile.length-1] : '';
+  const _istMehrereAth = _ath.includes(' & ') || _ath.includes(', ');
+  let vorname, nachname;
+  if (_istMehrereAth) {
+    vorname = _ath; nachname = '';
+  } else {
+    const teile = _ath ? _ath.trim().split(' ') : [];
+    vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
+    nachname = teile.length>0 ? teile[teile.length-1] : '';
+  }
   zeichneSlzbKarte(ctx, W, H, {
     subtitle: sportart,
     vorname: vorname || null, nachname: nachname || null,
@@ -775,9 +795,15 @@ async function zeichnePosterKeinBild(ctx, e) {
 
   // Athletenname: aus beteiligte oder Titel
   const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
-  const teile = _ath ? _ath.trim().split(' ') : [];
-  const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
-  const nachname = teile.length>0 ? teile[teile.length-1] : '';
+  const _istMehrereAth = _ath.includes(' & ') || _ath.includes(', ');
+  let vorname, nachname;
+  if (_istMehrereAth) {
+    vorname = _ath; nachname = '';
+  } else {
+    const teile = _ath ? _ath.trim().split(' ') : [];
+    vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
+    nachname = teile.length>0 ? teile[teile.length-1] : '';
+  }
 
   zeichneSlzbKarte(ctx, W, H, {
     subtitle: sportart,
