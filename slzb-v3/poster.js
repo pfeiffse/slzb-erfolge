@@ -331,17 +331,37 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     (opts.titel && (opts.titel.includes(' & ') || opts.titel.includes(', ')));
 
   if (istMehrerePersonen) {
-    // Mehrere Athleten: alle Namen gleichberechtigt, mittelgroß, weiß
+    // Mehrere Athleten: abwechselnd dunkelblau und Akzentfarbe (wie Vorname/Nachname)
     const nameText = vollName || opts.titel || '';
-    // Aufteilen bei & oder ,
     const namen = nameText.split(/\s*[&,]\s*/).map(n => n.trim()).filter(Boolean);
-    const nameSz = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.048), Math.floor((H*0.18) / (namen.length * 1.3))));
-    ctx.fillStyle = '#fff';
-    ctx.font = `800 italic ${nameSz}px Montserrat, Arial, sans-serif`;
+    const akzentFarbe = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
+    // Schriftgröße: erster Name etwas kleiner (wie Vorname), zweiter größer (wie Nachname)
+    // Bei mehr als 2: alle gleich groß
+    const istZwei = namen.length === 2;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    namen.forEach(name => {
-      ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
-      y += Math.round(nameSz * 1.3);
+    namen.forEach((name, i) => {
+      if (istZwei) {
+        if (i === 0) {
+          // Erster Name: dunkelblau, kleiner (wie Vorname)
+          ctx.fillStyle = '#003366';
+          ctx.font = `800 italic ${Math.round(H*0.069)}px Montserrat, Arial, sans-serif`;
+          ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
+          y += Math.round(H*0.062);
+        } else {
+          // Zweiter Name: Akzentfarbe, größer (wie Nachname)
+          ctx.fillStyle = akzentFarbe;
+          ctx.font = `900 italic ${Math.round(H*0.086)}px Montserrat, Arial, sans-serif`;
+          ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
+          y += Math.round(H*0.078);
+        }
+      } else {
+        // Mehr als 2: abwechselnd dunkelblau / Akzentfarbe, gleiche Größe
+        const nameSz = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (namen.length * 1.3))));
+        ctx.fillStyle = i % 2 === 0 ? '#003366' : akzentFarbe;
+        ctx.font = `${i % 2 === 0 ? '800' : '900'} italic ${nameSz}px Montserrat, Arial, sans-serif`;
+        ctx.fillText(name.toUpperCase(), cx, y, cardW-cardPad*2);
+        y += Math.round(nameSz * 1.35);
+      }
     });
     y += Math.round(H*0.010);
   } else {
