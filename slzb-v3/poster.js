@@ -260,15 +260,34 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   // ── Inhaltshöhe vorab berechnen (für dynamische Kartenhöhe) ──
   let _contentH = Math.round(H*0.045); // oberer Innenabstand
   if (opts.subtitle) _contentH += Math.round(H*0.030);
-  if (opts.vorname)  _contentH += Math.round(H*0.062);
-  if (opts.nachname) _contentH += Math.round(H*0.078);
+  // Höhenberechnung für Namen (Einzel oder mehrere Athleten)
+  const _vollNameH = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
+  const _istMehrereH = _vollNameH.includes(' & ') || _vollNameH.includes(', ');
+  if (_istMehrereH) {
+    const _namenH = _vollNameH.split(/\s*[&,]\s*/).filter(Boolean);
+    const _istZweiH = _namenH.length === 2;
+    if (_istZweiH) {
+      // 2 Athleten: 2 × 0.075 × 1.25 + kleiner Abstand
+      _contentH += Math.round(H*0.075) * 2 * 1.25 + Math.round(H*0.008);
+    } else {
+      // 3+ Athleten: nameSz × 1.35 × anzahl
+      const _nameSzH = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (_namenH.length * 1.3))));
+      _contentH += _namenH.length * Math.round(_nameSzH * 1.35) + Math.round(H*0.010);
+    }
+  } else {
+    if (opts.vorname)  _contentH += Math.round(H*0.062);
+    if (opts.nachname) _contentH += Math.round(H*0.078);
+  }
   if (!opts.vorname && !opts.nachname && opts.titel) {
     const _w = opts.titel.toUpperCase().split(' ');
     const _zeilen = _w.length>3 ? 2 : 1;
     _contentH += _zeilen * (Math.round(H*0.072) + 8);
   }
   _contentH += Math.round(H*0.012); // Abstand vor Oval
-  if (opts.platz || opts.wettbewerb) _contentH += Math.round(H*0.047) + Math.round(H*0.020);
+  // Medaille-Fallback für Höhenberechnung
+  const _platzAusMedailleH = !opts.platz && opts.medaille && opts.medaille!=='keine'
+    ? (opts.medaille==='Gold'?1:opts.medaille==='Silber'?2:opts.medaille==='Bronze'?3:null) : null;
+  if (opts.platz || _platzAusMedailleH || opts.wettbewerb) _contentH += Math.round(H*0.047) + Math.round(H*0.020);
   if (opts.zusatz) _contentH += Math.round(H*0.020);
   if (opts.ergebnis) {
     const _ergZeilen = String(opts.ergebnis).includes(' | ')
