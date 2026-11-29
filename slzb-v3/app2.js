@@ -11915,14 +11915,33 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   const v = _wsListe.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
-  // Lade alle Meldungen des Athleten bei dieser Veranstaltung
-  const { data: meldungen } = await Backend.client
+  // Lade alle Meldungen dieser Veranstaltung (nach Wettbewerbsname)
+  // Methode 1: Nach Wettbewerbsname suchen
+  const veranstaltungsWort = v.veranstaltung.split(' ').find(w => w.length > 3) || v.veranstaltung;
+  const { data: alleMeldungen } = await Backend.client
+    .from('achievements')
+    .select('id,title,placement,medal,result_text,sport_id,event_date,achievement_participants(participant_role)')
+    .ilike('title', `%${veranstaltungsWort}%`)
+    .is('deleted_at', null)
+    .order('event_date', { ascending: false })
+    .limit(30);
+
+  // Methode 2: Nach Athletenname in Beteiligten suchen
+  const { data: athletMeldungen } = await Backend.client
     .from('achievements')
     .select('id,title,placement,medal,result_text,sport_id,event_date,achievement_participants!inner(participant_role)')
     .ilike('achievement_participants.participant_role', `%${athletName.split(' ')[0]}%`)
     .is('deleted_at', null)
     .order('event_date', { ascending: false })
-    .limit(10);
+    .limit(20);
+
+  // Kombiniere und dedupliziere
+  const alleIds = new Set();
+  const meldungen = [...(alleMeldungen||[]), ...(athletMeldungen||[])].filter(m => {
+    if (alleIds.has(m.id)) return false;
+    alleIds.add(m.id);
+    return true;
+  });
 
   const erfolge = (meldungen||[]).map(m => {
     const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
@@ -12071,7 +12090,7 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
               <div style="font-weight:700;font-size:.95rem">👤 ${esc(athlet)}</div>
               <div style="display:flex;gap:6px">
-                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" onclick=\"erstelleAthletenZusammenfassungPoster(this.dataset.athlet,this.dataset.vid)\">
+                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" onclick=\"zeigeZusammenfassungsAusgaben(this.dataset.athlet,this.dataset.vid)\">
                   🖼️ Poster
                 </button>
               </div>
