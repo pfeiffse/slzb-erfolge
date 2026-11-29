@@ -1,4 +1,9 @@
 
+// ── Workspace-Cache (global, vor allen Funktionen) ───────────────────────────
+let _wsCache = null;
+let _wsCacheTime = 0;
+
+
 // ── Modal-Schutz vor versehentlichem Außen-Klick ─────────────────────────────
 // Für Formular-Modals: kein Schließen bei Außen-Klick, stattdessen Wackeln
 function schutzeModalVorAussenklick(overlay, modal) {
@@ -9094,7 +9099,7 @@ async function speichereVoting(status) {
             .from('achievement-media')
             .upload(pfad, file, { contentType: file.type, upsert: true });
           if (!upErr) {
-            const { data: urlData } = Backend.client.storage.from('achievement-mediarts').getPublicUrl(pfad);
+            const { data: urlData } = Backend.client.storage.from('achievement-media').getPublicUrl(pfad);
             bildUrl = urlData?.publicUrl || null;
           } else { console.warn('Bild-Upload:', upErr.message); }
         } catch(imgErr) { console.warn('Bild-Upload:', imgErr.message); }
@@ -11699,16 +11704,13 @@ async function euErstellePoster(veranstaltungsId, mitMeldung) {
 }
 
 // ── Veranstaltungs-Workspace: Supabase + localStorage Fallback ───────────────
-// Cache für schnellen Zugriff
-let _wsCache = null;
-let _wsCacheTime = 0;
-
 function ladeGespeicherteVeranstaltungen() {
   // Synchroner Zugriff: gibt Cache oder localStorage zurück
   // Async-Version: ladeGespeicherteVeranstaltungenAsync()
-  if (_wsCache && (Date.now() - _wsCacheTime) < 30000) return _wsCache;
-  const lokal = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
-  return lokal;
+  try {
+    if (_wsCache && (Date.now() - _wsCacheTime) < 30000) return _wsCache;
+  } catch(e) { /* _wsCache noch nicht initialisiert */ }
+  return JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
 }
 
 async function ladeGespeicherteVeranstaltungenAsync() {
