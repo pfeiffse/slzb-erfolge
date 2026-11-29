@@ -141,6 +141,174 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* ── Moderne Uhr (groß, prominent) ──────────────────────────── */
+  #uhr-overlay {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    z-index: 25;
+    text-align: right;
+    pointer-events: none;
+    text-shadow: 0 2px 8px rgba(0,0,0,.6);
+  }
+  #uhr-zeit {
+    font-size: 2.8rem;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+  }
+  #uhr-datum {
+    font-size: .78rem;
+    color: rgba(255,255,255,.65);
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ── Nächste Veranstaltung Banner ────────────────────────────── */
+  #naechste-veranstaltung {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 44px;
+    background: linear-gradient(135deg, #003366, #001F4D);
+    border-bottom: 2px solid #E2001A;
+    display: none;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 20;
+  }
+  #naechste-veranstaltung.sichtbar { display: flex; }
+  .nv-label {
+    background: #E2001A;
+    color: #fff;
+    font-size: .65rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .nv-text {
+    color: #fff;
+    font-size: .82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nv-datum {
+    color: rgba(255,255,255,.55);
+    font-size: .75rem;
+    white-space: nowrap;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  /* ── Verbesserter Erfolgs-Overlay ────────────────────────────── */
+  #erfolg-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top,
+      rgba(0,0,0,.97) 0%,
+      rgba(0,0,0,.85) 40%,
+      rgba(0,0,0,.4) 70%,
+      transparent 100%);
+    padding: 24px 28px 20px;
+    z-index: 15;
+    transform: translateY(100%);
+    transition: transform .6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+    border-top: 2px solid rgba(226,0,26,.4);
+  }
+  #erfolg-overlay.sichtbar {
+    transform: translateY(0);
+  }
+  .eo-sportart {
+    color: #E2001A;
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .eo-sportart::before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 2px;
+    background: #E2001A;
+    border-radius: 1px;
+  }
+  .eo-titel {
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.2;
+    margin-bottom: 10px;
+    text-shadow: 0 2px 8px rgba(0,0,0,.5);
+  }
+  .eo-details {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .eo-badge {
+    background: linear-gradient(135deg, #C9A227, #B8860B);
+    color: #000;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: .8rem;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(201,162,39,.4);
+  }
+  .eo-badge.silber {
+    background: linear-gradient(135deg, #C8C8C8, #909090);
+    box-shadow: 0 2px 8px rgba(200,200,200,.3);
+  }
+  .eo-badge.bronze {
+    background: linear-gradient(135deg, #CD7F32, #8B4513);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(205,127,50,.3);
+  }
+  .eo-athlet {
+    color: rgba(255,255,255,.85);
+    font-size: .88rem;
+    font-weight: 600;
+  }
+  .eo-datum {
+    color: rgba(255,255,255,.45);
+    font-size: .75rem;
+    margin-left: auto;
+  }
+  .eo-wettbewerb {
+    color: rgba(255,255,255,.55);
+    font-size: .78rem;
+    font-style: italic;
+  }
+
+  /* ── Animierter Übergang ─────────────────────────────────────── */
+  @keyframes overlay-pulse {
+    0%, 100% { border-top-color: rgba(226,0,26,.4); }
+    50%       { border-top-color: rgba(226,0,26,.8); }
+  }
+  #erfolg-overlay.sichtbar {
+    animation: overlay-pulse 3s ease-in-out infinite;
+  }
+
+  /* ── VP-Panel: Nächste-Veranstaltung Platz lassen ────────────── */
+  #panel-diashow { position: relative; }
+
   /* ── Erfolgs-Overlay im Diashow-Panel ─────────────────────── */
   #erfolg-overlay {
     position: absolute;
@@ -703,11 +871,13 @@ function starteAnzeige() {
   starteZeitplanTimer();
 
   // Uhr starten
-  setInterval(aktualisiereUhr, 1000);
-  aktualisiereUhr();
+  setInterval(aktualisiereModerneUhr, 1000);
+  aktualisiereModerneUhr();
 
   // VP-Skalierung initialisieren
   setTimeout(aktualisiereVplanSkalierung, 500);
+  // Nächste Veranstaltung laden
+  setTimeout(ladeNaechsteVeranstaltung, 1000);
   // Erfolgs-Overlay laden und starten
   ladeOverlayErfolge().then(() => starteErfolgsOverlay());
 
@@ -1090,6 +1260,142 @@ function stoppeErfolgsOverlay() {
   if (_overlayTimer) { clearInterval(_overlayTimer); _overlayTimer = null; }
   const overlay = document.getElementById('erfolg-overlay');
   if (overlay) overlay.classList.remove('sichtbar');
+}
+
+
+// ── Moderne Uhr (groß, prominent) ────────────────────────────────────────────
+function aktualisiereModerneUhr() {
+  const jetzt = new Date();
+  const zeitEl = document.getElementById('uhr-zeit');
+  const datumEl = document.getElementById('uhr-datum');
+  if (zeitEl) {
+    zeitEl.textContent = jetzt.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+  }
+  if (datumEl) {
+    const tagNamen = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+    const monatNamen = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+    datumEl.textContent = `${tagNamen[jetzt.getDay()]}, ${jetzt.getDate()}. ${monatNamen[jetzt.getMonth()]} ${jetzt.getFullYear()}`;
+  }
+}
+
+// ── Nächste Veranstaltung Banner ──────────────────────────────────────────────
+async function ladeNaechsteVeranstaltung() {
+  try {
+    const cfg = window.SLZB_CONFIG || {};
+    if (!cfg.supabaseUrl) return;
+    const sb = window.supabase?.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    if (!sb) return;
+
+    const heute = new Date().toISOString().slice(0,10);
+    const { data } = await sb.from('kalender_eintraege')
+      .select('datum,veranstaltung,sportart,ort,prioritaet')
+      .gte('datum', heute)
+      .in('prioritaet', [1, 2])
+      .order('datum')
+      .limit(1);
+
+    // Auch SLZB_TERMINE prüfen
+    let naechste = data?.[0] || null;
+    if (typeof SLZB_TERMINE !== 'undefined') {
+      const slzbNaechste = SLZB_TERMINE
+        .filter(t => t.datum >= heute && (t.prioritaet === 1 || t.prioritaet === 2))
+        .sort((a,b) => a.datum.localeCompare(b.datum))[0];
+      if (slzbNaechste && (!naechste || slzbNaechste.datum < naechste.datum)) {
+        naechste = slzbNaechste;
+      }
+    }
+
+    if (!naechste) return;
+
+    const banner = document.getElementById('naechste-veranstaltung');
+    const textEl = document.getElementById('nv-text');
+    const datumEl = document.getElementById('nv-datum');
+
+    if (banner && textEl && datumEl) {
+      const d = new Date(naechste.datum);
+      const tagNamen = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+      const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+      const datumStr = `${tagNamen[d.getDay()]} ${d.getDate()}. ${monatNamen[d.getMonth()]}`;
+
+      // Tage bis zur Veranstaltung
+      const heute2 = new Date(); heute2.setHours(0,0,0,0);
+      const diff = Math.round((d - heute2) / (1000*60*60*24));
+      const diffStr = diff === 0 ? 'HEUTE' : diff === 1 ? 'MORGEN' : `in ${diff} Tagen`;
+
+      textEl.textContent = `${naechste.sportart ? naechste.sportart + ' · ' : ''}${naechste.veranstaltung}${naechste.ort ? ' · ' + naechste.ort : ''}`;
+      datumEl.textContent = `${datumStr} · ${diffStr}`;
+      banner.classList.add('sichtbar');
+
+      // Diashow-Panel: Platz für Banner lassen
+      const frame = document.getElementById('diashow-frame');
+      if (frame) frame.style.marginTop = '44px';
+    }
+  } catch(e) {
+    console.warn('[Nächste Veranstaltung]', e.message);
+  }
+}
+
+// ── Animierter Overlay-Übergang ───────────────────────────────────────────────
+// Verbesserte Version mit sanfterem Übergang
+function zeigeNaechstenErfolgAnimiert() {
+  if (!_overlayErfolge.length) return;
+
+  const overlay = document.getElementById('erfolg-overlay');
+  if (!overlay) return;
+
+  // Erst ausblenden wenn sichtbar
+  if (_overlayVisible) {
+    overlay.classList.remove('sichtbar');
+    setTimeout(() => {
+      _overlayIdx = (_overlayIdx + 1) % _overlayErfolge.length;
+      _befuelleOverlay(_overlayErfolge[_overlayIdx]);
+      setTimeout(() => {
+        overlay.classList.add('sichtbar');
+        _overlayVisible = true;
+      }, 200);
+    }, 400);
+  } else {
+    _befuelleOverlay(_overlayErfolge[_overlayIdx % _overlayErfolge.length]);
+    _overlayIdx++;
+    overlay.classList.add('sichtbar');
+    _overlayVisible = true;
+  }
+}
+
+function _befuelleOverlay(e) {
+  const sportEl = document.getElementById('eo-sportart');
+  const titelEl = document.getElementById('eo-titel');
+  const badgeEl = document.getElementById('eo-badge');
+  const athletEl = document.getElementById('eo-athlet');
+  const wbEl = document.getElementById('eo-wettbewerb');
+  const datumEl = document.getElementById('eo-datum');
+
+  const meldungsTyp = e.report_type || '';
+  const sportLabel = e.sport_id ||
+    (meldungsTyp === 'Schulnachricht' ? '📰 Schulnachricht' :
+     meldungsTyp === 'Jubiläum' ? '🎉 Jubiläum' :
+     meldungsTyp === 'Countdown' ? '⏳ Countdown' : '');
+  if (sportEl) sportEl.textContent = sportLabel;
+  if (titelEl) titelEl.textContent = e.title || '';
+
+  const mi = {Gold:'🥇 Gold',Silber:'🥈 Silber',Bronze:'🥉 Bronze'};
+  const platz = e.placement ? e.placement + '. Platz' : '';
+  const medaille = e.medal && e.medal !== 'keine' ? mi[e.medal] || '' : '';
+  if (badgeEl) {
+    badgeEl.textContent = medaille || platz || '';
+    badgeEl.className = 'eo-badge' + (e.medal==='Silber'?' silber':e.medal==='Bronze'?' bronze':'');
+    badgeEl.style.display = (medaille || platz) ? '' : 'none';
+  }
+
+  const athleten = (e.achievement_participants||[])
+    .map(b => b.participant_role).filter(Boolean).join(', ');
+  if (athletEl) athletEl.textContent = athleten ? '👤 ' + athleten : '';
+
+  if (datumEl && e.event_date) {
+    const d = new Date(e.event_date);
+    const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+    datumEl.textContent = `${d.getDate()}. ${monatNamen[d.getMonth()]} ${d.getFullYear()}`;
+  }
 }
 
 function toggleVpScroll() {
@@ -1838,6 +2144,19 @@ if (params.get('autostart') === '1') {
 <div id="layout" style="display:none">
   <!-- Diashow -->
   <div id="panel-diashow">
+    <!-- Prominente Uhr oben rechts -->
+    <div id="uhr-overlay">
+      <div id="uhr-zeit">00:00</div>
+      <div id="uhr-datum"></div>
+    </div>
+
+    <!-- Nächste Veranstaltung Banner -->
+    <div id="naechste-veranstaltung">
+      <span class="nv-label">📅 Nächstes Event</span>
+      <span class="nv-text" id="nv-text">–</span>
+      <span class="nv-datum" id="nv-datum"></span>
+    </div>
+
     <iframe id="diashow-frame"
       src="diashow.html?autostart=1"
       allow="autoplay; fullscreen"
