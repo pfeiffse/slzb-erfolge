@@ -11915,15 +11915,19 @@ async function zeigeVeranstaltungsVorlagen() {
 async function zeigeZusammenfassungA3() {
   const e = window._zsErfolg;
   if (!e) return;
-  // Öffne A3-Modal direkt mit dem fakeErfolg
+  // Nutze den bestehenden A3-Vorschau-Mechanismus
+  // Setze das fakeErfolg als aktiven Erfolg und öffne das Modal
+  window._a3Erfolg = e;
   toast('⏳ A3-Ausgabe wird vorbereitet...', 'info');
   try {
-    // Erstelle temporären Canvas
+    // Erstelle Canvas und zeichne direkt
     const W = 1587, H = 1123;
     const canvas = document.createElement('canvas');
+    canvas.id = '__zs_a3_canvas';
     canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    // Lade Bild wenn vorhanden
+    canvas.style.cssText = 'display:none';
+    document.body.appendChild(canvas);
+
     let bild = null;
     if (e.bilder?.[0]?.signedUrl) {
       bild = await new Promise(res => {
@@ -11932,25 +11936,39 @@ async function zeigeZusammenfassungA3() {
         img.src = e.bilder[0].signedUrl;
       });
     }
+
     if (bild) await zeichneA3Portrait(canvas, e, bild, null);
     else await zeichneA3KeinBild(canvas, e);
+
+    canvas.remove();
+
     // Download
     const a = document.createElement('a');
-    a.download = `SLZB_Zusammenfassung_${(e.athletenName||'').replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.png`;
+    const athletStr = (e.athletenName||e.titel||'').replace(/\s+/g,'_').slice(0,30);
+    a.download = `SLZB_A3_${athletStr}_${new Date().toISOString().slice(0,10)}.png`;
     canvas.toBlob(blob => { a.href = URL.createObjectURL(blob); a.click(); }, 'image/png');
     toast('✅ A3-Poster heruntergeladen!', 'success');
-  } catch(err) { toast('Fehler: ' + err.message, 'danger'); }
+  } catch(err) {
+    console.error('[ZS A3]', err);
+    toast('Fehler: ' + err.message, 'danger');
+  }
 }
 
 async function zeigeZusammenfassungSocial() {
   const e = window._zsErfolg;
   if (!e) return;
+  // Öffne das normale Social-Modal mit dem fakeErfolg
+  // Setze fakeErfolg als aktiven Erfolg
+  window._smErfolg = e;
   toast('⏳ Social-Media-Ausgabe wird vorbereitet...', 'info');
   try {
     const W = 1080, H = 1080;
     const canvas = document.createElement('canvas');
+    canvas.id = '__zs_social_canvas';
     canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    canvas.style.cssText = 'display:none';
+    document.body.appendChild(canvas);
+
     let bild = null;
     if (e.bilder?.[0]?.signedUrl) {
       bild = await new Promise(res => {
@@ -11959,17 +11977,27 @@ async function zeigeZusammenfassungSocial() {
         img.src = e.bilder[0].signedUrl;
       });
     }
-    await zeichneSocialFormat('__temp__', e, 'beitrag');
-    // Nutze den Social-Canvas
-    const socialCanvas = document.getElementById('social-canvas') || canvas;
+
+    // Zeichne direkt
+    const ctx = canvas.getContext('2d');
+    if (bild) await zeichnePosterPortrait(ctx, e, bild, null);
+    else await zeichnePosterKeinBild(ctx, e);
+
+    canvas.remove();
+
     const a = document.createElement('a');
-    a.download = `SLZB_Social_${(e.athletenName||'').replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.png`;
-    socialCanvas.toBlob(blob => { a.href = URL.createObjectURL(blob); a.click(); }, 'image/png');
+    const athletStr = (e.athletenName||e.titel||'').replace(/\s+/g,'_').slice(0,30);
+    a.download = `SLZB_Social_${athletStr}_${new Date().toISOString().slice(0,10)}.png`;
+    canvas.toBlob(blob => { a.href = URL.createObjectURL(blob); a.click(); }, 'image/png');
     toast('✅ Social-Media-Poster heruntergeladen!', 'success');
   } catch(err) {
-    // Fallback: Öffne normales Social-Modal mit erstem echten Erfolg
-    toast('Öffne Social-Media-Modal...', 'info');
-    if (window._zsEchteIds?.length) zeigeSocialModal(window._zsEchteIds[0]);
+    console.error('[ZS Social]', err);
+    // Fallback: echte Meldung öffnen
+    if (window._zsEchteIds?.length) {
+      zeigeSocialModal(window._zsEchteIds[0]);
+    } else {
+      toast('Fehler: ' + err.message, 'danger');
+    }
   }
 }
 
@@ -12011,14 +12039,33 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
   // Kombiniere und dedupliziere
   const alleIds = new Set();
-  const meldungen = [...(alleMeldungen||[]), ...(athletMeldungen||[])].filter(m => {
+  const alleMeldungenKombiniert = [...(alleMeldungen||[]), ...(athletMeldungen||[])].filter(m => {
     if (alleIds.has(m.id)) return false;
     alleIds.add(m.id);
     return true;
   });
 
+  // Filtere nach dem spezifischen Athleten
+  // Eine Meldung gehört zum Athleten wenn:
+  // 1. Sein Name in achievement_participants.participant_role vorkommt, ODER
+  // 2. Es eine Teamerfolg-Meldung ist wo er dabei ist
+  const athletVorname = athletName.split(' ')[0].toLowerCase();
+  const athletNachname = athletName.split(' ').slice(-1)[0].toLowerCase();
+
+  const meldungen = alleMeldungenKombiniert.filter(m => {
+    const beteiligte = (m.achievement_participants||[]).map(b => (b.participant_role||'').toLowerCase());
+    // Prüfe ob Athlet in Beteiligten vorkommt
+    return beteiligte.some(b => 
+      b.includes(athletVorname) || b.includes(athletNachname) ||
+      athletName.toLowerCase().split(' ').some(teil => b.includes(teil))
+    );
+  });
+
+  // Wenn keine gefilterten Meldungen: alle nehmen (Fallback)
+  const meldungenFinal = meldungen.length > 0 ? meldungen : alleMeldungenKombiniert.slice(0, 5);
+
   // Erfolge strukturiert aufbauen
-  const erfolge = (meldungen||[]).map(m => {
+  const erfolge = (meldungenFinal||[]).map(m => {
     const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
     const platz = m.placement ? m.placement + '. Platz' : '';
     const medaille = m.medal && m.medal !== 'keine' ? mi[m.medal] || '' : '';
@@ -12026,12 +12073,12 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   }).filter(Boolean).slice(0, 8);
 
   // Beste Platzierung ermitteln
-  const bestePlatz = Math.min(...(meldungen||[]).map(m => m.placement||99).filter(p => p < 99));
+  const bestePlatz = Math.min(...(meldungenFinal||[]).map(m => m.placement||99).filter(p => p < 99));
   const besteMedaille = bestePlatz===1?'Gold':bestePlatz===2?'Silber':bestePlatz===3?'Bronze':'keine';
 
   // Bilder aus echten Meldungen laden (Signed URLs)
   let alleBilder = [];
-  for (const m of (meldungen||[]).slice(0, 3)) {
+  for (const m of (meldungenFinal||[]).slice(0, 3)) {
     try {
       const { data: mediaDaten } = await Backend.client
         .from('achievement_media')
@@ -12058,7 +12105,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
   // Alle Beteiligten aus allen Meldungen sammeln
   const alleBeteiligte = new Map();
-  for (const m of (meldungen||[])) {
+  for (const m of (meldungenFinal||[])) {
     for (const b of (m.achievement_participants||[])) {
       const name = b.participant_role;
       if (name && !alleBeteiligte.has(name)) {
@@ -12072,7 +12119,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   }
 
   // Datum aus erster Meldung
-  const ersteMeldung = meldungen?.[0];
+  const ersteMeldung = meldungenFinal?.[0];
   const datum = ersteMeldung?.event_date || new Date().toISOString().slice(0, 10);
 
   // Erstelle ein vollständiges Erfolg-Objekt für die Ausgaben-Funktionen
@@ -12091,7 +12138,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
     athletenName: athletName,
     // Für Poster-Rendering
     result_text: erfolge.slice(0, 3).join(' | '),
-    short_info: `${meldungen?.length || 0} Erfolge bei ${v.veranstaltung}`,
+    short_info: `${meldungenFinal?.length || 0} Erfolge bei ${v.veranstaltung}`,
   };
 
   // Zeige Ausgaben-Modal
@@ -12134,7 +12181,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
       ${erfolge.length ? `
       <div style="background:var(--slzb-bg-secondary);border-radius:8px;padding:12px;margin-bottom:16px">
         <div style="font-size:.75rem;font-weight:700;color:var(--slzb-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">
-          ${meldungen?.length || 0} Erfolge bei dieser Veranstaltung
+          ${meldungenFinal?.length || 0} Erfolge bei dieser Veranstaltung
         </div>
         ${erfolge.map(e => `<div style="font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--slzb-border)">${esc(e)}</div>`).join('')}
       </div>` : '<p class="text-muted mb-3">Keine Meldungen gefunden – Ausgabe mit Profildaten</p>'}
@@ -12162,7 +12209,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
   // Speichere fakeErfolg + echte IDs für Ausgaben-Funktionen
   window._zsErfolg = fakeErfolg;
-  window._zsEchteIds = meldungen.map(m => m.id);
+  window._zsEchteIds = meldungenFinal.map(m => m.id);
 
   overlay.appendChild(modal);
   schutzeModalVorAussenklick(overlay, modal);
