@@ -297,13 +297,32 @@
     font-style: italic;
   }
 
-  /* ── Animierter Übergang ─────────────────────────────────────── */
+  /* ── Animierter Übergang (Slide-Up + Fade) ──────────────────── */
+  @keyframes overlay-slide-in {
+    0%   { transform: translateY(100%); opacity: 0; }
+    60%  { transform: translateY(-4px); opacity: 1; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes overlay-slide-out {
+    0%   { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(100%); opacity: 0; }
+  }
   @keyframes overlay-pulse {
-    0%, 100% { border-top-color: rgba(226,0,26,.4); }
-    50%       { border-top-color: rgba(226,0,26,.8); }
+    0%, 100% { border-top-color: rgba(226,0,26,.3); }
+    50%       { border-top-color: rgba(226,0,26,.9); }
+  }
+  #erfolg-overlay {
+    transition: none !important; /* Animation via JS-Klassen */
+  }
+  #erfolg-overlay.slide-in {
+    animation: overlay-slide-in .5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  #erfolg-overlay.slide-out {
+    animation: overlay-slide-out .4s cubic-bezier(0.55, 0, 1, 0.45) forwards;
   }
   #erfolg-overlay.sichtbar {
-    animation: overlay-pulse 3s ease-in-out infinite;
+    transform: translateY(0);
+    animation: overlay-pulse 3s ease-in-out 0.5s infinite;
   }
 
   /* ── VP-Panel: Nächste-Veranstaltung Platz lassen ────────────── */
@@ -1241,19 +1260,23 @@ function zeigeNaechstenErfolg() {
   overlay.classList.add('sichtbar');
   _overlayVisible = true;
 
-  // Nach 6 Sekunden ausblenden
+  // Nach 6 Sekunden ausblenden (Slide-Out)
   setTimeout(() => {
-    overlay.classList.remove('sichtbar');
-    _overlayVisible = false;
+    overlay.classList.remove('sichtbar', 'slide-in');
+    overlay.classList.add('slide-out');
+    setTimeout(() => {
+      overlay.classList.remove('slide-out');
+      _overlayVisible = false;
+    }, 450);
   }, 6000);
 }
 
 function starteErfolgsOverlay() {
   if (_overlayTimer) clearInterval(_overlayTimer);
   // Alle 15 Sekunden einen Erfolg zeigen (6s sichtbar, 9s Pause)
-  _overlayTimer = setInterval(zeigeNaechstenErfolg, 15000);
+  _overlayTimer = setInterval(zeigeNaechstenErfolgAnimiert, 15000);
   // Ersten nach 5 Sekunden zeigen
-  setTimeout(zeigeNaechstenErfolg, 5000);
+  setTimeout(zeigeNaechstenErfolgAnimiert, 5000);
 }
 
 function stoppeErfolgsOverlay() {
@@ -1305,30 +1328,66 @@ async function ladeNaechsteVeranstaltung() {
       }
     }
 
-    if (!naechste) return;
+    // Kombiniere alle Termine (max 3)
+    let alleNaechste = [...(data||[])];
+    if (typeof SLZB_TERMINE !== 'undefined') {
+      const slzbNaechste = SLZB_TERMINE
+        .filter(t => t.datum >= heute && (t.prioritaet === 1 || t.prioritaet === 2))
+        .sort((a,b) => a.datum.localeCompare(b.datum))
+        .slice(0, 3);
+      // Merge und dedupliziere
+      const seen = new Set(alleNaechste.map(t => t.veranstaltung + t.datum));
+      slzbNaechste.forEach(t => {
+        if (!seen.has(t.veranstaltung + t.datum)) alleNaechste.push(t);
+      });
+    }
+    alleNaechste = alleNaechste.slice(0, 3);
+    if (!alleNaechste.length) return;
 
     const banner = document.getElementById('naechste-veranstaltung');
+    if (!banner) return;
+
+    const tagNamen = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+    const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+    const heute2 = new Date(); heute2.setHours(0,0,0,0);
+
+    // Baue Karussell-Items
+    const items = alleNaechste.map(t => {
+      const d = new Date(t.datum);
+      const datumStr = `${tagNamen[d.getDay()]} ${d.getDate()}. ${monatNamen[d.getMonth()]}`;
+      const diff = Math.round((d - heute2) / (1000*60*60*24));
+      const diffStr = diff === 0 ? '🔴 HEUTE' : diff === 1 ? '🟡 MORGEN' : `in ${diff} Tagen`;
+      const text = `${t.sportart ? t.sportart + ' · ' : ''}${t.veranstaltung}${t.ort ? ' · ' + t.ort : ''}`;
+      return { text, datum: `${datumStr} · ${diffStr}` };
+    });
+
+    // Zeige erstes Item sofort
     const textEl = document.getElementById('nv-text');
     const datumEl = document.getElementById('nv-datum');
+    if (textEl) textEl.textContent = items[0].text;
+    if (datumEl) datumEl.textContent = items[0].datum;
+    banner.classList.add('sichtbar');
 
-    if (banner && textEl && datumEl) {
-      const d = new Date(naechste.datum);
-      const tagNamen = ['So','Mo','Di','Mi','Do','Fr','Sa'];
-      const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
-      const datumStr = `${tagNamen[d.getDay()]} ${d.getDate()}. ${monatNamen[d.getMonth()]}`;
+    // Diashow-Panel: Platz für Banner lassen
+    const frame = document.getElementById('diashow-frame');
+    if (frame) frame.style.marginTop = '44px';
 
-      // Tage bis zur Veranstaltung
-      const heute2 = new Date(); heute2.setHours(0,0,0,0);
-      const diff = Math.round((d - heute2) / (1000*60*60*24));
-      const diffStr = diff === 0 ? 'HEUTE' : diff === 1 ? 'MORGEN' : `in ${diff} Tagen`;
-
-      textEl.textContent = `${naechste.sportart ? naechste.sportart + ' · ' : ''}${naechste.veranstaltung}${naechste.ort ? ' · ' + naechste.ort : ''}`;
-      datumEl.textContent = `${datumStr} · ${diffStr}`;
-      banner.classList.add('sichtbar');
-
-      // Diashow-Panel: Platz für Banner lassen
-      const frame = document.getElementById('diashow-frame');
-      if (frame) frame.style.marginTop = '44px';
+    // Karussell: Wechsle alle 8 Sekunden wenn mehrere Events
+    if (items.length > 1) {
+      let nvIdx = 0;
+      setInterval(() => {
+        nvIdx = (nvIdx + 1) % items.length;
+        // Fade-Übergang
+        if (textEl) { textEl.style.opacity = '0'; datumEl.style.opacity = '0'; }
+        setTimeout(() => {
+          if (textEl) textEl.textContent = items[nvIdx].text;
+          if (datumEl) datumEl.textContent = items[nvIdx].datum;
+          if (textEl) { textEl.style.opacity = '1'; datumEl.style.opacity = '1'; }
+        }, 300);
+      }, 8000);
+      // CSS für Fade
+      if (textEl) textEl.style.transition = 'opacity .3s ease';
+      if (datumEl) datumEl.style.transition = 'opacity .3s ease';
     }
   } catch(e) {
     console.warn('[Nächste Veranstaltung]', e.message);
@@ -1343,22 +1402,25 @@ function zeigeNaechstenErfolgAnimiert() {
   const overlay = document.getElementById('erfolg-overlay');
   if (!overlay) return;
 
-  // Erst ausblenden wenn sichtbar
   if (_overlayVisible) {
-    overlay.classList.remove('sichtbar');
+    // Slide-Out Animation
+    overlay.classList.remove('sichtbar', 'slide-in');
+    overlay.classList.add('slide-out');
     setTimeout(() => {
+      overlay.classList.remove('slide-out');
       _overlayIdx = (_overlayIdx + 1) % _overlayErfolge.length;
       _befuelleOverlay(_overlayErfolge[_overlayIdx]);
-      setTimeout(() => {
-        overlay.classList.add('sichtbar');
-        _overlayVisible = true;
-      }, 200);
-    }, 400);
+      // Slide-In Animation
+      overlay.classList.add('slide-in', 'sichtbar');
+      _overlayVisible = true;
+      setTimeout(() => overlay.classList.remove('slide-in'), 600);
+    }, 450);
   } else {
     _befuelleOverlay(_overlayErfolge[_overlayIdx % _overlayErfolge.length]);
     _overlayIdx++;
-    overlay.classList.add('sichtbar');
+    overlay.classList.add('slide-in', 'sichtbar');
     _overlayVisible = true;
+    setTimeout(() => overlay.classList.remove('slide-in'), 600);
   }
 }
 
