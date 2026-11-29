@@ -11910,6 +11910,80 @@ async function zeigeVeranstaltungsVorlagen() {
 // ── Veranstaltungs-Zusammenfassung: Ausgaben-Modal ───────────────────────────
 // Zeigt Ausgaben-Optionen für einen Athleten einer Veranstaltung
 // Ähnlich wie bei Erfolgsmeldungen (A3, Social, Bildschirm)
+
+// Ausgaben-Hilfsfunktionen für Zusammenfassung (arbeiten mit window._zsErfolg)
+async function zeigeZusammenfassungA3() {
+  const e = window._zsErfolg;
+  if (!e) return;
+  // Öffne A3-Modal direkt mit dem fakeErfolg
+  toast('⏳ A3-Ausgabe wird vorbereitet...', 'info');
+  try {
+    // Erstelle temporären Canvas
+    const W = 1587, H = 1123;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    // Lade Bild wenn vorhanden
+    let bild = null;
+    if (e.bilder?.[0]?.signedUrl) {
+      bild = await new Promise(res => {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => res(img); img.onerror = () => res(null);
+        img.src = e.bilder[0].signedUrl;
+      });
+    }
+    if (bild) await zeichneA3Portrait(canvas, e, bild, null);
+    else await zeichneA3KeinBild(canvas, e);
+    // Download
+    const a = document.createElement('a');
+    a.download = `SLZB_Zusammenfassung_${(e.athletenName||'').replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.png`;
+    canvas.toBlob(blob => { a.href = URL.createObjectURL(blob); a.click(); }, 'image/png');
+    toast('✅ A3-Poster heruntergeladen!', 'success');
+  } catch(err) { toast('Fehler: ' + err.message, 'danger'); }
+}
+
+async function zeigeZusammenfassungSocial() {
+  const e = window._zsErfolg;
+  if (!e) return;
+  toast('⏳ Social-Media-Ausgabe wird vorbereitet...', 'info');
+  try {
+    const W = 1080, H = 1080;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    let bild = null;
+    if (e.bilder?.[0]?.signedUrl) {
+      bild = await new Promise(res => {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => res(img); img.onerror = () => res(null);
+        img.src = e.bilder[0].signedUrl;
+      });
+    }
+    await zeichneSocialFormat('__temp__', e, 'beitrag');
+    // Nutze den Social-Canvas
+    const socialCanvas = document.getElementById('social-canvas') || canvas;
+    const a = document.createElement('a');
+    a.download = `SLZB_Social_${(e.athletenName||'').replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.png`;
+    socialCanvas.toBlob(blob => { a.href = URL.createObjectURL(blob); a.click(); }, 'image/png');
+    toast('✅ Social-Media-Poster heruntergeladen!', 'success');
+  } catch(err) {
+    // Fallback: Öffne normales Social-Modal mit erstem echten Erfolg
+    toast('Öffne Social-Media-Modal...', 'info');
+    if (window._zsEchteIds?.length) zeigeSocialModal(window._zsEchteIds[0]);
+  }
+}
+
+async function zeigeZusammenfassungBildschirm() {
+  const e = window._zsErfolg;
+  if (!e) return;
+  // Nutze echte Meldungs-ID wenn vorhanden
+  if (window._zsEchteIds?.length) {
+    zeigeBildschirmModal(window._zsEchteIds[0]);
+  } else {
+    toast('Keine echten Meldungen gefunden', 'warning');
+  }
+}
+
 async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
   const v = _wsListe.find(x => x.id === veranstaltungsId);
@@ -11994,18 +12068,18 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
         ${erfolge.map(e => `<div style="font-size:.82rem;padding:3px 0;border-bottom:1px solid var(--slzb-border)">${esc(e)}</div>`).join('')}
       </div>` : '<p class="text-muted mb-3">Keine Meldungen gefunden – Ausgabe mit Profildaten</p>'}
 
-      <!-- Ausgabe-Optionen -->
+      <!-- Ausgabe-Optionen: direkt mit fakeErfolg arbeiten -->
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
         <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
-          onclick="this.closest('.modal-overlay').remove();window._a3Erfolg=window._zsErfolg;zeigeA3Vorschau(window._zsErfolg.id)">
+          onclick="this.closest('.modal-overlay').remove();zeigeZusammenfassungA3()">
           <span style="font-size:1.3rem">📄</span><span style="font-size:.8rem">A3-Aushang</span>
         </button>
         <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
-          onclick="this.closest('.modal-overlay').remove();zeigeSocialModal(window._zsErfolg.id)">
+          onclick="this.closest('.modal-overlay').remove();zeigeZusammenfassungSocial()">
           <span style="font-size:1.3rem">📱</span><span style="font-size:.8rem">Social Media</span>
         </button>
         <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
-          onclick="this.closest('.modal-overlay').remove();zeigeBildschirmModal(window._zsErfolg.id)">
+          onclick="this.closest('.modal-overlay').remove();zeigeZusammenfassungBildschirm()">
           <span style="font-size:1.3rem">🖥️</span><span style="font-size:.8rem">Bildschirm</span>
         </button>
         <button class="btn btn-primary" style="height:64px;flex-direction:column;gap:4px"
@@ -12015,8 +12089,9 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
       </div>
     </div>`;
 
-  // Speichere fakeErfolg für Ausgaben-Funktionen
+  // Speichere fakeErfolg + echte IDs für Ausgaben-Funktionen
   window._zsErfolg = fakeErfolg;
+  window._zsEchteIds = meldungen.map(m => m.id);
 
   overlay.appendChild(modal);
   schutzeModalVorAussenklick(overlay, modal);
