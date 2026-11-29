@@ -140,6 +140,66 @@
     font-size: .75rem;
     font-variant-numeric: tabular-nums;
   }
+
+  /* ── Erfolgs-Overlay im Diashow-Panel ─────────────────────── */
+  #erfolg-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.95) 0%, rgba(0,0,0,.7) 60%, transparent 100%);
+    padding: 20px 24px 16px;
+    z-index: 15;
+    transform: translateY(100%);
+    transition: transform .5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+  #erfolg-overlay.sichtbar {
+    transform: translateY(0);
+  }
+  .eo-sportart {
+    color: #E2001A;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .eo-titel {
+    color: #fff;
+    font-size: 1.4rem;
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+  .eo-details {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .eo-badge {
+    background: linear-gradient(135deg, #C9A227, #B8860B);
+    color: #000;
+    padding: 3px 12px;
+    border-radius: 20px;
+    font-size: .78rem;
+    font-weight: 800;
+  }
+  .eo-badge.silber { background: linear-gradient(135deg, #C8C8C8, #909090); }
+  .eo-badge.bronze { background: linear-gradient(135deg, #CD7F32, #8B4513); color: #fff; }
+  .eo-athlet {
+    color: rgba(255,255,255,.8);
+    font-size: .85rem;
+    font-weight: 600;
+  }
+  .eo-datum {
+    color: rgba(255,255,255,.5);
+    font-size: .75rem;
+  }
+  .eo-wettbewerb {
+    color: rgba(255,255,255,.6);
+    font-size: .78rem;
+  }
   #ctrl-status {
     color: rgba(255,255,255,.4);
     font-size: .7rem;
@@ -648,6 +708,8 @@ function starteAnzeige() {
 
   // VP-Skalierung initialisieren
   setTimeout(aktualisiereVplanSkalierung, 500);
+  // Erfolgs-Overlay laden und starten
+  ladeOverlayErfolge().then(() => starteErfolgsOverlay());
 
   // Auto-Scroll starten (Standard: an)
   setTimeout(() => {
@@ -921,6 +983,106 @@ function zeigeLivestreamHeader() {
   `;
   const panel = document.getElementById('panel-diashow');
   if (panel) panel.appendChild(header);
+}
+
+
+// ── Automatisch aufklappender Erfolgs-Overlay ────────────────────────────────
+// Lädt freigegebene Meldungen und zeigt sie abwechselnd im Overlay
+let _overlayErfolge = [];
+let _overlayIdx = 0;
+let _overlayTimer = null;
+let _overlayVisible = false;
+
+async function ladeOverlayErfolge() {
+  try {
+    // Supabase-Config aus diashow.html übernehmen (gleiche Config)
+    const cfg = window.SLZB_CONFIG || {};
+    if (!cfg.supabaseUrl) return;
+
+    const sb = window.supabase?.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    if (!sb) return;
+
+    const { data } = await sb.from('achievements')
+      .select('id,title,sport_id,event_date,placement,medal,result_text,achievement_participants(participant_role)')
+      .in('status', ['Freigegeben','Veröffentlicht'])
+      .is('deleted_at', null)
+      .order('event_date', { ascending: false })
+      .limit(30);
+
+    if (data?.length) {
+      _overlayErfolge = data;
+      console.log('[Overlay] Erfolge geladen:', data.length);
+    }
+  } catch(e) {
+    console.warn('[Overlay]', e.message);
+  }
+}
+
+function zeigeNaechstenErfolg() {
+  if (!_overlayErfolge.length) return;
+
+  const e = _overlayErfolge[_overlayIdx % _overlayErfolge.length];
+  _overlayIdx++;
+
+  const overlay = document.getElementById('erfolg-overlay');
+  if (!overlay) return;
+
+  // Felder befüllen
+  const sportEl = document.getElementById('eo-sportart');
+  const titelEl = document.getElementById('eo-titel');
+  const badgeEl = document.getElementById('eo-badge');
+  const athletEl = document.getElementById('eo-athlet');
+  const wbEl = document.getElementById('eo-wettbewerb');
+  const datumEl = document.getElementById('eo-datum');
+
+  if (sportEl) sportEl.textContent = e.sport_id || '';
+  if (titelEl) titelEl.textContent = e.title || '';
+
+  // Badge
+  const mi = {Gold:'🥇 Gold',Silber:'🥈 Silber',Bronze:'🥉 Bronze'};
+  const platz = e.placement ? e.placement + '. Platz' : '';
+  const medaille = e.medal && e.medal !== 'keine' ? mi[e.medal] || '' : '';
+  if (badgeEl) {
+    badgeEl.textContent = medaille || platz || '';
+    badgeEl.className = 'eo-badge' + (e.medal==='Silber'?' silber':e.medal==='Bronze'?' bronze':'');
+    badgeEl.style.display = (medaille || platz) ? '' : 'none';
+  }
+
+  // Athlet
+  const athleten = (e.achievement_participants||[])
+    .map(b => b.participant_role).filter(Boolean).join(', ');
+  if (athletEl) athletEl.textContent = athleten ? '👤 ' + athleten : '';
+
+  // Datum
+  if (datumEl && e.event_date) {
+    const d = new Date(e.event_date);
+    const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+    datumEl.textContent = `${d.getDate()}. ${monatNamen[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  // Einblenden
+  overlay.classList.add('sichtbar');
+  _overlayVisible = true;
+
+  // Nach 6 Sekunden ausblenden
+  setTimeout(() => {
+    overlay.classList.remove('sichtbar');
+    _overlayVisible = false;
+  }, 6000);
+}
+
+function starteErfolgsOverlay() {
+  if (_overlayTimer) clearInterval(_overlayTimer);
+  // Alle 15 Sekunden einen Erfolg zeigen (6s sichtbar, 9s Pause)
+  _overlayTimer = setInterval(zeigeNaechstenErfolg, 15000);
+  // Ersten nach 5 Sekunden zeigen
+  setTimeout(zeigeNaechstenErfolg, 5000);
+}
+
+function stoppeErfolgsOverlay() {
+  if (_overlayTimer) { clearInterval(_overlayTimer); _overlayTimer = null; }
+  const overlay = document.getElementById('erfolg-overlay');
+  if (overlay) overlay.classList.remove('sichtbar');
 }
 
 function toggleVpScroll() {
@@ -1674,6 +1836,17 @@ if (params.get('autostart') === '1') {
       allow="autoplay; fullscreen"
       title="SLZB Sportliche Erfolge">
     </iframe>
+    <!-- Automatisch aufklappender Erfolgs-Overlay -->
+    <div id="erfolg-overlay">
+      <div class="eo-sportart" id="eo-sportart"></div>
+      <div class="eo-titel" id="eo-titel"></div>
+      <div class="eo-details">
+        <span class="eo-badge" id="eo-badge"></span>
+        <span class="eo-athlet" id="eo-athlet"></span>
+        <span class="eo-wettbewerb" id="eo-wettbewerb"></span>
+        <span class="eo-datum" id="eo-datum"></span>
+      </div>
+    </div>
   </div>
 
   <!-- Drag-to-Resize Divider -->
