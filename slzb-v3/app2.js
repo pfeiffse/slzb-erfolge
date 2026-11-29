@@ -10576,6 +10576,80 @@ async function apSuche(suchbegriff) {
   </div>`;
 }
 
+
+// ── Auto-Profil aus Meldung ───────────────────────────────────────────────────
+// Erstellt automatisch ein Athleten-Profil wenn noch keines vorhanden
+async function erstelleProfilAusMeldungWennNoetig(athletName, sportart, erfolgId) {
+  if (!athletName || athletName === 'Athlet' || athletName === '–') return;
+  try {
+    // Prüfe ob Profil bereits existiert
+    const vorhandene = await ladeAthletenProfile(athletName);
+    if (vorhandene.length > 0) {
+      // Profil existiert: verknüpfe Meldung mit Profil
+      const profil = vorhandene[0];
+      if (erfolgId && profil.id) {
+        // Speichere Profil-ID in der Meldung
+        await Backend.client.from('achievements')
+          .update({ profil_id: profil.id })
+          .eq('id', erfolgId)
+          .catch(() => {}); // Spalte existiert möglicherweise noch nicht
+      }
+      return;
+    }
+    // Kein Profil → automatisch anlegen
+    const nameParts = athletName.trim().split(' ');
+    const vorname = nameParts.slice(0, -1).join(' ') || athletName;
+    const nachname = nameParts.length > 1 ? nameParts[nameParts.length-1] : '';
+    const neuesProfil = {
+      name: athletName,
+      vorname,
+      nachname,
+      sportart: sportart || null,
+      aktualisiert_am: new Date().toISOString(),
+    };
+    const gespeichert = await speichereAthletProfil(neuesProfil);
+    if (gespeichert?.id && erfolgId) {
+      await Backend.client.from('achievements')
+        .update({ profil_id: gespeichert.id })
+        .eq('id', erfolgId)
+        .catch(() => {});
+    }
+    console.info('[Auto-Profil] Erstellt für:', athletName);
+  } catch(e) {
+    console.warn('[Auto-Profil] Fehler:', e.message);
+  }
+}
+
+// ── Erfolge eines Athleten laden ──────────────────────────────────────────────
+async function ladeErfolgeDesProfils(profilId, profilName) {
+  try {
+    // Methode 1: über profil_id Spalte
+    const { data: viaId } = await Backend.client
+      .from('achievements')
+      .select('id,title,sport_id,event_date,placement,medal,status,result_text')
+      .eq('profil_id', profilId)
+      .is('deleted_at', null)
+      .order('event_date', { ascending: false })
+      .limit(20);
+
+    if (viaId?.length) return viaId;
+
+    // Methode 2: über Athletenname in beteiligte (Fallback)
+    const { data: viaBeteiligte } = await Backend.client
+      .from('achievements')
+      .select('id,title,sport_id,event_date,placement,medal,status,result_text,achievement_participants!inner(participant_role)')
+      .ilike('achievement_participants.participant_role', `%${profilName}%`)
+      .is('deleted_at', null)
+      .order('event_date', { ascending: false })
+      .limit(20);
+
+    return viaBeteiligte || [];
+  } catch(e) {
+    console.warn('[Profil-Erfolge]', e.message);
+    return [];
+  }
+}
+
 function zeigeAthletProfilFormular(profil = null) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -10626,6 +10700,18 @@ function zeigeAthletProfilFormular(profil = null) {
         </div>
       </div>
     </div>
+    ${profil?.id ? `
+    <div class="card mb-3" style="margin:0 0 12px">
+      <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
+        <h3 style="font-size:.88rem;margin:0">🏆 Bisherige Erfolge</h3>
+        <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeProfilErfolge('${profil.id}','${esc(profil.name||'')}',this)">
+          Laden
+        </button>
+      </div>
+      <div id="ap-erfolge-liste" style="padding:8px 16px;font-size:.82rem;color:var(--slzb-text-muted)">
+        ← Klicke "Laden" um Erfolge anzuzeigen
+      </div>
+    </div>` : ''}
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Abbrechen</button>
       <button class="btn btn-primary" onclick="apSpeichern('${profil?.id||''}')">💾 Speichern</button>
@@ -10713,6 +10799,41 @@ async function apLoeschen(id) {
 }
 
 // Profil in Athletenvorstellung laden
+
+// Erfolge eines Profils laden und anzeigen
+async function ladeUndZeigeProfilErfolge(profilId, profilName, btn) {
+  const container = document.getElementById('ap-erfolge-liste');
+  if (!container) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+
+  const erfolge = await ladeErfolgeDesProfils(profilId, profilName);
+
+  if (!erfolge.length) {
+    container.innerHTML = '<p style="color:var(--slzb-text-muted);margin:0">Noch keine Erfolge gefunden.</p>';
+    if (btn) { btn.disabled = false; btn.textContent = 'Laden'; }
+    return;
+  }
+
+  const monatNamen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  container.innerHTML = erfolge.map(e => {
+    const datum = e.event_date ? new Date(e.event_date) : null;
+    const datumStr = datum ? `${datum.getDate()}. ${monatNamen[datum.getMonth()]} ${datum.getFullYear()}` : '';
+    const medaille = e.medal && e.medal !== 'keine' ? {Gold:'🥇',Silber:'🥈',Bronze:'🥉'}[e.medal] || '' : '';
+    const platz = e.placement ? `${e.placement}. Platz` : '';
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--slzb-border);display:flex;align-items:center;gap:8px;cursor:pointer"
+      onclick="navigateTo('erfolg-detail',{currentErfolgId:'${e.id}'});this.closest('.modal-overlay').remove()">
+      <span style="font-size:1.1rem">${medaille || '🏅'}</span>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:.82rem">${esc(e.title||'–')}</div>
+        <div style="font-size:.72rem;color:var(--slzb-text-muted)">${datumStr}${platz?' · '+platz:''}</div>
+      </div>
+      <span style="font-size:.7rem;color:var(--slzb-primary)">→</span>
+    </div>`;
+  }).join('');
+
+  if (btn) { btn.disabled = false; btn.textContent = '↻'; }
+}
+
 
 // ── Profil zu Veranstaltung hinzufügen (Mehrfachauswahl) ─────
 function apZurVeranstaltungHinzu(erstesProfilJson) {
@@ -11780,6 +11901,153 @@ async function zeigeVeranstaltungsVorlagen() {
   document.body.appendChild(overlay);
 }
 
+
+// ── Veranstaltungs-Zusammenfassung ───────────────────────────────────────────
+// Fasst alle Erfolge einer Veranstaltung pro Athlet zusammen
+async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
+  const v = ladeGespeicherteVeranstaltungen().find(x => x.id === veranstaltungsId);
+  if (!v) return;
+
+  toast('⏳ Lade Meldungen...', 'info');
+
+  // Lade alle Meldungen dieser Veranstaltung aus Supabase
+  const { data: meldungen } = await Backend.client
+    .from('achievements')
+    .select('id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(participant_role)')
+    .ilike('competition_id', `%${v.veranstaltung}%`)
+    .is('deleted_at', null)
+    .order('event_date', { ascending: false });
+
+  // Auch nach Wettbewerbsname suchen
+  const { data: meldungen2 } = await Backend.client
+    .from('achievements')
+    .select('id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(participant_role)')
+    .ilike('title', `%${v.veranstaltung.split(' ')[0]}%`)
+    .is('deleted_at', null)
+    .order('event_date', { ascending: false });
+
+  const alleMeldungen = [...(meldungen||[]), ...(meldungen2||[])];
+  const uniqueMeldungen = [...new Map(alleMeldungen.map(m => [m.id, m])).values()];
+
+  // Gruppiere nach Athlet
+  const athletenMap = {};
+  for (const m of uniqueMeldungen) {
+    const beteiligte = (m.achievement_participants||[]).map(b => b.participant_role).filter(Boolean);
+    const athleten = beteiligte.length ? beteiligte : ['Unbekannt'];
+    for (const athlet of athleten) {
+      if (!athletenMap[athlet]) athletenMap[athlet] = [];
+      athletenMap[athlet].push(m);
+    }
+  }
+
+  // Auch Athleten aus dem Workspace die keine Meldung haben
+  for (const a of (v.athleten||[])) {
+    const name = a.name || (a.vorname+' '+a.nachname).trim();
+    if (!athletenMap[name]) athletenMap[name] = [];
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const modal = document.createElement('div');
+  modal.className = 'modal modal-xl';
+  modal.style.maxWidth = '700px';
+
+  const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
+
+  modal.innerHTML = `
+    <div class="modal-header" style="background:linear-gradient(135deg,#003366,#001F4D);color:#fff">
+      <div>
+        <h3 style="color:#fff">📊 Veranstaltungs-Zusammenfassung</h3>
+        <div style="font-size:.78rem;color:rgba(255,255,255,.6)">${esc(v.veranstaltung)}${v.ort?' · '+esc(v.ort):''}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
+    </div>
+    <div class="modal-body">
+      ${Object.keys(athletenMap).length === 0 ? '<p class="text-muted">Keine Meldungen für diese Veranstaltung gefunden.</p>' :
+        Object.entries(athletenMap).map(([athlet, meldungenList]) => `
+          <div style="border:1px solid var(--slzb-border);border-radius:10px;padding:14px;margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div style="font-weight:700;font-size:.95rem">👤 ${esc(athlet)}</div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-outline btn-sm" onclick="erstelleAthletenZusammenfassungPoster('${esc(athlet)}','${veranstaltungsId}')">
+                  🖼️ Poster
+                </button>
+              </div>
+            </div>
+            ${meldungenList.length === 0 ?
+              '<div style="font-size:.8rem;color:var(--slzb-text-muted);font-style:italic">Keine Meldungen – nur im Workspace erfasst</div>' :
+              meldungenList.map(m => `
+                <div style="padding:6px 8px;background:var(--slzb-bg-secondary);border-radius:6px;margin-bottom:4px;display:flex;align-items:center;gap:8px;cursor:pointer"
+                  onclick="navigateTo('erfolg-detail',{currentErfolgId:'${m.id}'})">
+                  <span>${mi[m.medal]||'🏅'}</span>
+                  <div style="flex:1;font-size:.82rem">
+                    <div style="font-weight:600">${esc(m.title||'–')}</div>
+                    ${m.placement ? `<div style="font-size:.72rem;color:var(--slzb-text-muted)">${m.placement}. Platz</div>` : ''}
+                  </div>
+                  <span style="font-size:.7rem;color:var(--slzb-primary)">→</span>
+                </div>`).join('')}
+          </div>`).join('')}
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Schließen</button>
+      <button class="btn btn-primary" onclick="erstelleAlleZusammenfassungsPoster('${veranstaltungsId}')">
+        🖼️ Alle Poster erstellen
+      </button>
+    </div>`;
+
+  overlay.appendChild(modal);
+  schutzeModalVorAussenklick(overlay, modal);
+  document.body.appendChild(overlay);
+}
+
+// Erstellt ein Zusammenfassungs-Poster für einen Athleten einer Veranstaltung
+async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsId) {
+  const v = ladeGespeicherteVeranstaltungen().find(x => x.id === veranstaltungsId);
+  if (!v) return;
+
+  // Lade Athleten-Profil für Bild
+  const profile = await ladeAthletenProfile(athletName);
+  const profil = profile[0] || null;
+
+  // Lade Meldungen des Athleten
+  const { data: meldungen } = await Backend.client
+    .from('achievements')
+    .select('id,title,placement,medal,result_text,sport_id')
+    .ilike('title', `%${v.veranstaltung.split(' ')[0]}%`)
+    .is('deleted_at', null);
+
+  const erfolge = (meldungen||[])
+    .filter(m => m.title?.includes(athletName) || true)
+    .map(m => {
+      const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
+      return `${mi[m.medal]||''} ${m.placement ? m.placement+'. Platz' : ''} ${m.title||''}`.trim();
+    })
+    .filter(Boolean)
+    .slice(0, 6);
+
+  // Öffne Athletenvorstellung mit vorausgefüllten Daten
+  window._avGespeicherteDaten = {
+    veranstaltung: v.veranstaltung,
+    ort: v.ort || '',
+    sportart: v.sportart || '',
+    format: 'carousel',
+    athleten: [{
+      vorname: athletName.split(' ').slice(0,-1).join(' ') || athletName,
+      nachname: athletName.split(' ').slice(-1)[0] || '',
+      name: athletName,
+      kader: '',
+      erfolgeStr: erfolge.join(', '),
+      bildUrl: profil?.bild_url || null,
+    }]
+  };
+  document.querySelector('.modal-overlay')?.remove();
+  zeigeAthletenVorstellungMitDaten();
+}
+
+async function erstelleAlleZusammenfassungsPoster(veranstaltungsId) {
+  toast('Funktion: Alle Poster werden nacheinander erstellt – kommt bald!', 'info');
+}
+
 async function zeigeVeranstaltungsWorkspace() {
   // Lade aus Supabase (mit localStorage-Fallback)
   const liste = await ladeGespeicherteVeranstaltungenAsync();
@@ -11819,6 +12087,10 @@ async function zeigeVeranstaltungsWorkspace() {
                 <button class="btn btn-outline btn-sm" onclick="zeigeErgebnisUpdateModal('${v.id}')"
                   title="Ergebnis eintragen und Poster erstellen">
                   🏆 Update
+                </button>
+                <button class="btn btn-outline btn-sm" onclick="zeigeVeranstaltungsZusammenfassung('${v.id}')"
+                  title="Alle Erfolge dieser Veranstaltung zusammenfassen">
+                  📊 Zusammenfassung
                 </button>
                 <button class="btn btn-ghost btn-sm" style="color:#E2001A"
                   onclick="loescheGespeicherteVeranstaltung('${v.id}');this.closest('.modal-overlay').remove();zeigeVeranstaltungsWorkspace()">

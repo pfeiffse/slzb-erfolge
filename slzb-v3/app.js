@@ -1884,6 +1884,11 @@ async function speichereErfolg(status, meldungsart) {
     if (status === 'Eingereicht') {
       sendeRedaktionsPush(result.id, daten.titel||'Neue Meldung', { sportart: daten.sportartText, datum: daten.datum }).catch(()=>{});
     }
+    // Auto-Profil: Wenn Athlet noch kein Profil hat, automatisch anlegen
+    const athletText = document.getElementById('f-schueler-text')?.value?.trim();
+    if (athletText && status === 'Eingereicht') {
+      erstelleProfilAusMeldungWennNoetig(athletText, daten.sportartText, result.id).catch(()=>{});
+    }
     navigateTo('erfolg-detail',{currentErfolgId:result.id});
   } catch(e) {
     toast('Fehler: '+e.message,'danger');
