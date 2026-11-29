@@ -853,9 +853,10 @@ function dsLivestreamStoppen() {
 async function ladeWochenvorschauTicker() {
   try {
     const heute = new Date(); heute.setHours(0,0,0,0);
-    const in7 = new Date(heute); in7.setDate(heute.getDate()+7);
+    const in7 = new Date(heute); in7.setDate(heute.getDate()+14);
     const heuteStr = heute.toISOString().slice(0,10);
-    const in7Str = in7.toISOString().slice(0,10);
+    const in14 = new Date(heute); in14.setDate(heute.getDate()+14);
+    const in14Str = in14.toISOString().slice(0,10);
 
     // Lade Termine aus Supabase (eigene Einträge)
     const { data: eigene } = await sb.from('kalender_eintraege')
@@ -872,6 +873,16 @@ async function ladeWochenvorschauTicker() {
     }
 
     // Deduplizieren und sortieren
+
+    // Deduplizieren: gleiche Veranstaltung + Datum = Duplikat
+    const _seen = new Set();
+    alleTermine = alleTermine.filter(t => {
+      const key = (t.veranstaltung||'') + '|' + (t.datum||'');
+      if (_seen.has(key)) return false;
+      _seen.add(key);
+      return true;
+    });
+
     alleTermine.sort((a,b) => (a.datum||'').localeCompare(b.datum||''));
 
     if (!alleTermine.length) return;

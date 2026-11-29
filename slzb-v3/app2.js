@@ -11906,6 +11906,104 @@ async function zeigeVeranstaltungsVorlagen() {
 
 // ── Veranstaltungs-Zusammenfassung ───────────────────────────────────────────
 // Fasst alle Erfolge einer Veranstaltung pro Athlet zusammen
+
+// ── Veranstaltungs-Zusammenfassung: Ausgaben-Modal ───────────────────────────
+// Zeigt Ausgaben-Optionen für einen Athleten einer Veranstaltung
+// Ähnlich wie bei Erfolgsmeldungen (A3, Social, Bildschirm)
+async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
+  const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const v = _wsListe.find(x => x.id === veranstaltungsId);
+  if (!v) return;
+
+  // Lade alle Meldungen des Athleten bei dieser Veranstaltung
+  const { data: meldungen } = await Backend.client
+    .from('achievements')
+    .select('id,title,placement,medal,result_text,sport_id,event_date,achievement_participants!inner(participant_role)')
+    .ilike('achievement_participants.participant_role', `%${athletName.split(' ')[0]}%`)
+    .is('deleted_at', null)
+    .order('event_date', { ascending: false })
+    .limit(10);
+
+  const erfolge = (meldungen||[]).map(m => {
+    const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
+    const platz = m.placement ? m.placement + '. Platz' : '';
+    const medaille = m.medal && m.medal !== 'keine' ? mi[m.medal] || '' : '';
+    return `${medaille} ${platz} – ${m.title||''}`.trim().replace(/^–\s*/, '');
+  }).filter(Boolean).slice(0, 6);
+
+  // Profil für Bild laden
+  const profile = await ladeAthletenProfile(athletName);
+  const profil = profile[0] || null;
+
+  // Erstelle ein Erfolg-Objekt für die Ausgaben-Funktionen
+  const nameParts = athletName.trim().split(' ');
+  const fakeErfolg = {
+    id: 'zusammenfassung_' + Date.now(),
+    titel: `${athletName} – ${v.veranstaltung}`,
+    sportartText: v.sportart || '',
+    wettbewerbText: v.veranstaltung,
+    beteiligte: [{ anzeigename: athletName }],
+    bilder: profil?.bild_url ? [{ signedUrl: profil.bild_url }] : [],
+    datum: new Date().toISOString().slice(0, 10),
+    ort: v.ort || '',
+    platzierung: 1,
+    medaille: 'Gold',
+    ergebnisText: erfolge.join(' | '),
+    athletenName: athletName,
+  };
+
+  // Zeige Ausgaben-Modal
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.style.maxWidth = '520px';
+
+  modal.innerHTML = `
+    <div class="modal-header" style="background:linear-gradient(135deg,#003366,#001F4D);color:#fff">
+      <div>
+        <h3 style="color:#fff">🖼️ Ausgaben: ${esc(athletName)}</h3>
+        <div style="font-size:.78rem;color:rgba(255,255,255,.6)">${esc(v.veranstaltung)}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Erfolge-Übersicht -->
+      ${erfolge.length ? `
+      <div style="background:var(--slzb-bg-secondary);border-radius:8px;padding:12px;margin-bottom:16px">
+        <div style="font-size:.75rem;font-weight:700;color:var(--slzb-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Erfolge bei dieser Veranstaltung</div>
+        ${erfolge.map(e => `<div style="font-size:.82rem;padding:3px 0;border-bottom:1px solid var(--slzb-border)">${esc(e)}</div>`).join('')}
+      </div>` : '<p class="text-muted mb-3">Keine Meldungen gefunden – Ausgabe mit Profildaten</p>'}
+
+      <!-- Ausgabe-Optionen -->
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+        <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
+          onclick="this.closest('.modal-overlay').remove();window._a3Erfolg=window._zsErfolg;zeigeA3Vorschau(window._zsErfolg.id)">
+          <span style="font-size:1.3rem">📄</span><span style="font-size:.8rem">A3-Aushang</span>
+        </button>
+        <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
+          onclick="this.closest('.modal-overlay').remove();zeigeSocialModal(window._zsErfolg.id)">
+          <span style="font-size:1.3rem">📱</span><span style="font-size:.8rem">Social Media</span>
+        </button>
+        <button class="btn btn-outline" style="height:64px;flex-direction:column;gap:4px"
+          onclick="this.closest('.modal-overlay').remove();zeigeBildschirmModal(window._zsErfolg.id)">
+          <span style="font-size:1.3rem">🖥️</span><span style="font-size:.8rem">Bildschirm</span>
+        </button>
+        <button class="btn btn-primary" style="height:64px;flex-direction:column;gap:4px"
+          onclick="this.closest('.modal-overlay').remove();erstelleAthletenZusammenfassungPoster('${esc(athletName)}','${veranstaltungsId}')">
+          <span style="font-size:1.3rem">🎬</span><span style="font-size:.8rem">Athleten-Vorstellung</span>
+        </button>
+      </div>
+    </div>`;
+
+  // Speichere fakeErfolg für Ausgaben-Funktionen
+  window._zsErfolg = fakeErfolg;
+
+  overlay.appendChild(modal);
+  schutzeModalVorAussenklick(overlay, modal);
+  document.body.appendChild(overlay);
+}
+
 async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
   // Direkt aus localStorage laden (vermeidet _wsCache TDZ-Problem)
   const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');

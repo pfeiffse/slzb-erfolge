@@ -1003,15 +1003,16 @@ async function ladeOverlayErfolge() {
     if (!sb) return;
 
     const { data } = await sb.from('achievements')
-      .select('id,title,sport_id,event_date,placement,medal,result_text,achievement_participants(participant_role)')
+      .select('id,title,sport_id,report_type,event_date,placement,medal,result_text,short_info,achievement_participants(participant_role)')
       .in('status', ['Freigegeben','Veröffentlicht'])
       .is('deleted_at', null)
       .order('event_date', { ascending: false })
       .limit(30);
 
     if (data?.length) {
+      // Alle Meldungsarten einbeziehen (Sporterfolge + Schulmeldungen + Jubiläen etc.)
       _overlayErfolge = data;
-      console.log('[Overlay] Erfolge geladen:', data.length);
+      console.log('[Overlay] Meldungen geladen:', data.length, 'Typen:', [...new Set(data.map(d=>d.report_type))]);
     }
   } catch(e) {
     console.warn('[Overlay]', e.message);
@@ -1035,7 +1036,13 @@ function zeigeNaechstenErfolg() {
   const wbEl = document.getElementById('eo-wettbewerb');
   const datumEl = document.getElementById('eo-datum');
 
-  if (sportEl) sportEl.textContent = e.sport_id || '';
+  // Sportart oder Meldungstyp anzeigen
+  const meldungsTyp = e.report_type || '';
+  const sportLabel = e.sport_id || 
+    (meldungsTyp === 'Schulnachricht' ? '📰 Schulnachricht' :
+     meldungsTyp === 'Jubiläum' ? '🎉 Jubiläum' :
+     meldungsTyp === 'Countdown' ? '⏳ Countdown' : '');
+  if (sportEl) sportEl.textContent = sportLabel;
   if (titelEl) titelEl.textContent = e.title || '';
 
   // Badge
