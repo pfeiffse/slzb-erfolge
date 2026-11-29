@@ -1440,24 +1440,119 @@ async function mtEinreichen() {
       titel, sportartId: sportartObj?.id || null, sportartText: sportart,
       disziplin, wettbewerbText: wbVoll, datum, ort, ebene,
       platzierung: platz, medaille, ergebnisText: ergebnis||'',
-      beteiligte: [{anzeigename: athlet, rolle: 'Athlet/in', einwilligungStatus: 'ausstehend'}],
+      beteiligte: [{anzeigename: athlet, rolle: 'Athlet/in', einwilligungsstatus: 'Nicht geprüft'}],
       status: 'Eingereicht'
     });
     if (res?.ok) ok++; else fehler++;
   }
-  toast(`✅ ${ok} Titel eingereicht${fehler?', '+fehler+' Fehler':''}`, ok?'success':'warning');
-  if (ok) { APP.selectedMeldungsart = null; navigateTo('meine-meldungen'); }
+  // Zusammenfassende Meldung erstellen
+  if (ok > 0) {
+    const alleTitel = Array.from(tbody?.rows || []).map(tr => {
+      const disziplin = tr.querySelector('[data-field="disziplin"]')?.value.trim();
+      const platz = parseInt(tr.querySelector('[data-field="platz"]')?.value) || null;
+      const mi = {1:'🥇',2:'🥈',3:'🥉'};
+      return `${mi[platz]||''} ${platz?platz+'. Platz – ':''}${disziplin}`.trim();
+    }).filter(Boolean);
+
+    const zusammenfassungsTitel = `${athlet} – ${ok} Titel bei ${wettbewerb}`;
+    const ergebnisText = alleTitel.join(' | ');
+
+    const resSummary = await DB.erstelleErfolg({
+      meldungsart: 'Mehrtitel-Athlet',
+      titel: zusammenfassungsTitel,
+      sportartId: sportartObj?.id || null,
+      sportartText: sportart,
+      wettbewerbText: wettbewerb,
+      datum, ort, ebene,
+      platzierung: 1,
+      medaille: 'Gold',
+      ergebnisText,
+      kurzinfo: `${ok} Titel: ${alleTitel.slice(0,3).join(', ')}${ok>3?'...':''}`,
+      status: 'Eingereicht',
+    }, [{anzeigename: athlet, rolle: 'Athlet/in', einwilligungsstatus: 'Nicht geprüft'}]);
+
+    if (resSummary?.ok) {
+      toast(`✅ ${ok} Einzelmeldungen + 1 Zusammenfassung eingereicht`, 'success');
+    } else {
+      toast(`✅ ${ok} Titel eingereicht${fehler?', '+fehler+' Fehler':''}`, 'success');
+    }
+    APP.selectedMeldungsart = null;
+    navigateTo('meine-meldungen');
+  } else {
+    toast(`❌ ${fehler} Fehler beim Einreichen`, 'danger');
+  }
 }
 
 // ══════════════════════════════════════════════════════════════
 // OPTION B: VERANSTALTUNGS-BILANZ
 // Mehrere Athleten, eine Veranstaltung – ein gemeinsames Poster
 // ══════════════════════════════════════════════════════════════
+
+// Veranstaltungs-Bilanz aus Workspace vorausfüllen
+function vbLadeAusWorkspace(wsId) {
+  if (!wsId) return;
+  const wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const v = wsListe.find(x => x.id === wsId);
+  if (!v) return;
+
+  // Felder vorausfüllen
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+  setVal('vb-wettbewerb', v.veranstaltung);
+  setVal('vb-sportart', v.sportart);
+  setVal('vb-ort', v.ort);
+
+  // Athleten aus Workspace als Zeilen einfügen
+  const tbody = document.getElementById('vb-tbody');
+  if (tbody && v.athleten?.length) {
+    tbody.innerHTML = '';
+    for (const a of v.athleten) {
+      const name = a.name || (a.vorname+' '+a.nachname).trim();
+      vbErfolgHinzu(); // Neue Zeile hinzufügen
+      const rows = tbody.querySelectorAll('tr');
+      const lastRow = rows[rows.length-1];
+      if (lastRow) {
+        const athletInput = lastRow.querySelector('[data-field="athlet"]');
+        if (athletInput) athletInput.value = name;
+      }
+    }
+    toast(`✅ ${v.athleten.length} Athleten aus "${v.veranstaltung}" geladen`, 'info');
+  }
+}
+
 function renderVeranstaltungsBilanzForm() {
+  // Lade gespeicherte Veranstaltungen für Schnellauswahl
+  const wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const wsOptionen = wsListe.map(v =>
+    `<option value="${esc(v.id)}">${esc(v.veranstaltung)}${v.ort?' · '+esc(v.ort):''} (${new Date(v.gespeichertAm).toLocaleDateString('de-DE')})</option>`
+  ).join('');
+
   return `<div class="page">
     ${formularKopf('Veranstaltungs-Bilanz','🏟️')}
     <div class="alert alert-info mb-3"><span class="alert-icon">ℹ️</span>
       <span>Alle Erfolge werden als <strong>eine Meldung</strong> gespeichert und ergeben ein gemeinsames Poster.</span></div>
+
+    ${wsListe.length ? `
+    <div class="card mb-3" style="border-color:var(--slzb-primary)">
+      <div class="card-header" style="background:rgba(0,51,102,.08)">
+        <h2>⚡ Aus gespeicherter Veranstaltung erstellen</h2>
+      </div>
+      <div class="card-body">
+        <div class="form-row cols-2">
+          <div class="form-group">
+            <label>Veranstaltung wählen</label>
+            <select id="vb-ws-select" style="width:100%" onchange="vbLadeAusWorkspace(this.value)">
+              <option value="">– Veranstaltung wählen –</option>
+              ${wsOptionen}
+            </select>
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end">
+            <button class="btn btn-primary" onclick="vbLadeAusWorkspace(document.getElementById('vb-ws-select')?.value)">
+              📋 Felder vorausfüllen
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>` : ''}
 
     <div class="card mb-3">
       <div class="card-header"><h2>🏟️ Veranstaltung</h2></div>
@@ -1622,6 +1717,7 @@ function renderMinimalmeldungForm() {
             style="font-size:1rem;padding:12px;border-radius:8px;width:100%"></textarea>
         </div>
 
+        <!-- Athlet (optional) -->\n        <div class=\"form-group mb-3\">\n          <label style=\"font-weight:700;font-size:.9rem\">Athlet / Team <span style=\"font-size:.75rem;color:var(--slzb-text-muted);font-weight:400\">(optional)</span></label>\n          <input type=\"text\" id=\"f-schueler-text\" placeholder=\"z.B. Max Mustermann\"\n            style=\"font-size:1rem;padding:10px 12px;border-radius:8px;width:100%\">\n        </div>\n\n
         <!-- Sportart (Pflicht) + Datum (Pflicht) – kompakt -->
         <div class="form-row cols-2" style="margin-bottom:12px">
           <div class="form-group">
