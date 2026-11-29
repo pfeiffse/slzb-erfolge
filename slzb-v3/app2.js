@@ -4126,7 +4126,7 @@ function cdFormatWechsel(format) {
   }
 }
 
-async 
+
 // ── Flagge als HTML-Overlay über Canvas (CORS-sicher, draggable) ──────────────
 // Wird nach dem Canvas-Rendering aufgerufen
 // canvasId: ID des Canvas-Elements
