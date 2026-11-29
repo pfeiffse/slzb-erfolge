@@ -12017,32 +12017,81 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
     return true;
   });
 
+  // Erfolge strukturiert aufbauen
   const erfolge = (meldungen||[]).map(m => {
     const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
     const platz = m.placement ? m.placement + '. Platz' : '';
     const medaille = m.medal && m.medal !== 'keine' ? mi[m.medal] || '' : '';
     return `${medaille} ${platz} – ${m.title||''}`.trim().replace(/^–\s*/, '');
-  }).filter(Boolean).slice(0, 6);
+  }).filter(Boolean).slice(0, 8);
 
-  // Profil für Bild laden
+  // Beste Platzierung ermitteln
+  const bestePlatz = Math.min(...(meldungen||[]).map(m => m.placement||99).filter(p => p < 99));
+  const besteMedaille = bestePlatz===1?'Gold':bestePlatz===2?'Silber':bestePlatz===3?'Bronze':'keine';
+
+  // Bilder aus echten Meldungen laden (Signed URLs)
+  let alleBilder = [];
+  for (const m of (meldungen||[]).slice(0, 3)) {
+    try {
+      const { data: mediaDaten } = await Backend.client
+        .from('achievement_media')
+        .select('storage_path')
+        .eq('achievement_id', m.id)
+        .limit(1);
+      if (mediaDaten?.[0]?.storage_path) {
+        const { data: urlData } = Backend.client.storage
+          .from('achievement-media')
+          .getPublicUrl(mediaDaten[0].storage_path);
+        if (urlData?.publicUrl) {
+          alleBilder.push({ signedUrl: urlData.publicUrl });
+        }
+      }
+    } catch(e) {}
+  }
+
+  // Profil für Bild laden (Fallback)
   const profile = await ladeAthletenProfile(athletName);
   const profil = profile[0] || null;
+  if (alleBilder.length === 0 && profil?.bild_url) {
+    alleBilder = [{ signedUrl: profil.bild_url }];
+  }
 
-  // Erstelle ein Erfolg-Objekt für die Ausgaben-Funktionen
-  const nameParts = athletName.trim().split(' ');
+  // Alle Beteiligten aus allen Meldungen sammeln
+  const alleBeteiligte = new Map();
+  for (const m of (meldungen||[])) {
+    for (const b of (m.achievement_participants||[])) {
+      const name = b.participant_role;
+      if (name && !alleBeteiligte.has(name)) {
+        alleBeteiligte.set(name, { anzeigename: name, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+      }
+    }
+  }
+  // Sicherstellen dass der aktuelle Athlet dabei ist
+  if (!alleBeteiligte.has(athletName)) {
+    alleBeteiligte.set(athletName, { anzeigename: athletName, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+  }
+
+  // Datum aus erster Meldung
+  const ersteMeldung = meldungen?.[0];
+  const datum = ersteMeldung?.event_date || new Date().toISOString().slice(0, 10);
+
+  // Erstelle ein vollständiges Erfolg-Objekt für die Ausgaben-Funktionen
   const fakeErfolg = {
     id: 'zusammenfassung_' + Date.now(),
     titel: `${athletName} – ${v.veranstaltung}`,
-    sportartText: v.sportart || '',
+    sportartText: v.sportart || ersteMeldung?.sport_id || '',
     wettbewerbText: v.veranstaltung,
-    beteiligte: [{ anzeigename: athletName }],
-    bilder: profil?.bild_url ? [{ signedUrl: profil.bild_url }] : [],
-    datum: new Date().toISOString().slice(0, 10),
+    beteiligte: [...alleBeteiligte.values()],
+    bilder: alleBilder,
+    datum,
     ort: v.ort || '',
-    platzierung: 1,
-    medaille: 'Gold',
+    platzierung: bestePlatz < 99 ? bestePlatz : 1,
+    medaille: besteMedaille,
     ergebnisText: erfolge.join(' | '),
     athletenName: athletName,
+    // Für Poster-Rendering
+    result_text: erfolge.slice(0, 3).join(' | '),
+    short_info: `${meldungen?.length || 0} Erfolge bei ${v.veranstaltung}`,
   };
 
   // Zeige Ausgaben-Modal
@@ -12052,20 +12101,42 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   modal.className = 'modal';
   modal.style.maxWidth = '520px';
 
+  // Bild-Vorschau für Modal
+  const vorschauBild = alleBilder[0]?.signedUrl || profil?.bild_url || '';
+  const beteiligteListe = [...alleBeteiligte.values()].map(b => b.anzeigename).join(', ');
+
   modal.innerHTML = `
     <div class="modal-header" style="background:linear-gradient(135deg,#003366,#001F4D);color:#fff">
-      <div>
-        <h3 style="color:#fff">🖼️ Ausgaben: ${esc(athletName)}</h3>
-        <div style="font-size:.78rem;color:rgba(255,255,255,.6)">${esc(v.veranstaltung)}</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        ${vorschauBild ? `<img src="${esc(vorschauBild)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.3)" onerror="this.style.display='none'">` : ''}
+        <div>
+          <h3 style="color:#fff;margin-bottom:2px">🖼️ Ausgaben: ${esc(athletName)}</h3>
+          <div style="font-size:.72rem;color:rgba(255,255,255,.6)">${esc(v.veranstaltung)}${v.ort?' · '+esc(v.ort):''}</div>
+        </div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
     </div>
     <div class="modal-body">
+      <!-- Alle Beteiligten -->
+      ${alleBeteiligte.size > 1 ? `
+      <div style="background:rgba(0,51,102,.08);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:.82rem">
+        <span style="font-weight:700;color:var(--slzb-primary)">👤 Athleten:</span> ${esc(beteiligteListe)}
+      </div>` : ''}
+
+      <!-- Bilder-Vorschau -->
+      ${alleBilder.length > 0 ? `
+      <div style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto">
+        ${alleBilder.slice(0,4).map(b => `<img src="${esc(b.signedUrl)}" style="height:60px;width:60px;object-fit:cover;border-radius:6px;flex-shrink:0" onerror="this.style.display='none'">`).join('')}
+        ${alleBilder.length > 4 ? `<div style="height:60px;width:60px;background:var(--slzb-bg-secondary);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--slzb-text-muted)">+${alleBilder.length-4}</div>` : ''}
+      </div>` : ''}
+
       <!-- Erfolge-Übersicht -->
       ${erfolge.length ? `
       <div style="background:var(--slzb-bg-secondary);border-radius:8px;padding:12px;margin-bottom:16px">
-        <div style="font-size:.75rem;font-weight:700;color:var(--slzb-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Erfolge bei dieser Veranstaltung</div>
-        ${erfolge.map(e => `<div style="font-size:.82rem;padding:3px 0;border-bottom:1px solid var(--slzb-border)">${esc(e)}</div>`).join('')}
+        <div style="font-size:.75rem;font-weight:700;color:var(--slzb-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">
+          ${meldungen?.length || 0} Erfolge bei dieser Veranstaltung
+        </div>
+        ${erfolge.map(e => `<div style="font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--slzb-border)">${esc(e)}</div>`).join('')}
       </div>` : '<p class="text-muted mb-3">Keine Meldungen gefunden – Ausgabe mit Profildaten</p>'}
 
       <!-- Ausgabe-Optionen: direkt mit fakeErfolg arbeiten -->
