@@ -267,9 +267,8 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     const _namenH = _vollNameH.split(/\s*[&,]\s*/).filter(Boolean);
     const _istZweiH = _namenH.length === 2;
     if (_istZweiH) {
-      // 2 Athleten: begrenzt auf max 10% der Höhe pro Name
-      const _zweiSzH = Math.min(Math.round(H*0.075), Math.round(H*0.10), Math.round(W*0.12));
-      _contentH += _zweiSzH * 2 * 1.25 + Math.round(H*0.006);
+      // 2 Athleten: 2 × 0.075 × 1.25 + kleiner Abstand
+      _contentH += Math.round(H*0.075) * 2 * 1.25 + Math.round(H*0.008);
     } else {
       // 3+ Athleten: nameSz × 1.35 × anzahl
       const _nameSzH = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (_namenH.length * 1.3))));
@@ -361,17 +360,13 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     namen.forEach((name, i) => {
       if (istZwei) {
-        // Beide Namen: gleiche Größe, begrenzt durch Kartenbreite UND Höhe
-        // Max-Breite: cardW - padding, Max-Höhe: H*0.075
+        // Beide Namen: gleiche Größe (Mittelwert aus Vorname/Nachname), gleicher Weight
+        // Erster: dunkelblau, Zweiter: Akzentfarbe
         const zweiSzMax = Math.round(H*0.075);
-        // Schriftgröße so wählen dass beide Namen in die Breite passen
         ctx.font = `800 italic ${zweiSzMax}px Montserrat, Arial, sans-serif`;
         const maxNameBreite = namen.reduce((max, n) => Math.max(max, ctx.measureText(n.toUpperCase()).width), 0);
         const verfBreite = cardW - cardPad*2 - 20;
-        const zweiSz = maxNameBreite > verfBreite
-          ? Math.floor(zweiSzMax * verfBreite / maxNameBreite)
-          : zweiSzMax;
-        // Zusätzlich: max 10% der Canvas-Höhe
+        const zweiSz = maxNameBreite > verfBreite ? Math.floor(zweiSzMax * verfBreite / maxNameBreite) : zweiSzMax;
         const zweiSzFinal = Math.min(zweiSz, Math.round(H*0.10), Math.round(W*0.12));
         ctx.fillStyle = i === 0 ? '#003366' : akzentFarbe;
         ctx.font = `800 italic ${zweiSzFinal}px Montserrat, Arial, sans-serif`;
