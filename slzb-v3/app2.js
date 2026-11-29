@@ -3482,42 +3482,6 @@ async function highlightMonatLaden() {
           style="max-width:100%;max-height:52vh;display:block;margin:0 auto;border-radius:8px"></canvas>
         <p style="color:#888;font-size:.78rem;margin-top:8px" id="highlight-info">Karte wird geladen...</p>
       </div>`;
-  }
-  if (dlBtns) dlBtns.style.display = 'flex';
-
-  // Erste Karte anzeigen
-  setTimeout(() => highlightKarteZeigenMitDeckblatt(mitDeckblatt ? -1 : 0), 100);
-}
-
-async function highlightKarteZeigenMitDeckblatt(nr) {
-  // nr = -1 → Deckblatt, nr >= 0 → Erfolg-Karte
-  const erfolge = window._highlightErfolge || [];
-  const monatLabel = window._highlightMonat || '';
-  const mitDeckblatt = window._highlightMitDeckblatt;
-  const offset = mitDeckblatt ? 1 : 0;
-  const gesamt = erfolge.length + offset;
-
-  window._highlightAktuell = nr;
-
-  // Tab-Buttons aktualisieren
-  document.querySelectorAll('.modal .tab-btn').forEach((b, i) => {
-    const btnNr = mitDeckblatt ? i - 1 : i;
-    b.classList.toggle('active', btnNr === nr);
-  });
-
-  const info = document.getElementById('highlight-info');
-
-  if (nr === -1) {
-    // Deckblatt
-    if (info) info.textContent = `Deckblatt · ${monatLabel}`;
-    await zeichneMonatsDeckblatt('highlight-canvas', monatLabel, erfolge.length);
-  } else {
-    const e = await DB.getErfolgById(erfolge[nr].id);
-    if (info) info.textContent = `Karte ${nr+1+offset} von ${gesamt} · ${e.titel||''}`;
-    await zeichneHighlightKarte('highlight-canvas', e, nr+1+offset, gesamt);
-  }
-}
-
   // Ausblenden-Buttons per JS hinzufügen (vermeidet Template-String-Escaping-Probleme)
   setTimeout(() => {
     modal.querySelectorAll('tbody tr').forEach((row, i) => {
@@ -3554,6 +3518,42 @@ async function highlightKarteZeigenMitDeckblatt(nr) {
 
   overlay.addEventListener('click', ev=>{ if(ev.target===overlay) overlay.remove(); });
   document.body.appendChild(overlay);
+  }
+  if (dlBtns) dlBtns.style.display = 'flex';
+
+  // Erste Karte anzeigen
+  setTimeout(() => highlightKarteZeigenMitDeckblatt(mitDeckblatt ? -1 : 0), 100);
+}
+
+async function highlightKarteZeigenMitDeckblatt(nr) {
+  // nr = -1 → Deckblatt, nr >= 0 → Erfolg-Karte
+  const erfolge = window._highlightErfolge || [];
+  const monatLabel = window._highlightMonat || '';
+  const mitDeckblatt = window._highlightMitDeckblatt;
+  const offset = mitDeckblatt ? 1 : 0;
+  const gesamt = erfolge.length + offset;
+
+  window._highlightAktuell = nr;
+
+  // Tab-Buttons aktualisieren
+  document.querySelectorAll('.modal .tab-btn').forEach((b, i) => {
+    const btnNr = mitDeckblatt ? i - 1 : i;
+    b.classList.toggle('active', btnNr === nr);
+  });
+
+  const info = document.getElementById('highlight-info');
+
+  if (nr === -1) {
+    // Deckblatt
+    if (info) info.textContent = `Deckblatt · ${monatLabel}`;
+    await zeichneMonatsDeckblatt('highlight-canvas', monatLabel, erfolge.length);
+  } else {
+    const e = await DB.getErfolgById(erfolge[nr].id);
+    if (info) info.textContent = `Karte ${nr+1+offset} von ${gesamt} · ${e.titel||''}`;
+    await zeichneHighlightKarte('highlight-canvas', e, nr+1+offset, gesamt);
+  }
+}
+
 
 async function highlightKarteZeigen(nr) {
   const erfolge = window._highlightErfolge || [];
@@ -11905,8 +11905,10 @@ async function zeigeVeranstaltungsVorlagen() {
 // ── Veranstaltungs-Zusammenfassung ───────────────────────────────────────────
 // Fasst alle Erfolge einer Veranstaltung pro Athlet zusammen
 async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
-  const v = ladeGespeicherteVeranstaltungen().find(x => x.id === veranstaltungsId);
-  if (!v) return;
+  // Direkt aus localStorage laden (vermeidet _wsCache TDZ-Problem)
+  const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const v = _wsListe.find(x => x.id === veranstaltungsId);
+  if (!v) { toast('Veranstaltung nicht gefunden', 'warning'); return; }
 
   toast('⏳ Lade Meldungen...', 'info');
 
@@ -11969,7 +11971,7 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
               <div style="font-weight:700;font-size:.95rem">👤 ${esc(athlet)}</div>
               <div style="display:flex;gap:6px">
-                <button class="btn btn-outline btn-sm" onclick="erstelleAthletenZusammenfassungPoster('${esc(athlet)}','${veranstaltungsId}')">
+                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" onclick=\"erstelleAthletenZusammenfassungPoster(this.dataset.athlet,this.dataset.vid)\">
                   🖼️ Poster
                 </button>
               </div>
@@ -12002,7 +12004,8 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
 
 // Erstellt ein Zusammenfassungs-Poster für einen Athleten einer Veranstaltung
 async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsId) {
-  const v = ladeGespeicherteVeranstaltungen().find(x => x.id === veranstaltungsId);
+  const _wsListe2 = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const v = _wsListe2.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
   // Lade Athleten-Profil für Bild

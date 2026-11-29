@@ -1885,7 +1885,7 @@ async function speichereErfolg(status, meldungsart) {
       sendeRedaktionsPush(result.id, daten.titel||'Neue Meldung', { sportart: daten.sportartText, datum: daten.datum }).catch(()=>{});
     }
     // Auto-Profil: Wenn Athlet noch kein Profil hat, automatisch anlegen
-    const athletText = document.getElementById('f-schueler-text')?.value?.trim();
+    // athletText bereits oben deklariert
     if (athletText && status === 'Eingereicht') {
       erstelleProfilAusMeldungWennNoetig(athletText, daten.sportartText, result.id).catch(()=>{});
     }
