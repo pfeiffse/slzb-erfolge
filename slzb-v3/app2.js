@@ -4,41 +4,6 @@ let _wsCache = null;
 let _wsCacheTime = 0;
 
 
-// ── Modal-Schutz vor versehentlichem Außen-Klick ─────────────────────────────
-// Für Formular-Modals: kein Schließen bei Außen-Klick, stattdessen Wackeln
-function schutzeModalVorAussenklick(overlay, modal) {
-  overlay.addEventListener('click', ev => {
-    if (ev.target !== overlay) return;
-    // Wackeln-Animation statt Schließen
-    if (!document.getElementById('modal-shake-style')) {
-      const s = document.createElement('style');
-      s.id = 'modal-shake-style';
-      s.textContent = `
-        @keyframes modal-shake {
-          0%,100% { transform: translateX(0); }
-          20%      { transform: translateX(-8px); }
-          40%      { transform: translateX(8px); }
-          60%      { transform: translateX(-5px); }
-          80%      { transform: translateX(5px); }
-        }
-        .modal-shake { animation: modal-shake 0.35s ease; }
-      `;
-      document.head.appendChild(s);
-    }
-    if (modal && !modal.classList.contains('modal-shake')) {
-      modal.classList.add('modal-shake');
-      setTimeout(() => modal.classList.remove('modal-shake'), 380);
-    }
-  });
-}
-
-// Einfaches Schließen bei Außen-Klick (für Info-Modals ohne Formulare)
-function schliesseModalBeiAussenklick(overlay) {
-  overlay.addEventListener('click', ev => {
-    if (ev.target === overlay) overlay.remove();
-  });
-}
-
 // ============================================================
 // SLZB-Erfolge v3 – App-Logik Teil 2
 // ============================================================
