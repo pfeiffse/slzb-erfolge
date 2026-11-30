@@ -9,31 +9,48 @@ $ExcludeDirs = @(
     "node_modules",
     ".cache",
     "dist",
-    "build"
+    "build",
+    ".temp",
+    ".branches",
+    "snippets",
+    "archive"
 )
 
 function Get-Area {
     param([string]$RelativePath)
 
-    if ($RelativePath -like "slzb-v3\*") {
+    if ($RelativePath -like "slzb-v3\*" -or
+        $RelativePath -like "slzb-v3/*") {
         return "PRODUKTIV"
     }
 
-    if ($RelativePath -like "slzb-erfolge-server\*") {
-        return "LEGACY-SERVER"
-    }
-
-    if ($RelativePath -like "supabase\*") {
+    if ($RelativePath -like "supabase\*" -or
+        $RelativePath -like "supabase/*") {
         return "INFRASTRUKTUR"
     }
 
-    if ($RelativePath -like "docs\*") {
+    if ($RelativePath -like "docs\*" -or
+        $RelativePath -like "docs/*") {
         return "DOKUMENTATION"
+    }
+
+    if ($RelativePath -like "scripts\*" -or
+        $RelativePath -like "scripts/*") {
+        return "WERKZEUGE"
+    }
+
+    if ($RelativePath -in @(
+        ".gitignore",
+        "_config.yml",
+        "404.html",
+        "index.html",
+        "README.md"
+    )) {
+        return "REPOSITORY-ROOT"
     }
 
     return "ROOT-UNGEKLAERT"
 }
-
 function Get-Category {
     param([string]$Extension)
 
@@ -61,17 +78,17 @@ function Get-Category {
 $Files = Get-ChildItem -Path $Root -Recurse -File -Force |
     Where-Object {
 
-        $path = $_.FullName
+        $relative = $_.FullName.Substring($Root.Length).TrimStart('\','/')
+        $parts = $relative -split '[\\/]'
 
         foreach ($dir in $ExcludeDirs) {
-            if ($path -match "\\$([regex]::Escape($dir))\\") {
+            if ($parts -contains $dir) {
                 return $false
             }
         }
 
         return $true
     }
-
 $Results = foreach ($file in $Files) {
 
     $relative = $file.FullName.Substring($Root.Length + 1)
