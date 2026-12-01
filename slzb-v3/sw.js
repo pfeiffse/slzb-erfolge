@@ -1,6 +1,6 @@
 // ============================================================
-// SLZB-Erfolge v3 – Service Worker
-// Ermöglicht PWA-Installation und Offline-Grundfunktion
+// SLZB-Erfolge v3 â€“ Service Worker
+// ErmÃ¶glicht PWA-Installation und Offline-Grundfunktion
 // ============================================================
 
 const CACHE_NAME = 'slzb-erfolge-v3';
@@ -14,7 +14,6 @@ const APP_SHELL = [
   BASE_URL + 'index.html',
   BASE_URL + 'style.css',
   BASE_URL + 'app.js',
-  BASE_URL + 'app2.js',
   BASE_URL + 'backend.js',
   BASE_URL + 'config.js',
   BASE_URL + 'data.js',
@@ -29,7 +28,7 @@ const APP_SHELL = [
   BASE_URL + 'icons/icon-512x512.png',
   BASE_URL + 'pdf.js',
   BASE_URL + 'sw.js',
-  // Lokale Fonts (kein Google Fonts nötig)
+  // Lokale Fonts (kein Google Fonts nÃ¶tig)
   BASE_URL + 'fonts/montserrat.css',
   BASE_URL + 'fonts/Montserrat-Regular.woff2',
   BASE_URL + 'fonts/Montserrat-Bold.woff2',
@@ -41,7 +40,7 @@ const APP_SHELL = [
   BASE_URL + 'diashow.html',
 ];
 
-// VP-Dateien (werden separat gecacht - können sich täglich ändern)
+// VP-Dateien (werden separat gecacht - kÃ¶nnen sich tÃ¤glich Ã¤ndern)
 const VP_ROOT = '/slzb-erfolge/';
 const VP_FILES = [
   VP_ROOT + 'VP%20heute.html',
@@ -49,7 +48,7 @@ const VP_FILES = [
   VP_ROOT + 'VP%20Uebersicht.html',
 ];
 
-// ── Installation ──────────────────────────────────────────────
+// â”€â”€ Installation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 self.addEventListener('install', (event) => {
   console.log('[SW] Installiere Version:', FULL_CACHE_NAME);
   event.waitUntil(
@@ -70,7 +69,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// ── Aktivierung ───────────────────────────────────────────────
+// â”€â”€ Aktivierung â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 self.addEventListener('activate', (event) => {
   console.log('[SW] Aktiviere:', FULL_CACHE_NAME);
   event.waitUntil(
@@ -79,7 +78,7 @@ self.addEventListener('activate', (event) => {
         cacheNames
           .filter(name => name.startsWith(CACHE_NAME) && name !== FULL_CACHE_NAME)
           .map(name => {
-            console.log('[SW] Lösche alten Cache:', name);
+            console.log('[SW] LÃ¶sche alten Cache:', name);
             return caches.delete(name);
           })
       );
@@ -87,8 +86,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// ── Fetch-Strategie ───────────────────────────────────────────
-// VP-Dateien: Network-First mit Cache-Fallback (täglich aktuell)
+// â”€â”€ Fetch-Strategie â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// VP-Dateien: Network-First mit Cache-Fallback (tÃ¤glich aktuell)
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'CACHE_VP') {
     // VP-Dateien manuell cachen (nach erfolgreichem Laden)
@@ -148,7 +147,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         }).catch(() => {
-          // Offline-Fallback: Hauptseite zurückgeben
+          // Offline-Fallback: Hauptseite zurÃ¼ckgeben
           if (event.request.destination === 'document') {
             return caches.match('./index.html');
           }
@@ -158,13 +157,13 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// ── Offline-Seite bei Netzwerkfehler ─────────────────────────
+// â”€â”€ Offline-Seite bei Netzwerkfehler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') {
     self.skipWaiting();
   }
 });
-// ── Push-Benachrichtigungen empfangen ─────────────────────────
+// â”€â”€ Push-Benachrichtigungen empfangen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data?.json() || {}; } catch(e) {}
@@ -178,8 +177,8 @@ self.addEventListener('push', (event) => {
     renotify: true,
     data:    { url: data.url || './' },
     actions: [
-      { action: 'open',  title: '📋 Öffnen'    },
-      { action: 'close', title: 'Schließen' }
+      { action: 'open',  title: 'ðŸ“‹ Ã–ffnen'    },
+      { action: 'close', title: 'SchlieÃŸen' }
     ],
     vibrate: [200, 100, 200],
   };
@@ -189,7 +188,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// ── Klick auf Notification ────────────────────────────────────
+// â”€â”€ Klick auf Notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
@@ -206,7 +205,7 @@ self.addEventListener('notificationclick', (event) => {
           return client.focus();
         }
       }
-      // Neues Fenster öffnen
+      // Neues Fenster Ã¶ffnen
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }

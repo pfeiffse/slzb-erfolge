@@ -1,3 +1,9 @@
+const EDITIERBARE_TRAINER_STATUS = new Set([
+  'Entwurf',
+  'Unvollständig',
+  'Eingereicht',
+  'Rückfrage an Melder'
+]);
 // ============================================================
 // SLZB-Erfolge v3 - Erfolg-Detail
 // ============================================================

@@ -97,7 +97,7 @@
 <div class="login-logo">
 <div class="logo-big"><img alt="SLZB Sport-Erfolge Logo" onerror="this.parentNode.innerHTML='S'" src="slzb-sport-erfolge-logo.png?expires=1797690229&amp;signature=8b63ef49b334554008b1f762602ccbfe30bbfc7be32d708fbaec71b26809b939&amp;kid=prod-250922"/></div>
 <h1>SLZB-Erfolge</h1>
-<p>Schul- und Leistungssportzentrum Berlin · v3</p>
+<p>Schul- und Leistungssportzentrum Berlin Â· v3</p>
 </div>
 <div class="login-error" id="login-error"></div>
 <div class="form-group">
@@ -106,7 +106,7 @@
 </div>
 <div class="form-group">
 <label>Passwort</label>
-<input autocomplete="current-password" id="login-passwort" onkeydown="if(event.key==='Enter')doLogin()" placeholder="••••••••" type="password"/>
+<input autocomplete="current-password" id="login-passwort" onkeydown="if(event.key==='Enter')doLogin()" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" type="password"/>
 </div>
 <button class="btn btn-primary w-full" id="login-btn" onclick="doLogin()" style="margin-top:8px">Anmelden</button>
 <div class="login-hint">
@@ -121,13 +121,13 @@
 <aside class="sidebar" id="sidebar"></aside>
 <div class="main-content">
 <header class="topbar">
-<button class="mobile-menu-btn" id="hamburger-btn" onclick="toggleSidebar()" style="display:none;align-items:center;justify-content:center;width:40px;height:40px;background:none;border:none;cursor:pointer;font-size:1.5rem;color:var(--slzb-primary);border-radius:8px;padding:0;flex-shrink:0">☰</button>
+<button class="mobile-menu-btn" id="hamburger-btn" onclick="toggleSidebar()" style="display:none;align-items:center;justify-content:center;width:40px;height:40px;background:none;border:none;cursor:pointer;font-size:1.5rem;color:var(--slzb-primary);border-radius:8px;padding:0;flex-shrink:0">â˜°</button>
 <div style="flex:1">
 <div class="topbar-title">SLZB-Erfolge</div>
 <div class="topbar-subtitle" id="topbar-subtitle">Schul- und Leistungssportzentrum Berlin</div>
 </div>
 <div class="topbar-actions">
-<button class="btn btn-ghost btn-sm" onclick="navigateTo('neue-meldung')" title="Neue Meldung">➕</button>
+<button class="btn btn-ghost btn-sm" onclick="navigateTo('neue-meldung')" title="Neue Meldung">âž•</button>
 <button class="btn btn-ghost btn-sm" onclick="doLogout()" title="Abmelden">Abmelden</button>
 <button class="btn btn-ghost btn-sm" onclick="zeigeBenachrichtigungen()" title="Benachrichtigungen" style="position:relative;padding:6px 10px">&#128276;<span id="benachrichtigungs-badge" style="display:none;position:absolute;top:2px;right:2px;background:#E2001A;color:#fff;border-radius:50%;width:16px;height:16px;font-size:.6rem;font-weight:700;align-items:center;justify-content:center"></span></button>
 </div>
@@ -140,7 +140,7 @@
 <!-- Google Fonts: Montserrat -->
 
 
-<!-- Supabase lokal (kein CDN – verhindert Tracking-Prevention-Blockierung) -->
+<!-- Supabase lokal (kein CDN â€“ verhindert Tracking-Prevention-Blockierung) -->
 <script src="supabase.min.js"></script>
 <!-- App-Dateien -->
 <script src="config.js"></script>
@@ -194,10 +194,9 @@
 <script src="shared/lightbox.js?v=20261130"></script>
 <script src="features/editorial/core-data.js?v=20261130"></script>
 <script src="features/chronicle/export-pptx.js?v=20261130"></script>
-<script src="app2.js?v=202611271516"></script>
 <script src="user-admin.js?v=20261125"></script>
 <script>
-// ── Debug-Panel ──────────────────────────────────────────────
+// â”€â”€ Debug-Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const dbg = [];
 function debug(msg) {
   dbg.push(new Date().toLocaleTimeString('de-DE') + ' ' + msg);
@@ -216,7 +215,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ── UI-Hilfsfunktionen ───────────────────────────────────────
+// â”€â”€ UI-Hilfsfunktionen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function showLoading(text) {
   document.getElementById('loading-overlay').style.display = 'flex';
   if (text) document.getElementById('loading-text').textContent = text;
@@ -245,7 +244,7 @@ function toggleSidebar() {
   if (btn && window.innerWidth <= 900) btn.style.display = 'flex';
 }
 
-// ── Login ────────────────────────────────────────────────────
+// â”€â”€ Login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function doLogin() {
   const email   = document.getElementById('login-email').value.trim();
   const passwort = document.getElementById('login-passwort').value;
@@ -278,14 +277,14 @@ async function doLogout() {
   showLogin();
 }
 
-// ── App-Start ────────────────────────────────────────────────
+// â”€â”€ App-Start â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function startApp() {
   showLoading('Verbindung wird hergestellt...');
   debug('App startet...');
   try {
-    // Supabase-Bibliothek prüfen
+    // Supabase-Bibliothek prÃ¼fen
     if (!window.supabase) {
-      throw new Error('Supabase-Bibliothek nicht geladen. Bitte Internetverbindung prüfen.');
+      throw new Error('Supabase-Bibliothek nicht geladen. Bitte Internetverbindung prÃ¼fen.');
     }
     // Backend initialisieren
     await Backend.init();
@@ -294,7 +293,7 @@ async function startApp() {
     // Lokale Stammdaten laden (Sportarten etc.)
     slzbLoad();
 
-    // Bestehende Session prüfen
+    // Bestehende Session prÃ¼fen
     const eingeloggt = await Auth.init();
     debug(`Session: ${eingeloggt ? Auth.name() : 'keine'}`);
 
@@ -318,7 +317,7 @@ async function startApp() {
 
 document.addEventListener('DOMContentLoaded', startApp);
 
-// Platzierung → Medaille automatisch ableiten
+// Platzierung â†’ Medaille automatisch ableiten
 function syncPlatzMedaille(platz) {
   const p = parseInt(platz);
   const medailleEl = document.getElementById('f-medaille');
@@ -332,7 +331,7 @@ function syncPlatzMedaille(platz) {
   if (medParent) medParent.style.opacity = (p >= 1 && p <= 3) ? '0.5' : '1';
 }
 
-// Medaille → Platzierung automatisch ableiten
+// Medaille â†’ Platzierung automatisch ableiten
 function syncMedaillePlatz(medaille) {
   const platzEl = document.getElementById('f-platzierung');
   if (!platzEl || platzEl.value) return; // Nur wenn Platzierung leer
@@ -345,7 +344,7 @@ function syncMedaillePlatz(medaille) {
 function initMobile() {
   const btn = document.getElementById('hamburger-btn');
   if (btn && window.innerWidth <= 900) btn.style.display = 'flex';
-  // Sidebar bei Resize schließen
+  // Sidebar bei Resize schlieÃŸen
   window.addEventListener('resize', () => {
     if (window.innerWidth > 900) {
       document.getElementById('sidebar')?.classList.remove('open');
@@ -354,16 +353,16 @@ function initMobile() {
       if (btn) btn.style.display = 'flex';
     }
   });
-  // Swipe-Geste: von links nach rechts öffnet Sidebar
+  // Swipe-Geste: von links nach rechts Ã¶ffnet Sidebar
   let touchStartX = 0;
   document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
   document.addEventListener('touchend', e => {
     const dx = e.changedTouches[0].clientX - touchStartX;
     const sidebar = document.getElementById('sidebar');
     if (dx > 60 && touchStartX < 30 && !sidebar?.classList.contains('open')) {
-      toggleSidebar(); // Swipe von links öffnet Sidebar
+      toggleSidebar(); // Swipe von links Ã¶ffnet Sidebar
     } else if (dx < -60 && sidebar?.classList.contains('open')) {
-      toggleSidebar(); // Swipe nach links schließt Sidebar
+      toggleSidebar(); // Swipe nach links schlieÃŸt Sidebar
     }
   }, { passive: true });
 }
@@ -375,7 +374,7 @@ function optimiereFormular() {
   const medGrp = document.getElementById('f-medaille')?.closest('.form-group');
   if (medGrp) medGrp.style.display = 'none';
 
-  // Ebene ausblenden wenn Wettbewerb ausgefüllt
+  // Ebene ausblenden wenn Wettbewerb ausgefÃ¼llt
   const wbEl = document.getElementById('f-wettbewerb');
   const ebeneGrp = document.getElementById('f-ebene')?.closest('.form-group');
   if (wbEl && ebeneGrp) {
@@ -420,12 +419,12 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Install-Banner für Android
+// Install-Banner fÃ¼r Android
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  // Install-Button anzeigen wenn verfügbar
+  // Install-Button anzeigen wenn verfÃ¼gbar
   const btn = document.getElementById('pwa-install-btn');
   if (btn) btn.style.display = 'flex';
 });
@@ -450,7 +449,7 @@ function installPWA() {
 </script>
 
 <script>
-// Auto data-label + data-status für Mobile-Karten-Layout
+// Auto data-label + data-status fÃ¼r Mobile-Karten-Layout
 function autoDataLabel() {
   document.querySelectorAll('.table-wrap table').forEach(table => {
     const headers = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
@@ -498,7 +497,7 @@ function autoDataLabel() {
   });
 }
 
-// Nach DOM-Änderungen automatisch ausführen
+// Nach DOM-Ã„nderungen automatisch ausfÃ¼hren
 const _observer = new MutationObserver(() => {
   clearTimeout(window._autoLabelTimer);
   window._autoLabelTimer = setTimeout(autoDataLabel, 50);
