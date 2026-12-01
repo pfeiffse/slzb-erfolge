@@ -291,26 +291,6 @@ function avBildVorschau(id, input) {
 
 
 
-function avBildVorschau(id, input) {
-  const file = input?.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const preview = document.getElementById(`av-bild-preview-${id}`);
-    if (preview) {
-      preview.src = ev.target.result;
-      preview.style.display = 'block';
-    }
-    // Bild-Objekt sofort laden und cachen
-    const img = new Image();
-    img.onload = () => { window[`_avBildObj_${id}`] = img; };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-
-
 
 // ── Athletenvorstellung mit gespeicherten Daten wiederherstellen ──
 
