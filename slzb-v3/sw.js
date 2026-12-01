@@ -1,6 +1,6 @@
 // ============================================================
-// SLZB-Erfolge v3 â€“ Service Worker
-// ErmÃ¶glicht PWA-Installation und Offline-Grundfunktion
+// SLZB-Erfolge v3 – Service Worker
+// Ermöglicht PWA-Installation und Offline-Grundfunktion
 // ============================================================
 
 const CACHE_NAME = 'slzb-erfolge-v3';
@@ -28,7 +28,7 @@ const APP_SHELL = [
   BASE_URL + 'icons/icon-512x512.png',
   BASE_URL + 'pdf.js',
   BASE_URL + 'sw.js',
-  // Lokale Fonts (kein Google Fonts nÃ¶tig)
+  // Lokale Fonts (kein Google Fonts nötig)
   BASE_URL + 'fonts/montserrat.css',
   BASE_URL + 'fonts/Montserrat-Regular.woff2',
   BASE_URL + 'fonts/Montserrat-Bold.woff2',
@@ -40,7 +40,7 @@ const APP_SHELL = [
   BASE_URL + 'diashow.html',
 ];
 
-// VP-Dateien (werden separat gecacht - kÃ¶nnen sich tÃ¤glich Ã¤ndern)
+// VP-Dateien (werden separat gecacht - können sich täglich ändern)
 const VP_ROOT = '/slzb-erfolge/';
 const VP_FILES = [
   VP_ROOT + 'VP%20heute.html',
@@ -48,7 +48,7 @@ const VP_FILES = [
   VP_ROOT + 'VP%20Uebersicht.html',
 ];
 
-// â”€â”€ Installation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Installation ──────────────────────────────────────────────
 self.addEventListener('install', (event) => {
   console.log('[SW] Installiere Version:', FULL_CACHE_NAME);
   event.waitUntil(
@@ -69,7 +69,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// â”€â”€ Aktivierung â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Aktivierung ───────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   console.log('[SW] Aktiviere:', FULL_CACHE_NAME);
   event.waitUntil(
@@ -78,7 +78,7 @@ self.addEventListener('activate', (event) => {
         cacheNames
           .filter(name => name.startsWith(CACHE_NAME) && name !== FULL_CACHE_NAME)
           .map(name => {
-            console.log('[SW] LÃ¶sche alten Cache:', name);
+            console.log('[SW] Lösche alten Cache:', name);
             return caches.delete(name);
           })
       );
@@ -86,8 +86,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// â”€â”€ Fetch-Strategie â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// VP-Dateien: Network-First mit Cache-Fallback (tÃ¤glich aktuell)
+// ── Fetch-Strategie ───────────────────────────────────────────
+// VP-Dateien: Network-First mit Cache-Fallback (täglich aktuell)
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'CACHE_VP') {
     // VP-Dateien manuell cachen (nach erfolgreichem Laden)
@@ -147,7 +147,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         }).catch(() => {
-          // Offline-Fallback: Hauptseite zurÃ¼ckgeben
+          // Offline-Fallback: Hauptseite zurückgeben
           if (event.request.destination === 'document') {
             return caches.match('./index.html');
           }
@@ -157,13 +157,13 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// â”€â”€ Offline-Seite bei Netzwerkfehler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Offline-Seite bei Netzwerkfehler ─────────────────────────
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') {
     self.skipWaiting();
   }
 });
-// â”€â”€ Push-Benachrichtigungen empfangen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Push-Benachrichtigungen empfangen ─────────────────────────
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data?.json() || {}; } catch(e) {}
@@ -177,8 +177,8 @@ self.addEventListener('push', (event) => {
     renotify: true,
     data:    { url: data.url || './' },
     actions: [
-      { action: 'open',  title: 'ðŸ“‹ Ã–ffnen'    },
-      { action: 'close', title: 'SchlieÃŸen' }
+      { action: 'open',  title: '📋 Öffnen'    },
+      { action: 'close', title: 'Schließen' }
     ],
     vibrate: [200, 100, 200],
   };
@@ -188,7 +188,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// â”€â”€ Klick auf Notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Klick auf Notification ────────────────────────────────────
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
@@ -205,7 +205,7 @@ self.addEventListener('notificationclick', (event) => {
           return client.focus();
         }
       }
-      // Neues Fenster Ã¶ffnen
+      // Neues Fenster öffnen
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }
