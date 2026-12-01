@@ -1,5 +1,5 @@
 // ============================================================
-// SLZB-Erfolge v3 – Poster-Generator (vollständig)
+// SLZB-Erfolge v3 Ã¢â‚¬â€œ Poster-Generator (vollstÃƒÂ¤ndig)
 // ============================================================
 
 const SLZB_COLORS = {
@@ -17,16 +17,16 @@ const SLZB_COLORS = {
   pinkLight: '#FFD2D6',
 };
 
-// ── Hilfsfunktionen ──────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Hilfsfunktionen Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-// ══════════════════════════════════════════════════════════════
-// SLZB POSTER – HTML-DESIGN (Spieler des Jahres Stil)
-// Gradient: schwarz oben → dunkelrot unten (wie HTML-Vorlage)
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// SLZB POSTER Ã¢â‚¬â€œ HTML-DESIGN (Spieler des Jahres Stil)
+// Gradient: schwarz oben Ã¢â€ â€™ dunkelrot unten (wie HTML-Vorlage)
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 
-// ── Datum/Zeitraum formatieren ────────────────────────────────
-// Gibt "15.11.2026" oder "15.–20.11.2026" zurück
+// Ã¢â€â‚¬Ã¢â€â‚¬ Datum/Zeitraum formatieren Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Gibt "15.11.2026" oder "15.Ã¢â‚¬â€œ20.11.2026" zurÃƒÂ¼ck
 function formatDatumZeitraum(datumVon, datumBis, lang=false) {
   if (!datumVon) return '';
   const opts = lang
@@ -37,44 +37,22 @@ function formatDatumZeitraum(datumVon, datumBis, lang=false) {
     return von.toLocaleDateString('de-DE', opts);
   }
   const bis = new Date(datumBis);
-  // Gleiches Jahr + Monat: "15.–20.11.2026"
+  // Gleiches Jahr + Monat: "15.Ã¢â‚¬â€œ20.11.2026"
   if (von.getFullYear() === bis.getFullYear() && von.getMonth() === bis.getMonth()) {
-    return `${von.getDate().toString().padStart(2,'0')}.–${bis.toLocaleDateString('de-DE', opts)}`;
+    return `${von.getDate().toString().padStart(2,'0')}.Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
   }
-  // Gleiches Jahr, verschiedene Monate: "28.11.–03.12.2026"
+  // Gleiches Jahr, verschiedene Monate: "28.11.Ã¢â‚¬â€œ03.12.2026"
   if (von.getFullYear() === bis.getFullYear()) {
     const vonStr = von.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'});
-    return `${vonStr}–${bis.toLocaleDateString('de-DE', opts)}`;
+    return `${vonStr}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
   }
-  // Verschiedene Jahre: "28.12.2026–03.01.2027"
-  return `${von.toLocaleDateString('de-DE', opts)}–${bis.toLocaleDateString('de-DE', opts)}`;
+  // Verschiedene Jahre: "28.12.2026Ã¢â‚¬â€œ03.01.2027"
+  return `${von.toLocaleDateString('de-DE', opts)}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
 }
 
 
-// ── Datenschutz-Warnung auf Canvas zeichnen ──────────────────
-// Zeichnet ein rotes X über das Bild wenn Datenschutz-Einschränkung
-function zeichneDatenschutzWarnung(ctx, x, y, w, h, typ='foto') {
-  // Halbtransparenter roter Overlay
-  ctx.save();
-  ctx.fillStyle = 'rgba(226,0,26,0.75)';
-  ctx.fillRect(x, y, w, h);
-  // Weißes X
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = Math.round(Math.min(w,h) * 0.08);
-  ctx.lineCap = 'round';
-  const pad = Math.round(Math.min(w,h) * 0.15);
-  ctx.beginPath();
-  ctx.moveTo(x+pad, y+pad); ctx.lineTo(x+w-pad, y+h-pad);
-  ctx.moveTo(x+w-pad, y+pad); ctx.lineTo(x+pad, y+h-pad);
-  ctx.stroke();
-  // Text
-  ctx.fillStyle = '#fff';
-  ctx.font = `bold ${Math.round(Math.min(w,h)*0.1)}px Montserrat, Arial, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  ctx.fillText('Datenschutz', x+w/2, y+h-8);
-  ctx.restore();
-}
-
+// Ã¢â€â‚¬Ã¢â€â‚¬ Datenschutz-Warnung auf Canvas zeichnen Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Zeichnet ein rotes X ÃƒÂ¼ber das Bild wenn Datenschutz-EinschrÃƒÂ¤nkung
 function zeichneSlzbHintergrund(ctx, W, H, bild, akzent='rot') {
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
   if (bild) {
@@ -114,9 +92,9 @@ function zeichneSlzbHintergrund(ctx, W, H, bild, akzent='rot') {
   ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
 }
 
-// Obere Deko-Elemente (schräges Rechteck + Kreise)
+// Obere Deko-Elemente (schrÃƒÂ¤ges Rechteck + Kreise)
 function zeichneSlzbDeko(ctx, W, H) {
-  // Schräges weißes Rechteck links
+  // SchrÃƒÂ¤ges weiÃƒÅ¸es Rechteck links
   ctx.save();
   ctx.globalAlpha = 0.7;
   ctx.fillStyle = '#fff';
@@ -124,7 +102,7 @@ function zeichneSlzbDeko(ctx, W, H) {
   ctx.rotate(12 * Math.PI / 180);
   ctx.fillRect(0, 0, Math.round(W*0.13), Math.round(H*0.285));
   ctx.restore();
-  // Kreis 1 rechts oben (groß)
+  // Kreis 1 rechts oben (groÃƒÅ¸)
   ctx.save(); ctx.globalAlpha=0.6; ctx.fillStyle='#fff';
   ctx.beginPath(); ctx.arc(W+Math.round(W*0.037), -Math.round(H*0.042), Math.round(W*0.088), 0, Math.PI*2); ctx.fill();
   ctx.restore();
@@ -156,9 +134,9 @@ function zeichneSlzbHeader(ctx, W, H, sportart, datum, akzent='rot') {
 
 // Glasmorphismus-Karte mit Vorname/Nachname/Platz
 
-// ── Mehrzeilige Erfolgs-Liste zeichnen ───────────────────────
-// Gibt die neue Y-Position zurück
-// Zentrierte Version der Ergebnisliste (für Update-Poster und Athletenvorstellung)
+// Ã¢â€â‚¬Ã¢â€â‚¬ Mehrzeilige Erfolgs-Liste zeichnen Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Gibt die neue Y-Position zurÃƒÂ¼ck
+// Zentrierte Version der Ergebnisliste (fÃƒÂ¼r Update-Poster und Athletenvorstellung)
 function zeichneErgebnisListeZentriert(ctx, ergRaw, cx, y, maxW, maxH, fontSize) {
   if (!ergRaw) return y;
   const zeilen = ergRaw.includes(' | ')
@@ -166,7 +144,7 @@ function zeichneErgebnisListeZentriert(ctx, ergRaw, cx, y, maxW, maxH, fontSize)
     : ergRaw.split('\n').filter(z=>z.trim());
   if (!zeilen.length) return y;
 
-  // Gemeinsamen Athletennamen-Präfix entfernen
+  // Gemeinsamen Athletennamen-PrÃƒÂ¤fix entfernen
   const prefixMatch = zeilen[0].match(/^([^:]+):/);
   const gemeinsamerName = prefixMatch && zeilen.every(z=>z.startsWith(prefixMatch[1]+':'))
     ? prefixMatch[1].trim() : null;
@@ -182,8 +160,8 @@ function zeichneErgebnisListeZentriert(ctx, ergRaw, cx, y, maxW, maxH, fontSize)
 
   for (const zeile of bereinigte) {
     if (y + zH > y + maxH) break;
-    // Platz fett, Rest normal – aber zentriert
-    const platzMatch = zeile.match(/^(\d+\.\s*Platz\s*[–-]\s*)(.*)/i);
+    // Platz fett, Rest normal Ã¢â‚¬â€œ aber zentriert
+    const platzMatch = zeile.match(/^(\d+\.\s*Platz\s*[Ã¢â‚¬â€œ-]\s*)(.*)/i);
     if (platzMatch) {
       // Platz in Akzentfarbe, Disziplin darunter
       ctx.fillStyle = 'rgba(0,51,102,0.9)';
@@ -214,7 +192,7 @@ function zeichneErgebnisListe(ctx, ergRaw, x, y, maxW, maxH, fontSize) {
     : ergRaw.split('\n').filter(z=>z.trim());
   if (!zeilen.length) return y;
 
-  // Athletennamen-Präfix entfernen wenn alle Zeilen mit gleichem Namen beginnen
+  // Athletennamen-PrÃƒÂ¤fix entfernen wenn alle Zeilen mit gleichem Namen beginnen
   const prefixMatch = zeilen[0].match(/^([^:]+):/);
   const gemeinsamerName = prefixMatch && zeilen.every(z=>z.startsWith(prefixMatch[1]+':'))
     ? prefixMatch[1].trim() : null;
@@ -230,7 +208,7 @@ function zeichneErgebnisListe(ctx, ergRaw, x, y, maxW, maxH, fontSize) {
   for (const zeile of bereinigte) {
     if (y + zH > y + maxH) break;
     // Platz fett, Rest normal
-    const platzMatch = zeile.match(/^(\d+\.\s*Platz\s*[–-]\s*)(.*)/i);
+    const platzMatch = zeile.match(/^(\d+\.\s*Platz\s*[Ã¢â‚¬â€œ-]\s*)(.*)/i);
     if (platzMatch) {
       ctx.fillStyle = 'rgba(0,51,102,0.9)';
       ctx.font = `bold ${sz}px Montserrat, Arial, sans-serif`;
@@ -255,22 +233,22 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const cardX = Math.round(W*0.026);
   const cardW = W - 2*cardX;
   const _cardTopBase = Math.round(H*0.58); // Tiefer = mehr Bild sichtbar
-  const FOOTER_H = Math.round(H*0.095); // Platz für Footer
+  const FOOTER_H = Math.round(H*0.095); // Platz fÃƒÂ¼r Footer
 
-  // ── Inhaltshöhe vorab berechnen (für dynamische Kartenhöhe) ──
+  // Ã¢â€â‚¬Ã¢â€â‚¬ InhaltshÃƒÂ¶he vorab berechnen (fÃƒÂ¼r dynamische KartenhÃƒÂ¶he) Ã¢â€â‚¬Ã¢â€â‚¬
   let _contentH = Math.round(H*0.045); // oberer Innenabstand
   if (opts.subtitle) _contentH += Math.round(H*0.030);
-  // Höhenberechnung für Namen (Einzel oder mehrere Athleten)
+  // HÃƒÂ¶henberechnung fÃƒÂ¼r Namen (Einzel oder mehrere Athleten)
   const _vollNameH = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
   const _istMehrereH = _vollNameH.includes(' & ') || _vollNameH.includes(', ');
   if (_istMehrereH) {
     const _namenH = _vollNameH.split(/\s*[&,]\s*/).filter(Boolean);
     const _istZweiH = _namenH.length === 2;
     if (_istZweiH) {
-      // 2 Athleten: 2 × 0.075 × 1.25 + kleiner Abstand
+      // 2 Athleten: 2 Ãƒâ€” 0.075 Ãƒâ€” 1.25 + kleiner Abstand
       _contentH += Math.round(H*0.075) * 2 * 1.25 + Math.round(H*0.008);
     } else {
-      // 3+ Athleten: nameSz × 1.35 × anzahl
+      // 3+ Athleten: nameSz Ãƒâ€” 1.35 Ãƒâ€” anzahl
       const _nameSzH = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (_namenH.length * 1.3))));
       _contentH += _namenH.length * Math.round(_nameSzH * 1.35) + Math.round(H*0.010);
     }
@@ -284,7 +262,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     _contentH += _zeilen * (Math.round(H*0.072) + 8);
   }
   _contentH += Math.round(H*0.012); // Abstand vor Oval
-  // Medaille-Fallback für Höhenberechnung
+  // Medaille-Fallback fÃƒÂ¼r HÃƒÂ¶henberechnung
   const _platzAusMedailleH = !opts.platz && opts.medaille && opts.medaille!=='keine'
     ? (opts.medaille==='Gold'?1:opts.medaille==='Silber'?2:opts.medaille==='Bronze'?3:null) : null;
   if (opts.platz || _platzAusMedailleH || opts.wettbewerb) _contentH += Math.round(H*0.047) + Math.round(H*0.020);
@@ -300,9 +278,9 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   if (opts.ort) _contentH += Math.round(H*0.020);
   _contentH += Math.round(H*0.030); // unterer Innenabstand
 
-  // Kartenhöhe: Inhalt + Mindesthöhe, aber nie über Footer
+  // KartenhÃƒÂ¶he: Inhalt + MindesthÃƒÂ¶he, aber nie ÃƒÂ¼ber Footer
   const minCardH = Math.round(H*0.25);
-  // cardTop_dyn dynamisch nach oben verschieben wenn Inhalt groß
+  // cardTop_dyn dynamisch nach oben verschieben wenn Inhalt groÃƒÅ¸
   const _benoetigtH = Math.max(minCardH, _contentH);
   const _maxCardTop = Math.round(H*0.58); // Standard
   const _minCardTop = Math.round(H*0.25); // Minimum (Bild bleibt sichtbar)
@@ -315,7 +293,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const cardH = Math.min(maxCardH, Math.max(minCardH, _contentH));
 
   // Glasmorphismus-Hintergrund
-  // Halbtransparentes Weiß – Bild bleibt sichtbar
+  // Halbtransparentes WeiÃƒÅ¸ Ã¢â‚¬â€œ Bild bleibt sichtbar
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
   slzbRoundRect(ctx, cardX, cardTop_dyn, cardW, cardH, Math.round(W*0.017)); ctx.fill();
   // Schatten-Effekt
@@ -342,9 +320,9 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     y += Math.round(H*0.030);
   }
 
-  // Vorname (dunkelblau, groß, italic)
-  // Namen-Rendering: Einzelperson = Vorname klein + Nachname groß/farbig
-  // Mehrere Personen (& oder ,) = alle gleichberechtigt, gleiche Größe
+  // Vorname (dunkelblau, groÃƒÅ¸, italic)
+  // Namen-Rendering: Einzelperson = Vorname klein + Nachname groÃƒÅ¸/farbig
+  // Mehrere Personen (& oder ,) = alle gleichberechtigt, gleiche GrÃƒÂ¶ÃƒÅ¸e
   const vollName = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
   const istMehrerePersonen = vollName.includes(' & ') || vollName.includes(', ') ||
     (opts.titel && (opts.titel.includes(' & ') || opts.titel.includes(', ')));
@@ -354,13 +332,13 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     const nameText = vollName || opts.titel || '';
     const namen = nameText.split(/\s*[&,]\s*/).map(n => n.trim()).filter(Boolean);
     const akzentFarbe = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
-    // Schriftgröße: erster Name etwas kleiner (wie Vorname), zweiter größer (wie Nachname)
-    // Bei mehr als 2: alle gleich groß
+    // SchriftgrÃƒÂ¶ÃƒÅ¸e: erster Name etwas kleiner (wie Vorname), zweiter grÃƒÂ¶ÃƒÅ¸er (wie Nachname)
+    // Bei mehr als 2: alle gleich groÃƒÅ¸
     const istZwei = namen.length === 2;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     namen.forEach((name, i) => {
       if (istZwei) {
-        // Beide Namen: gleiche Größe (Mittelwert aus Vorname/Nachname), gleicher Weight
+        // Beide Namen: gleiche GrÃƒÂ¶ÃƒÅ¸e (Mittelwert aus Vorname/Nachname), gleicher Weight
         // Erster: dunkelblau, Zweiter: Akzentfarbe
         const zweiSzMax = Math.round(H*0.075);
         ctx.font = `800 italic ${zweiSzMax}px Montserrat, Arial, sans-serif`;
@@ -374,7 +352,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
         y += Math.round(zweiSzFinal * 1.25);
         if (i === 0) y += Math.round(H*0.006); // kleiner Abstand zwischen den Namen
       } else {
-        // Mehr als 2: abwechselnd dunkelblau / Akzentfarbe, GLEICHE Größe + Weight
+        // Mehr als 2: abwechselnd dunkelblau / Akzentfarbe, GLEICHE GrÃƒÂ¶ÃƒÅ¸e + Weight
         const nameSz = Math.max(Math.round(H*0.032), Math.min(Math.round(H*0.052), Math.floor((H*0.20) / (namen.length * 1.3))));
         ctx.fillStyle = i % 2 === 0 ? '#003366' : akzentFarbe;
         ctx.font = `800 italic ${nameSz}px Montserrat, Arial, sans-serif`;
@@ -384,7 +362,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     });
     y += Math.round(H*0.010);
   } else {
-    // Einzelperson: Vorname klein + Nachname groß/farbig
+    // Einzelperson: Vorname klein + Nachname groÃƒÅ¸/farbig
     if (opts.vorname) {
       ctx.fillStyle = '#003366';
       ctx.font = `800 italic ${Math.round(H*0.069)}px Montserrat, Arial, sans-serif`;
@@ -392,7 +370,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       ctx.fillText(opts.vorname.toUpperCase(), cx, y, cardW-cardPad*2);
       y += Math.round(H*0.062);
     }
-    // Nachname (akzentfarbe, größer, italic)
+    // Nachname (akzentfarbe, grÃƒÂ¶ÃƒÅ¸er, italic)
     if (opts.nachname) {
       ctx.fillStyle = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
       ctx.font = `900 italic ${Math.round(H*0.086)}px Montserrat, Arial, sans-serif`;
@@ -425,7 +403,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   if (_platzEffektiv || opts.wettbewerb) {
     const autoMedaille = _platzEffektiv===1?'Gold':_platzEffektiv===2?'Silber':_platzEffektiv===3?'Bronze':null;
     const mColor = (opts.medaille && opts.medaille!=='keine') ? medailleColor(opts.medaille) : autoMedaille ? medailleColor(autoMedaille) : '#efc54d';
-    const medalEmoji = _platzEffektiv===1?'🥇':_platzEffektiv===2?'🥈':_platzEffektiv===3?'🥉':null;
+    const medalEmoji = _platzEffektiv===1?'Ã°Å¸Â¥â€¡':_platzEffektiv===2?'Ã°Å¸Â¥Ë†':_platzEffektiv===3?'Ã°Å¸Â¥â€°':null;
 
     if (_platzEffektiv) {
       // Kompaktes Badge: nur Emoji + Zahl, zentriert
@@ -492,7 +470,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   // Ergebnis anzeigen (Wert + Einheit oder mehrzeilige Erfolgs-Liste)
   if (opts.ergebnis) {
     y += Math.round(H*0.012);
-    // Trennzeichen: | (neu) oder \n (alt) oder – als Fallback
+    // Trennzeichen: | (neu) oder \n (alt) oder Ã¢â‚¬â€œ als Fallback
     const ergRaw = String(opts.ergebnis);
     const ergZeilen = ergRaw.includes(' | ')
       ? ergRaw.split(' | ').filter(z=>z.trim())
@@ -505,7 +483,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     const maxErgW = cardW - cardPad*2;
 
     if (istMehrzeilig) {
-      // Mehrzeilige Erfolgs-Liste → zentrale Hilfsfunktion
+      // Mehrzeilige Erfolgs-Liste Ã¢â€ â€™ zentrale Hilfsfunktion
       ctx.textAlign='left';
       const listX = cardX + cardPad;
       const verfH = cardTop_dyn + cardH - y - Math.round(H*0.03);
@@ -514,7 +492,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       // Einzelne Ergebnis-Zeile
       ctx.fillStyle='#1B1C1F'; ctx.font=`700 ${ergSz}px Montserrat, Arial, sans-serif`;
       ctx.textAlign='center'; ctx.textBaseline='top';
-      ctx.fillText('⏱ ' + opts.ergebnis, cx, y, maxErgW);
+      ctx.fillText('Ã¢ÂÂ± ' + opts.ergebnis, cx, y, maxErgW);
       y += Math.round(H*0.022);
     }
   }
@@ -524,11 +502,11 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     y += Math.round(H*0.075);
     ctx.fillStyle='rgba(0,30,80,0.65)'; ctx.font=`${Math.round(H*0.015)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='center'; ctx.textBaseline='top';
-    ctx.fillText('📍 ' + opts.ort, cx, y, cardW-cardPad*2);
+    ctx.fillText('Ã°Å¸â€œÂ ' + opts.ort, cx, y, cardW-cardPad*2);
   } else if (opts.ort && opts.ergebnis) {
     ctx.fillStyle='rgba(0,30,80,0.65)'; ctx.font=`${Math.round(H*0.015)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='center'; ctx.textBaseline='top';
-    ctx.fillText('📍 ' + opts.ort, cx, y, cardW-cardPad*2);
+    ctx.fillText('Ã°Å¸â€œÂ ' + opts.ort, cx, y, cardW-cardPad*2);
   }
 }
 
@@ -593,7 +571,7 @@ function platzLabel(platz, meldungsart) {
   return '';
 }
 
-// ── Assets laden ─────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Assets laden Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 let _slzbLogo = null;
 async function ladeLogo() {
   if (_slzbLogo) return _slzbLogo;
@@ -618,7 +596,7 @@ function drawLogo(ctx, x, y, maxH) {
 
 async function ladeBild(url) {
   if (!url) return null;
-  // Methode 1: Mit crossOrigin (für Canvas-Nutzung nötig)
+  // Methode 1: Mit crossOrigin (fÃƒÂ¼r Canvas-Nutzung nÃƒÂ¶tig)
   const tryLoad = (withCors) => new Promise(resolve => {
     const img = new Image();
     if (withCors) img.crossOrigin = 'anonymous';
@@ -631,12 +609,12 @@ async function ladeBild(url) {
   let img = await tryLoad(true);
   if (img) return img;
 
-  // Fallback: Bild über fetch als DataURL laden (umgeht CORS, kein Memory-Leak)
+  // Fallback: Bild ÃƒÂ¼ber fetch als DataURL laden (umgeht CORS, kein Memory-Leak)
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const blob = await res.blob();
-    // DataURL statt Blob-URL: dauerhaft gültig, kein Revoke nötig
+    // DataURL statt Blob-URL: dauerhaft gÃƒÂ¼ltig, kein Revoke nÃƒÂ¶tig
     const dataUrl = await new Promise((res2, rej) => {
       const reader = new FileReader();
       reader.onload = ev => res2(ev.target.result);
@@ -674,7 +652,7 @@ function bildFormat(img) {
   return 'square';
 }
 
-// Bild cover-fit zeichnen (mit optionalem Offset und Zoom für Bildausschnitt)
+// Bild cover-fit zeichnen (mit optionalem Offset und Zoom fÃƒÂ¼r Bildausschnitt)
 // offsetX/Y: 0=links/oben, 0.5=mitte, 1=rechts/unten
 // zoom: 1.0=normal, >1=hineingezoomt (z.B. 1.5 = 150%)
 function drawCover(ctx, img, x, y, w, h, offsetX, offsetY) {
@@ -682,21 +660,21 @@ function drawCover(ctx, img, x, y, w, h, offsetX, offsetY) {
   const oy = typeof offsetY === 'number' ? offsetY : (window._bildOffset?.y ?? 0.5);
   const zoom = window._bildZoom ?? 1.0;
 
-  // Basis-Scale: Bild füllt den Bereich vollständig (cover-fit)
+  // Basis-Scale: Bild fÃƒÂ¼llt den Bereich vollstÃƒÂ¤ndig (cover-fit)
   const baseScale = Math.max(w / img.width, h / img.height);
-  // Zoom multipliziert den Scale – Bild wird größer, sichtbarer Ausschnitt kleiner
+  // Zoom multipliziert den Scale Ã¢â‚¬â€œ Bild wird grÃƒÂ¶ÃƒÅ¸er, sichtbarer Ausschnitt kleiner
   const scale = baseScale * zoom;
 
   const sw = img.width * scale;
   const sh = img.height * scale;
 
-  // Offset bestimmt, welcher Teil des (vergrößerten) Bildes sichtbar ist
+  // Offset bestimmt, welcher Teil des (vergrÃƒÂ¶ÃƒÅ¸erten) Bildes sichtbar ist
   const dx = x + (w - sw) * ox;
   const dy = y + (h - sh) * oy;
   ctx.drawImage(img, dx, dy, sw, sh);
 }
 
-// ── POSTER-GENERATOR (Social/Bildschirm) ─────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ POSTER-GENERATOR (Social/Bildschirm) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneSLZBPoster(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -714,7 +692,7 @@ async function zeichneSLZBPoster(canvasId, e) {
   console.log('[Poster] Format:', fmt);
   if (bild && fmt === 'landscape') await zeichnePosterLandscape(ctx, e, bild, hauptbild);
   else if (bild && fmt === 'portrait') await zeichnePosterPortrait(ctx, e, bild, hauptbild);
-  else if (bild) await zeichnePosterPortrait(ctx, e, bild, hauptbild); // square → portrait-layout
+  else if (bild) await zeichnePosterPortrait(ctx, e, bild, hauptbild); // square Ã¢â€ â€™ portrait-layout
   else await zeichnePosterKeinBild(ctx, e);
 
   // Datenschutz-Warnung
@@ -723,7 +701,7 @@ async function zeichneSLZBPoster(canvasId, e) {
   }
 }
 
-// Layout 1: Querformat-Bild → Bild oben, Text unten
+// Layout 1: Querformat-Bild Ã¢â€ â€™ Bild oben, Text unten
 async function zeichnePosterLandscape(ctx, e, bild, meta) {
   const W=1080, H=1350;
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
@@ -735,7 +713,7 @@ async function zeichnePosterLandscape(ctx, e, bild, meta) {
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   // Athletenname: aus beteiligte oder Titel
-  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(' & ');
+  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(' & ');
   const _istMehrere = _ath.includes(' & ') || _ath.includes(', ');
   let vorname = '', nachname = '';
   if (_istMehrere) {
@@ -761,11 +739,11 @@ async function zeichnePosterLandscape(ctx, e, bild, meta) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
-// Layout 2: Hochformat-Bild → HTML-Design (Vollhintergrund)
+// Layout 2: Hochformat-Bild Ã¢â€ â€™ HTML-Design (Vollhintergrund)
 async function zeichnePosterPortrait(ctx, e, bild, meta) {
   const W=1080, H=1350;
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
@@ -777,7 +755,7 @@ async function zeichnePosterPortrait(ctx, e, bild, meta) {
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   // Athletenname: aus beteiligte oder Titel
-  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const _istMehrereAth = _ath.includes(' & ') || _ath.includes(', ');
   let vorname, nachname;
   if (_istMehrereAth) {
@@ -800,11 +778,11 @@ async function zeichnePosterPortrait(ctx, e, bild, meta) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
-// Layout 3: Kein Bild → HTML-Design ohne Foto
+// Layout 3: Kein Bild Ã¢â€ â€™ HTML-Design ohne Foto
 async function zeichnePosterKeinBild(ctx, e) {
   const W=1080, H=1350;
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
@@ -813,12 +791,12 @@ async function zeichnePosterKeinBild(ctx, e) {
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
 
-  zeichneSlzbHintergrundMitFallback(ctx, W, H, null, 'rot', sportart); // kein Bild → Ersatzbild
+  zeichneSlzbHintergrundMitFallback(ctx, W, H, null, 'rot', sportart); // kein Bild Ã¢â€ â€™ Ersatzbild
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
 
   // Athletenname: aus beteiligte oder Titel
-  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _ath = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const _istMehrereAth = _ath.includes(' & ') || _ath.includes(', ');
   let vorname, nachname;
   if (_istMehrereAth) {
@@ -843,7 +821,7 @@ async function zeichnePosterKeinBild(ctx, e) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
@@ -918,7 +896,7 @@ function zeichneTextbereich(ctx, e, W, H, startY, mColor, sportart, platz, medai
 
   // Datum + Ort
   const datumStr = formatDatumZeitraum(e.datum, e.datumBis);
-  const ortStr = [datumStr, e.ort, e.ebene].filter(Boolean).join(' · ');
+  const ortStr = [datumStr, e.ort, e.ebene].filter(Boolean).join(' Ã‚Â· ');
   if (ortStr) {
     ctx.fillStyle='rgba(201,204,210,0.8)'; ctx.font='16px Montserrat, Arial, sans-serif';
     ctx.textAlign='center'; ctx.textBaseline='top';
@@ -958,9 +936,9 @@ function zeichneKopfzeile(ctx, wettbewerb, disziplin) {
   ctx.fillText((disziplin||'SCHUL- UND LEISTUNGSSPORTZENTRUM BERLIN').toUpperCase(), lineX+14, 54);
 }
 
-// Fußzeile – kein eigener Hintergrund, liegt auf dem Fade
+// FuÃƒÅ¸zeile Ã¢â‚¬â€œ kein eigener Hintergrund, liegt auf dem Fade
 function zeichneFusszeile(ctx, W, H) {
-  // Kein fillRect – Fade läuft nahtlos bis ganz unten
+  // Kein fillRect Ã¢â‚¬â€œ Fade lÃƒÂ¤uft nahtlos bis ganz unten
   ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 18px Montserrat, Arial, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='top';
   ctx.fillText('Schul- und Leistungssportzentrum Berlin', W/2, H-68);
@@ -988,9 +966,9 @@ function exportPosterPNG(e, canvasId='social-canvas') {
   }, 'image/png');
 }
 
-// ── A3 DRUCKFREUNDLICH (3 Layouts) ───────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ A3 DRUCKFREUNDLICH (3 Layouts) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-// ── Hilfsfunktion: Text auf Breite begrenzen (Font-Scaling) ──
+// Ã¢â€â‚¬Ã¢â€â‚¬ Hilfsfunktion: Text auf Breite begrenzen (Font-Scaling) Ã¢â€â‚¬Ã¢â€â‚¬
 function fitText(ctx, text, maxW, maxFontSz, minFontSz=10, fontStyle='bold') {
   let sz = maxFontSz;
   while (sz >= minFontSz) {
@@ -1001,14 +979,14 @@ function fitText(ctx, text, maxW, maxFontSz, minFontSz=10, fontStyle='bold') {
   return minFontSz;
 }
 
-// ── Hilfsfunktion: Text mit Ellipsis abschneiden ──
+// Ã¢â€â‚¬Ã¢â€â‚¬ Hilfsfunktion: Text mit Ellipsis abschneiden Ã¢â€â‚¬Ã¢â€â‚¬
 function truncateText(ctx, text, maxW) {
   if (ctx.measureText(text).width <= maxW) return text;
   let t = text;
-  while (t.length > 3 && ctx.measureText(t + '…').width > maxW) {
+  while (t.length > 3 && ctx.measureText(t + 'Ã¢â‚¬Â¦').width > maxW) {
     t = t.slice(0, -1);
   }
-  return t + '…';
+  return t + 'Ã¢â‚¬Â¦';
 }
 
 async function zeichneA3Druckfreundlich(canvasId, e) {
@@ -1028,15 +1006,15 @@ async function zeichneA3Druckfreundlich(canvasId, e) {
   else await zeichneA3KeinBild(canvas, e);
 }
 
-// A3 Layout A: Querformat-Bild → Bild oben 55%, Text unten
+// A3 Layout A: Querformat-Bild Ã¢â€ â€™ Bild oben 55%, Text unten
 
-// ── A3-DRUCK: Wasserzeichen-Silhouette (sehr hell, druckfreundlich) ──
+// Ã¢â€â‚¬Ã¢â€â‚¬ A3-DRUCK: Wasserzeichen-Silhouette (sehr hell, druckfreundlich) Ã¢â€â‚¬Ã¢â€â‚¬
 function zeichneA3Wasserzeichen(ctx, W, H, sportartName, offsetX=0, offsetY=90) {
   const kategorie = SLZB_SPORT_KATEGORIE[sportartName] || 'lauf';
   const silhouette = SLZB_SPORT_SILHOUETTEN[kategorie] || SLZB_SPORT_SILHOUETTEN['lauf'];
   if (!silhouette) return;
 
-  // Silhouette zentriert, 40% der verfügbaren Fläche
+  // Silhouette zentriert, 40% der verfÃƒÂ¼gbaren FlÃƒÂ¤che
   const verfH = H - offsetY - 60; // ohne Header und Footer
   const silH = Math.round(verfH * 0.55);
   const silW = Math.round(silH * 0.8);
@@ -1044,7 +1022,7 @@ function zeichneA3Wasserzeichen(ctx, W, H, sportartName, offsetX=0, offsetY=90) 
   const silY = offsetY + Math.round(verfH * 0.15);
 
   ctx.save();
-  ctx.globalAlpha = 0.07; // Sehr hell – Wasserzeichen-Effekt
+  ctx.globalAlpha = 0.07; // Sehr hell Ã¢â‚¬â€œ Wasserzeichen-Effekt
   ctx.fillStyle = '#003366'; // Dunkelblau (druckfreundlich)
   ctx.translate(silX, silY);
   ctx.scale(silW, silH);
@@ -1058,22 +1036,22 @@ function zeichneA3Wasserzeichen(ctx, W, H, sportartName, offsetX=0, offsetY=90) 
 }
 
 
-// ── A3-Header: groß und gut lesbar für Aushang ───────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ A3-Header: groÃƒÅ¸ und gut lesbar fÃƒÂ¼r Aushang Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-// ── Druckerrand für A3-Ausdrucke ─────────────────────────────
-// Zeichnet einen weißen Rand (~7mm) ZUERST als Hintergrund
+// Ã¢â€â‚¬Ã¢â€â‚¬ Druckerrand fÃƒÂ¼r A3-Ausdrucke Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Zeichnet einen weiÃƒÅ¸en Rand (~7mm) ZUERST als Hintergrund
 // Muss VOR dem Inhalt aufgerufen werden!
 function zeichneDruckerrand(ctx, W, H) {
-  // Kein nachträgliches Überzeichnen mehr – Rand wird als Clip-Region gesetzt
+  // Kein nachtrÃƒÂ¤gliches ÃƒÅ“berzeichnen mehr Ã¢â‚¬â€œ Rand wird als Clip-Region gesetzt
   // Diese Funktion ist jetzt ein No-Op; der Rand wird durch zeichneA3Hintergrund gesetzt
 }
 
-// Setzt Clip-Region für A3 mit Druckerrand (vor dem Zeichnen aufrufen)
+// Setzt Clip-Region fÃƒÂ¼r A3 mit Druckerrand (vor dem Zeichnen aufrufen)
 function setzeA3DruckerrandClip(ctx, W, H) { /* nicht mehr verwendet */ }
 
-// Weißen Rand am Ende sauber zeichnen (nach restore)
+// WeiÃƒÅ¸en Rand am Ende sauber zeichnen (nach restore)
 function zeichneA3DruckerrandFinal(ctx, W, H) {
-  // Druckerrand: oben/unten doppelt so groß wie links/rechts
+  // Druckerrand: oben/unten doppelt so groÃƒÅ¸ wie links/rechts
   const RAND_SEITE = 20;   // links/rechts ~5mm
   const RAND_OB    = 40;   // oben/unten ~10mm (doppelt)
   ctx.fillStyle = '#fff';
@@ -1085,17 +1063,17 @@ function zeichneA3DruckerrandFinal(ctx, W, H) {
 
 function zeichneA3Header(ctx, W, e, transparent=false) {
   const HEADER_H = 120;
-  const MARGIN = 60; // Sicherheitsabstand für Einspannrahmen (~15mm bei A3)
+  const MARGIN = 60; // Sicherheitsabstand fÃƒÂ¼r Einspannrahmen (~15mm bei A3)
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
   const datum = formatDatumZeitraum(e.datum, e.datumBis, true);
 
-  // Druckerrand berücksichtigen: Header-Balken beginnt nach dem Rand
-  const RAND_OB_H = 40; // muss mit zeichneA3DruckerrandFinal übereinstimmen
+  // Druckerrand berÃƒÂ¼cksichtigen: Header-Balken beginnt nach dem Rand
+  const RAND_OB_H = 40; // muss mit zeichneA3DruckerrandFinal ÃƒÂ¼bereinstimmen
   // Blauer Header-Balken (bei Vollbild halbtransparent)
   ctx.fillStyle = transparent ? 'rgba(0,51,102,0.55)' : SLZB_COLORS.blue;
   ctx.fillRect(0, 0, W, HEADER_H + RAND_OB_H);
 
-  // Logo (korrekte Ratio) – mit Sicherheitsabstand und vertikalem Abstand
+  // Logo (korrekte Ratio) Ã¢â‚¬â€œ mit Sicherheitsabstand und vertikalem Abstand
   const TOP = 46; // Abstand von oben (Druckerrand 40px + 6px Luft)
   let logoEndX = MARGIN;
   if (_slzbLogo) {
@@ -1110,19 +1088,19 @@ function zeichneA3Header(ctx, W, e, transparent=false) {
   ctx.fillRect(logoEndX, TOP + 4, 4, 80);
   logoEndX += 16;
 
-  // Schulname – groß und fett
+  // Schulname Ã¢â‚¬â€œ groÃƒÅ¸ und fett
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 32px Montserrat, Arial, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillText('Schul- und Leistungssportzentrum Berlin', logoEndX, TOP + 4);
 
-  // Sportart + Datum – zweite Zeile
+  // Sportart + Datum Ã¢â‚¬â€œ zweite Zeile
   ctx.font = 'bold 22px Montserrat, Arial, sans-serif';
   ctx.fillStyle = '#E2001A';
-  const zeile2 = [sportart.toUpperCase(), datum].filter(Boolean).join('  ·  ');
+  const zeile2 = [sportart.toUpperCase(), datum].filter(Boolean).join('  Ã‚Â·  ');
   ctx.fillText(zeile2, logoEndX, TOP + 50);
 
-  // Hashtag rechts – mit Sicherheitsabstand
+  // Hashtag rechts Ã¢â‚¬â€œ mit Sicherheitsabstand
   ctx.font = 'bold italic 26px Montserrat, Arial, sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.textAlign = 'right';
@@ -1144,18 +1122,18 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
   const titelBereinigt = platz ? titel
     .replace(/\b\d+\.?\s*PLATZ\b/gi, '')
     .replace(/\b(1\.|2\.|3\.)\s*(PLATZ)?\b/gi, '')
-    .replace(/\s+–\s*$/, '').replace(/–\s*$/, '').trim()
+    .replace(/\s+Ã¢â‚¬â€œ\s*$/, '').replace(/Ã¢â‚¬â€œ\s*$/, '').trim()
     : titel;
 
   ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
 
-  // Großer A3-Header (gut lesbar im Vorbeigehen)
+  // GroÃƒÅ¸er A3-Header (gut lesbar im Vorbeigehen)
   const HEADER_H_L = zeichneA3Header(ctx, W, e);
 
   // Bild oben (50%) oder Wasserzeichen-Silhouette
-  const FOOTER_H_L = 70; // Platz für Footer
+  const FOOTER_H_L = 70; // Platz fÃƒÂ¼r Footer
   const verfuegbarH = H - HEADER_H_L - FOOTER_H_L;
-  const fotoH = Math.round(verfuegbarH * 0.50); // 50% für Foto
+  const fotoH = Math.round(verfuegbarH * 0.50); // 50% fÃƒÂ¼r Foto
   if (bild) {
     ctx.save(); ctx.beginPath(); ctx.rect(0,HEADER_H_L,W,fotoH); ctx.clip();
     drawCover(ctx, bild, 0, HEADER_H_L, W, fotoH); ctx.restore();
@@ -1163,7 +1141,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
     zeichneA3Wasserzeichen(ctx, W, H, sportart, 0, HEADER_H_L);
   }
 
-  // Textbereich: dynamische Schriftgröße je nach verfügbarem Platz
+  // Textbereich: dynamische SchriftgrÃƒÂ¶ÃƒÅ¸e je nach verfÃƒÂ¼gbarem Platz
   const textStartY = HEADER_H_L + fotoH + 12;
   const textEndY = H - FOOTER_H_L - 10;
   const textH = textEndY - textStartY;
@@ -1174,7 +1152,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
   ctx.textAlign='center'; ctx.textBaseline='top';
   ctx.fillText(sportart.toUpperCase(), W/2, y); y+=18;
 
-  // Wettbewerb (wenn vorhanden) - Font-Scaling für lange Namen
+  // Wettbewerb (wenn vorhanden) - Font-Scaling fÃƒÂ¼r lange Namen
   if (e.wettbewerbText) {
     const wbText = e.wettbewerbText.toUpperCase();
     const maxWbW = W - 100;
@@ -1187,12 +1165,12 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
   // Trennlinie
   ctx.fillStyle=SLZB_COLORS.blue; ctx.fillRect((W-60)/2, y, 60, 2); y+=8;
 
-  // Titel: dynamische Schriftgröße
+  // Titel: dynamische SchriftgrÃƒÂ¶ÃƒÅ¸e
   const woerter = titelBereinigt.toUpperCase().split(' ');
   const mid = Math.ceil(woerter.length/2);
   const zeilen = woerter.slice(mid).length > 0 ? 2 : 1;
-  // Berechne verfügbaren Platz für Titel
-  const restH = textEndY - y - 80; // 80px für Platz/Athlet/Datum
+  // Berechne verfÃƒÂ¼gbaren Platz fÃƒÂ¼r Titel
+  const restH = textEndY - y - 80; // 80px fÃƒÂ¼r Platz/Athlet/Datum
   const maxTitelSz = Math.min(56, Math.floor(restH / (zeilen * 1.3)));
   const titelSz = Math.max(24, maxTitelSz);
   const zeilenH = Math.round(titelSz * 1.2);
@@ -1206,7 +1184,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
   y += 10;
   // Platzierung: professionelles Badge mit Verlauf
   if (platz) {
-    const medal = platz===1?'🥇':platz===2?'🥈':platz===3?'🥉':null;
+    const medal = platz===1?'Ã°Å¸Â¥â€¡':platz===2?'Ã°Å¸Â¥Ë†':platz===3?'Ã°Å¸Â¥â€°':null;
     const platzText = `${platz}. Platz`;
     const badgeH = 40;
     const badgePad = 20;
@@ -1214,7 +1192,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
     const textW = ctx.measureText(platzText).width;
     const badgeW = Math.min(textW + badgePad*2 + (medal?36:0), W*0.5);
     const badgeX = W/2 - badgeW/2;
-    const badgeR = badgeH/2; // Vollständig abgerundet
+    const badgeR = badgeH/2; // VollstÃƒÂ¤ndig abgerundet
 
     // Verlauf: Gold/Silber/Bronze je nach Platz
     const grad = ctx.createLinearGradient(badgeX, y, badgeX, y+badgeH);
@@ -1231,7 +1209,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
     glanz.addColorStop(0,'rgba(255,255,255,0.35)'); glanz.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle=glanz; slzbRoundRect(ctx,badgeX,y,badgeW,badgeH*0.5,badgeR); ctx.fill();
 
-    // Dünner Rahmen
+    // DÃƒÂ¼nner Rahmen
     ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.lineWidth=1;
     slzbRoundRect(ctx,badgeX,y,badgeW,badgeH,badgeR); ctx.stroke();
 
@@ -1249,8 +1227,8 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
     y += badgeH + 10;
   }
 
-  // Athletenname – dynamische Größe
-  const _athL = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  // Athletenname Ã¢â‚¬â€œ dynamische GrÃƒÂ¶ÃƒÅ¸e
+  const _athL = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   if (_athL && y < textEndY - 20) {
     const athSz = Math.min(24, Math.max(14, Math.floor((textEndY - y - 24) * 0.7)));
     ctx.fillStyle=SLZB_COLORS.blue; ctx.font=`bold italic ${athSz}px Montserrat, Arial, sans-serif`;
@@ -1276,7 +1254,7 @@ async function zeichneA3Landscape(canvas, e, bild, meta) {
   zeichneA3DruckerrandFinal(ctx, W, H);
 }
 
-// A3 Layout B: Hochformat-Bild → Bild links, Text rechts
+// A3 Layout B: Hochformat-Bild Ã¢â€ â€™ Bild links, Text rechts
 async function zeichneA3Portrait(canvas, e, bild, meta) {
   const W=1587, H=1123;
   canvas.width=W; canvas.height=H;
@@ -1289,7 +1267,7 @@ async function zeichneA3Portrait(canvas, e, bild, meta) {
 
   ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
 
-  // Großer A3-Header (gut lesbar im Vorbeigehen)
+  // GroÃƒÅ¸er A3-Header (gut lesbar im Vorbeigehen)
   const HEADER_H_P = zeichneA3Header(ctx, W, e);
 
   // Bild links (45%) oder Wasserzeichen-Silhouette
@@ -1339,7 +1317,7 @@ async function zeichneA3Portrait(canvas, e, bild, meta) {
   }
 
   // Athletenname
-  const _athP = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athP = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   if (_athP) {
     y += 8;
     ctx.fillStyle=SLZB_COLORS.blue; ctx.font='bold italic 26px Montserrat, Arial, sans-serif';
@@ -1369,7 +1347,7 @@ async function zeichneA3Portrait(canvas, e, bild, meta) {
   zeichneA3DruckerrandFinal(ctx, W, H);
 }
 
-// A3 Layout C: Kein Bild → Volltext
+// A3 Layout C: Kein Bild Ã¢â€ â€™ Volltext
 async function zeichneA3KeinBild(canvas, e) {
   const W=1587, H=1123;
   canvas.width=W; canvas.height=H;
@@ -1384,10 +1362,10 @@ async function zeichneA3KeinBild(canvas, e) {
   // Wasserzeichen-Silhouette (sehr hell, druckfreundlich)
   zeichneA3Wasserzeichen(ctx, W, H, sportart, 0, 120);
 
-  // Großer A3-Header (gut lesbar im Vorbeigehen)
+  // GroÃƒÅ¸er A3-Header (gut lesbar im Vorbeigehen)
   const HEADER_H_K = zeichneA3Header(ctx, W, e);
 
-  // Große Platzierungszahl als Hintergrund
+  // GroÃƒÅ¸e Platzierungszahl als Hintergrund
   if (platz) {
     ctx.save(); ctx.globalAlpha=0.05; ctx.fillStyle=mColor;
     ctx.font=`bold italic 700px Montserrat, Arial, sans-serif`;
@@ -1422,7 +1400,7 @@ async function zeichneA3KeinBild(canvas, e) {
   }
 
   // Athletenname
-  const _athK = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athK = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   if (_athK) {
     const _yK = y + (platz ? 80 : 20);
     ctx.fillStyle=SLZB_COLORS.blue; ctx.font='bold italic 34px Montserrat, Arial, sans-serif';
@@ -1454,15 +1432,15 @@ function zeichneA3Footer(ctx, W, H, meta) {
   ctx.fillStyle=SLZB_COLORS.blue; ctx.fillRect(0, H-FOOTER_H, W, 3);
   ctx.fillStyle='#333'; ctx.font='bold 14px Montserrat, Arial, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  let footer = 'Schul- und Leistungssportzentrum Berlin  ·  #SLZBerlin';
-  if (meta?.creator) footer += `  ·  Foto: ${meta.creator}`;
+  let footer = 'Schul- und Leistungssportzentrum Berlin  Ã‚Â·  #SLZBerlin';
+  if (meta?.creator) footer += `  Ã‚Â·  Foto: ${meta.creator}`;
   // Text mittig im sichtbaren Bereich (zwischen Footer-Start und Druckerrand)
   const sichtbarerBereich = FOOTER_H - RAND_UNTEN;
   const textY = H - FOOTER_H + sichtbarerBereich / 2;
   ctx.fillText(footer, W/2, textY);
 }
 
-// ── SOCIAL MEDIA MULTI-FORMAT ─────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ SOCIAL MEDIA MULTI-FORMAT Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneSocialFormat(canvasId, e, format) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -1484,7 +1462,7 @@ async function zeichneSocialFormat(canvasId, e, format) {
   if (format==='story' || format==='reel') {
     await zeichneSocialStory(ctx, e, bild, hauptbild, W, H);
   } else {
-    // Beitrag: kein Bild → KeinBild, Hochformat → Portrait, sonst Landscape
+    // Beitrag: kein Bild Ã¢â€ â€™ KeinBild, Hochformat Ã¢â€ â€™ Portrait, sonst Landscape
     if (!bild) await zeichneSocialBeitragKeinBild(ctx, e, W, H);
     else if (fmt==='portrait') await zeichneSocialBeitragPortrait(ctx, e, bild, hauptbild, W, H);
     else await zeichneSocialBeitragLandscape(ctx, e, bild, hauptbild, W, H);
@@ -1504,7 +1482,7 @@ async function zeichneSocialBeitragLandscape(ctx, e, bild, meta, W, H) {
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
   // Athletenname: aus beteiligte oder Titel
-  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
@@ -1519,12 +1497,12 @@ async function zeichneSocialBeitragLandscape(ctx, e, bild, meta, W, H) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
 
-// SLZB-Bildschirm-Format: 1080x988px (18,04:16,51) – wie Insta-Beitrag
+// SLZB-Bildschirm-Format: 1080x988px (18,04:16,51) Ã¢â‚¬â€œ wie Insta-Beitrag
 async function zeichneSlzbBildschirmFormat(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -1540,7 +1518,7 @@ async function zeichneSlzbBildschirmFormat(canvasId, e) {
   const medaille = e.medaille && e.medaille!=='keine' ? e.medaille : '';
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
-  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
@@ -1576,7 +1554,7 @@ async function zeichneSocialBeitragPortrait(ctx, e, bild, meta, W, H) {
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
   // Athletenname: aus beteiligte oder Titel
-  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
@@ -1591,7 +1569,7 @@ async function zeichneSocialBeitragPortrait(ctx, e, bild, meta, W, H) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
@@ -1604,7 +1582,7 @@ async function zeichneSocialBeitragKeinBild(ctx, e, W, H) {
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
   // Athletenname aus beteiligte (nicht Titel!)
-  const _athKS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athKS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const teileKS = _athKS ? _athKS.trim().split(' ') : [];
   const vorname = teileKS.length>1 ? teileKS.slice(0,-1).join(' ') : '';
   const nachname = teileKS.length>0 ? teileKS[teileKS.length-1] : '';
@@ -1619,12 +1597,12 @@ async function zeichneSocialBeitragKeinBild(ctx, e, W, H) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
 
-// Social Story/Reel (1080×1920) – gleiches Design, höheres Format
+// Social Story/Reel (1080Ãƒâ€”1920) Ã¢â‚¬â€œ gleiches Design, hÃƒÂ¶heres Format
 async function zeichneSocialStory(ctx, e, bild, meta, W, H) {
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
   const platz = e.platzierung || '';
@@ -1632,13 +1610,13 @@ async function zeichneSocialStory(ctx, e, bild, meta, W, H) {
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
   const datum = formatDatumZeitraum(e.datum, e.datumBis);
   // Athletenname: aus beteiligte oder Titel
-  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athletS = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
   zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart);
   zeichneSlzbDeko(ctx, W, H);
-  // Kein Header bei Story/Reel – Instagram zeigt Profilbild + Titel automatisch
+  // Kein Header bei Story/Reel Ã¢â‚¬â€œ Instagram zeigt Profilbild + Titel automatisch
   zeichneSlzbKarte(ctx, W, H, { subtitle: sportart, vorname: vorname||null, nachname: nachname||null, titel: nachname?null:titel, platz, medaille, zusatz:e.disziplin||null, wettbewerb:e.wettbewerbText,
     ergebnis: e.ergebnisWert ? `${e.ergebnisWert}${e.ergebnisEinheit?' '+e.ergebnisEinheit:''}` : (e.ergebnisText||null),
     ort: e.ort||null });
@@ -1647,14 +1625,14 @@ async function zeichneSocialStory(ctx, e, bild, meta, W, H) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
 
-// ── A3 VARIANTE 2: Split (Bild links, Text rechts) ───────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ A3 VARIANTE 2: Split (Bild links, Text rechts) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneA3Split(canvasId, e) {
-  // Echtes Split-Layout: Bild links 55%, Text rechts – SLZB-Dunkelstil
+  // Echtes Split-Layout: Bild links 55%, Text rechts Ã¢â‚¬â€œ SLZB-Dunkelstil
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const W=1587, H=1123;
@@ -1695,10 +1673,10 @@ async function zeichneA3Split(canvasId, e) {
   // Zentraler A3-Header (konsistent mit allen anderen Varianten)
   const HEADER_H_S = zeichneA3Header(ctx, W, e);
 
-  // Text rechts – mit Glasmorphismus-Hintergrund für Lesbarkeit
+  // Text rechts Ã¢â‚¬â€œ mit Glasmorphismus-Hintergrund fÃƒÂ¼r Lesbarkeit
   const TX = FOTO_W + 50;
   const TW = W - TX - 50;
-  // Halbtransparenter Hintergrund für Textspalte
+  // Halbtransparenter Hintergrund fÃƒÂ¼r Textspalte
   ctx.save();
   ctx.globalAlpha = 0.45;
   ctx.fillStyle = '#0a0a1e';
@@ -1741,7 +1719,7 @@ async function zeichneA3Split(canvasId, e) {
   }
 
     // Athletenname
-  const _athSp = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athSp = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   if (_athSp) {
     const _ySp = y + (platz ? 70 : 10);
     ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold italic 26px Montserrat, Arial, sans-serif';
@@ -1754,13 +1732,13 @@ async function zeichneA3Split(canvasId, e) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
   zeichneA3DruckerrandFinal(ctx, W, H);
 }
 
-// ── A3 VARIANTE 3: Vollbild mit Overlay ──────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ A3 VARIANTE 3: Vollbild mit Overlay Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneA3Vollbild(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -1793,19 +1771,19 @@ async function zeichneA3Vollbild(canvasId, e) {
   }
 
   // Zentraler A3-Header (konsistent mit allen anderen Varianten)
-  const HEADER_H_V = zeichneA3Header(ctx, W, e, true); // transparent für Vollbild
+  const HEADER_H_V = zeichneA3Header(ctx, W, e, true); // transparent fÃƒÂ¼r Vollbild
 
   // Glasmorphismus-Karte unten (garantiert lesbarer Text)
   const CARD_PAD = 50;
   const CARD_X = 50;
   const CARD_W = W - 100;
-  const FOOTER_H_V = 80; // Groß genug damit Text über Druckerrand (40px) liegt
+  const FOOTER_H_V = 80; // GroÃƒÅ¸ genug damit Text ÃƒÂ¼ber Druckerrand (40px) liegt
 
   // Athletenname + Datum vorbereiten
-  const _athV = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athV = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const _datumV = formatDatumZeitraum(e.datum, e.datumBis, true);
 
-  // Kartenhöhe dynamisch berechnen
+  // KartenhÃƒÂ¶he dynamisch berechnen
   const woerter = titel.toUpperCase().split(' ');
   const mid = Math.ceil(woerter.length/2);
   const tSz = 72;
@@ -1830,7 +1808,7 @@ async function zeichneA3Vollbild(canvasId, e) {
   // Linker Akzentstreifen
   ctx.fillStyle = '#E2001A';
   slzbRoundRect(ctx, CARD_X, CARD_Y, 5, cardH, [8,0,0,8]); ctx.fill();
-  // Dünner weißer Rahmen
+  // DÃƒÂ¼nner weiÃƒÅ¸er Rahmen
   ctx.strokeStyle = 'rgba(255,255,255,0.15)';
   ctx.lineWidth = 1;
   slzbRoundRect(ctx, CARD_X, CARD_Y, CARD_W, cardH, 16); ctx.stroke();
@@ -1893,13 +1871,13 @@ async function zeichneA3Vollbild(canvasId, e) {
   ctx.fillStyle='#E2001A'; ctx.fillRect(0, H-FOOTER_H_V, W, 2);
   ctx.fillStyle='#fff'; ctx.font='bold 14px Montserrat, Arial, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText('Schul- und Leistungssportzentrum Berlin  ·  #SLZBerlin', W/2, H - FOOTER_H_V + (FOOTER_H_V - 40) / 2);
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin  Ã‚Â·  #SLZBerlin', W/2, H - FOOTER_H_V + (FOOTER_H_V - 40) / 2);
   zeichneA3DruckerrandFinal(ctx, W, H);
 }
 
-// ── MULTI-BILD LAYOUTS ────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ MULTI-BILD LAYOUTS Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-// 2 Bilder: Collage (links groß, rechts klein oben+unten)
+// 2 Bilder: Collage (links groÃƒÅ¸, rechts klein oben+unten)
 async function zeichnePoster2Bilder(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -1932,7 +1910,7 @@ async function zeichnePoster2Bilder(canvasId, e) {
   // Trennlinie
   ctx.fillStyle=SLZB_COLORS.bg; ctx.fillRect(Math.round(W*0.6),0,4,fotoH);
 
-  // Fade: startet bei 65% der Bildhöhe, läuft bis Canvas-Ende
+  // Fade: startet bei 65% der BildhÃƒÂ¶he, lÃƒÂ¤uft bis Canvas-Ende
   const fadeStart2 = Math.round(fotoH * 0.65);
   const fadeGrad = ctx.createLinearGradient(0, fadeStart2, 0, H);
   fadeGrad.addColorStop(0,'rgba(27,28,31,0)'); fadeGrad.addColorStop(1,'rgba(27,28,31,1)');
@@ -1945,12 +1923,12 @@ async function zeichnePoster2Bilder(canvasId, e) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
 
-// 4 Bilder: 2×2 Grid oben, Text unten
+// 4 Bilder: 2Ãƒâ€”2 Grid oben, Text unten
 async function zeichnePoster4Bilder(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -1968,7 +1946,7 @@ async function zeichnePoster4Bilder(canvasId, e) {
 
   ctx.fillStyle=SLZB_COLORS.bg; ctx.fillRect(0,0,W,H);
 
-  // 2×2 Grid (obere 52%)
+  // 2Ãƒâ€”2 Grid (obere 52%)
   const gridH = Math.round(H*0.52);
   const cellW = Math.round(W/2)-2, cellH = Math.round(gridH/2)-2;
   const positions = [[0,0],[cellW+4,0],[0,cellH+4],[cellW+4,cellH+4]];
@@ -1979,7 +1957,7 @@ async function zeichnePoster4Bilder(canvasId, e) {
     drawCover(ctx, img, gx, gy, cellW, cellH); ctx.restore();
   });
 
-  // Fade: startet bei 65% der Grid-Höhe, läuft bis Canvas-Ende
+  // Fade: startet bei 65% der Grid-HÃƒÂ¶he, lÃƒÂ¤uft bis Canvas-Ende
   const fadeStart4 = Math.round(gridH * 0.65);
   const fadeGrad = ctx.createLinearGradient(0, fadeStart4, 0, H);
   fadeGrad.addColorStop(0,'rgba(27,28,31,0)'); fadeGrad.addColorStop(1,'rgba(27,28,31,1)');
@@ -1992,14 +1970,14 @@ async function zeichnePoster4Bilder(canvasId, e) {
     ctx.fillStyle='rgba(255,255,255,0.45)';
     ctx.font=`${_fSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right'; ctx.textBaseline='bottom';
-    ctx.fillText('📸 Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
+    ctx.fillText('Ã°Å¸â€œÂ¸ Folge uns auf Instagram: @slzberlin', W-Math.round(W*0.03), H-Math.round(H*0.025));
   }
   zeichneSlzbFooterNeu(ctx, W, H);
 }
 
-// Bildschirm Querformat (1920×1080)
-// ── QUERFORMAT 16:9 – optimiertes Layout ─────────────────────
-// Hilfsfunktion: dynamische Schriftgröße je nach Titellänge
+// Bildschirm Querformat (1920Ãƒâ€”1080)
+// Ã¢â€â‚¬Ã¢â€â‚¬ QUERFORMAT 16:9 Ã¢â‚¬â€œ optimiertes Layout Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Hilfsfunktion: dynamische SchriftgrÃƒÂ¶ÃƒÅ¸e je nach TitellÃƒÂ¤nge
 function querTitelFontSize(titel, maxW, ctx) {
   const sizes = [96, 80, 68, 56, 46, 38];
   for (const sz of sizes) {
@@ -2010,7 +1988,7 @@ function querTitelFontSize(titel, maxW, ctx) {
   return 36;
 }
 
-// Hilfsfunktion: Textblock-Höhe berechnen (für vertikale Zentrierung)
+// Hilfsfunktion: Textblock-HÃƒÂ¶he berechnen (fÃƒÂ¼r vertikale Zentrierung)
 function querTextblockHoehe(titel, platz, sportart, titelSize) {
   const zeilen = titel.split(' ').length > 3 ? 2 : 1;
   let h = 28 + 16; // Sportart + Linie
@@ -2051,12 +2029,12 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
     ctx.fillStyle = _gradQF; ctx.fillRect(0, 0, W, H);
   }
 
-  // ── Bildaufteilung: adaptiv nach Bildformat ──────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Bildaufteilung: adaptiv nach Bildformat Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   let textX, textW;
   if (bild) {
     const fmt = bildFormat(bild);
-    // Hochformat-Bild → schmalere Bildspalte (40%), mehr Textplatz
-    // Querformat/Quadrat → breite Bildspalte (58%)
+    // Hochformat-Bild Ã¢â€ â€™ schmalere Bildspalte (40%), mehr Textplatz
+    // Querformat/Quadrat Ã¢â€ â€™ breite Bildspalte (58%)
     const fotoW = fmt === 'portrait'
       ? Math.round(W * 0.40)
       : Math.round(W * 0.58);
@@ -2071,7 +2049,7 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
       const fg = ctx.createLinearGradient(fotoW-fadeW_q, 0, fotoW+20, 0);
       fg.addColorStop(0,'rgba(27,28,31,0)'); fg.addColorStop(1,'rgba(27,28,31,1)');
       ctx.fillStyle=fg; ctx.fillRect(fotoW-fadeW_q, 0, fadeW_q+20, H);
-      // Leichter vertikaler Vignette-Fade oben/unten über dem Bild
+      // Leichter vertikaler Vignette-Fade oben/unten ÃƒÂ¼ber dem Bild
       const fgTop = ctx.createLinearGradient(0,0,0,120);
       fgTop.addColorStop(0,'rgba(27,28,31,0.55)'); fgTop.addColorStop(1,'rgba(27,28,31,0)');
       ctx.fillStyle=fgTop; ctx.fillRect(0,0,fotoW,120);
@@ -2094,11 +2072,11 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
       textW = bildX - 120;
     }
   } else {
-    // Kein Bild: Vollflächiger Hintergrund mit Gradient
+    // Kein Bild: VollflÃƒÂ¤chiger Hintergrund mit Gradient
     const grad = ctx.createLinearGradient(0,0,W,H);
     grad.addColorStop(0,'#0a0a1e'); grad.addColorStop(1,'#1B1C1F');
     ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-    // Große Platzierungszahl als Hintergrund-Element
+    // GroÃƒÅ¸e Platzierungszahl als Hintergrund-Element
     if (platz) {
       ctx.save(); ctx.globalAlpha=0.05;
       ctx.fillStyle=mColor;
@@ -2110,28 +2088,28 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
     textX = 120; textW = W - 240;
   }
 
-  // ── Textblock vertikal zentrieren ────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Textblock vertikal zentrieren Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   const FOOTER_H = 70;
-  const HEADER_H = 100; // Platz für Kopfzeile
+  const HEADER_H = 100; // Platz fÃƒÂ¼r Kopfzeile
   const nutzH = H - HEADER_H - FOOTER_H;
 
-  // Dynamische Schriftgröße
+  // Dynamische SchriftgrÃƒÂ¶ÃƒÅ¸e
   const titelSize = querTitelFontSize(titel, textW, ctx);
   const woerter = titel.toUpperCase().split(' ');
-  // Zeilenumbruch: bei >3 Wörtern zwei Zeilen
+  // Zeilenumbruch: bei >3 WÃƒÂ¶rtern zwei Zeilen
   const mid = woerter.length > 3 ? Math.ceil(woerter.length/2) : woerter.length;
   const zeile1 = woerter.slice(0, mid).join(' ');
   const zeile2 = woerter.slice(mid).join(' ');
   const zeilenH = titelSize + 14;
 
-  // Gesamthöhe des Textblocks berechnen
+  // GesamthÃƒÂ¶he des Textblocks berechnen
   let blockH = 28 + 14 + 6; // Sportart + Linie
   blockH += zeilenH; // Zeile 1
   if (zeile2) blockH += zeilenH;
   if (platz) blockH += 72;
   if (wettbewerb || disziplin) blockH += 36;
 
-  // Startpunkt: vertikal zentriert in der Nutzfläche
+  // Startpunkt: vertikal zentriert in der NutzflÃƒÂ¤che
   let y = HEADER_H + Math.round((nutzH - blockH) / 2);
   if (y < HEADER_H + 20) y = HEADER_H + 20;
 
@@ -2145,7 +2123,7 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
   // Rote Trennlinie
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect(textX, y, 80, 3); y+=14;
 
-  // Titel Zeile 1 (weiß)
+  // Titel Zeile 1 (weiÃƒÅ¸)
   ctx.font=`bold italic ${titelSize}px Montserrat, Arial, sans-serif`;
   ctx.fillStyle=SLZB_COLORS.white;
   ctx.fillText(zeile1, textX, y, textW); y+=zeilenH;
@@ -2178,7 +2156,7 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
   }
 
   // Athletenname
-  const _athQ = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
+  const _athQ = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='Ã¢â‚¬â€œ'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   if (_athQ) {
     ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold italic 22px Montserrat, Arial, sans-serif';
     ctx.textAlign='left'; ctx.textBaseline='top';
@@ -2189,11 +2167,11 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
     ctx.fillStyle=SLZB_COLORS.gray1;
     ctx.font=`18px Montserrat, Arial, sans-serif`;
     ctx.textAlign='left'; ctx.textBaseline='top';
-    const wb = [wettbewerb, disziplin].filter(Boolean).join(' · ');
+    const wb = [wettbewerb, disziplin].filter(Boolean).join(' Ã‚Â· ');
     ctx.fillText(wb, textX, y, textW);
   }
 
-  // ── Kopfzeile (oben links, über dem Bild bei Bild-links-Layout) ──
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Kopfzeile (oben links, ÃƒÂ¼ber dem Bild bei Bild-links-Layout) Ã¢â€â‚¬Ã¢â€â‚¬
   // Im Querformat: Kopfzeile in die Textspalte integrieren (oben)
   const _datumQF = formatDatumZeitraum(e.datum, e.datumBis);
   ctx.fillStyle=SLZB_COLORS.white;
@@ -2202,13 +2180,13 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
   if (wettbewerb) ctx.fillText(wettbewerb.toUpperCase(), textX, HEADER_H - 50);
   ctx.fillStyle=SLZB_COLORS.red;
   ctx.font='bold 11px Montserrat, Arial, sans-serif';
-  const kopfZeile2 = [disziplin, _datumQF].filter(Boolean).join(' · ');
+  const kopfZeile2 = [disziplin, _datumQF].filter(Boolean).join(' Ã‚Â· ');
   if (kopfZeile2) ctx.fillText(kopfZeile2.toUpperCase(), textX, HEADER_H - 28);
 
   // Logo oben links (immer sichtbar)
   drawLogo(ctx, 40, 24, 55);
 
-  // ── Footer ───────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Footer Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   ctx.fillStyle='rgba(18,19,21,0.92)'; ctx.fillRect(0, H-FOOTER_H, W, FOOTER_H);
   // Rote Akzentlinie
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect(0, H-FOOTER_H, W, 2);
@@ -2221,14 +2199,14 @@ async function zeichneBildschirmQuerformat(canvasId, e) {
   ctx.fillText('#SLZBerlin', W/2, H-FOOTER_H+46);
 }
 
-// ══════════════════════════════════════════════════════════════
-// NEUE LAYOUTS – 4 identifizierte Lücken
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// NEUE LAYOUTS Ã¢â‚¬â€œ 4 identifizierte LÃƒÂ¼cken
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-// ── Hilfsfunktion: SLZB-Footer (wiederverwendbar) ────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Hilfsfunktion: SLZB-Footer (wiederverwendbar) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 function slzbFooterQuer(ctx, W, H) {
   const FH = 70;
-  // Kein eigener Hintergrund – liegt auf dem Fade
+  // Kein eigener Hintergrund Ã¢â‚¬â€œ liegt auf dem Fade
   ctx.fillStyle = SLZB_COLORS.red; ctx.fillRect(0, H-FH, W, 2);
   ctx.fillStyle = SLZB_COLORS.white;
   ctx.font = 'bold 16px Montserrat, Arial, sans-serif';
@@ -2239,7 +2217,7 @@ function slzbFooterQuer(ctx, W, H) {
   ctx.fillText('#SLZBerlin', W/2, H-FH+46);
 }
 
-// ── Hilfsfunktion: Medaillen-Oval ────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Hilfsfunktion: Medaillen-Oval Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 function zeichneOval(ctx, x, y, w, h, farbe, text) {
   ctx.fillStyle = farbe;
   slzbRoundRect(ctx, x, y, w, h, h/2); ctx.fill();
@@ -2249,10 +2227,10 @@ function zeichneOval(ctx, x, y, w, h, farbe, text) {
   ctx.fillText(String(text), x+w/2, y+h/2);
 }
 
-// ══════════════════════════════════════════════════════════════
-// FORMAT 1: TABELLEN-LAYOUT (Staffel/Team) – 1920×1080
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// FORMAT 1: TABELLEN-LAYOUT (Staffel/Team) Ã¢â‚¬â€œ 1920Ãƒâ€”1080
 // Bild links 45%, Ergebnistabelle rechts
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichneTabellenLayout(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -2312,7 +2290,7 @@ async function zeichneTabellenLayout(canvasId, e) {
   }
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect(TX, y, 80, 3); y+=12;
 
-  // Titel (dynamische Größe)
+  // Titel (dynamische GrÃƒÂ¶ÃƒÅ¸e)
   const tSz = querTitelFontSize(titel, TW, ctx);
   const woerter = titel.toUpperCase().split(' ');
   const mid = woerter.length > 3 ? Math.ceil(woerter.length/2) : woerter.length;
@@ -2362,10 +2340,10 @@ async function zeichneTabellenLayout(canvasId, e) {
       // Name
       ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 16px Montserrat, Arial, sans-serif';
       ctx.textAlign='left'; ctx.textBaseline='middle';
-      ctx.fillText(b.anzeigename||'–', COL_NAME+10, rowY+ROW_H/2, COL_ROLLE-COL_NAME-20);
+      ctx.fillText(b.anzeigename||'Ã¢â‚¬â€œ', COL_NAME+10, rowY+ROW_H/2, COL_ROLLE-COL_NAME-20);
       // Rolle
       ctx.fillStyle=SLZB_COLORS.gray1; ctx.font='14px Montserrat, Arial, sans-serif';
-      ctx.fillText(b.rolle||'–', COL_ROLLE, rowY+ROW_H/2, COL_ERG-COL_ROLLE-10);
+      ctx.fillText(b.rolle||'Ã¢â‚¬â€œ', COL_ROLLE, rowY+ROW_H/2, COL_ERG-COL_ROLLE-10);
       // Ergebnis (falls vorhanden)
       if (b.ergebnis) {
         ctx.fillStyle=mColor; ctx.font='bold 15px Montserrat, Arial, sans-serif';
@@ -2392,10 +2370,10 @@ async function zeichneTabellenLayout(canvasId, e) {
   slzbFooterQuer(ctx, W, H);
 }
 
-// ══════════════════════════════════════════════════════════════
-// FORMAT 2: MULTI-ERFOLG-LAYOUT (mehrere Disziplinen) – 1080×1350
-// 3 Ergebnisblöcke untereinander, kein Hauptbild
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// FORMAT 2: MULTI-ERFOLG-LAYOUT (mehrere Disziplinen) Ã¢â‚¬â€œ 1080Ãƒâ€”1350
+// 3 ErgebnisblÃƒÂ¶cke untereinander, kein Hauptbild
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichneMultiErfolgLayout(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -2430,7 +2408,7 @@ async function zeichneMultiErfolgLayout(canvasId, e) {
   ctx.fillText((e.wettbewerbText||'').toUpperCase(), 206, 40);
   ctx.fillStyle=SLZB_COLORS.red; ctx.font='bold 11px Montserrat, Arial, sans-serif';
   const _datumML = formatDatumZeitraum(e.datum, e.datumBis);
-  ctx.fillText([sportart, _datumML].filter(Boolean).join(' · ').toUpperCase(), 206, 64);
+  ctx.fillText([sportart, _datumML].filter(Boolean).join(' Ã‚Â· ').toUpperCase(), 206, 64);
 
   // Haupttitel
   let y = 130;
@@ -2451,7 +2429,7 @@ async function zeichneMultiErfolgLayout(canvasId, e) {
 
   y += 20;
 
-  // Ergebnisblöcke: Haupterfolg + Beteiligte mit Einzelergebnissen
+  // ErgebnisblÃƒÂ¶cke: Haupterfolg + Beteiligte mit Einzelergebnissen
   const bloecke = [];
 
   // Block 1: Haupterfolg
@@ -2459,12 +2437,12 @@ async function zeichneMultiErfolgLayout(canvasId, e) {
     bloecke.push({ label: sportart, platz, medaille, mColor, extra: e.disziplin||'' });
   }
 
-  // Blöcke 2+: Beteiligte mit Einzelergebnissen
+  // BlÃƒÂ¶cke 2+: Beteiligte mit Einzelergebnissen
   beteiligte.filter(b=>b.ergebnis||b.rolle).slice(0,4).forEach(b=>{
     bloecke.push({ label: b.anzeigename, platz: b.ergebnis||'', medaille:'', mColor: SLZB_COLORS.white, extra: b.rolle||'' });
   });
 
-  // Fallback: 3 generische Blöcke wenn keine Daten
+  // Fallback: 3 generische BlÃƒÂ¶cke wenn keine Daten
   if (bloecke.length === 0) {
     ['Gold','Silber','Bronze'].forEach((m,i)=>{
       bloecke.push({ label: sportart, platz: i+1, medaille: m, mColor: medailleColor(m), extra: e.disziplin||'' });
@@ -2483,7 +2461,7 @@ async function zeichneMultiErfolgLayout(canvasId, e) {
     // Linke Akzentlinie
     ctx.fillStyle=bl.mColor; ctx.fillRect(BLOCK_X, by, 4, BLOCK_H);
     // Oval
-    zeichneOval(ctx, BLOCK_X+20, by+BLOCK_H/2-28, 90, 56, bl.mColor, bl.platz||'–');
+    zeichneOval(ctx, BLOCK_X+20, by+BLOCK_H/2-28, 90, 56, bl.mColor, bl.platz||'Ã¢â‚¬â€œ');
     // Label
     ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 22px Montserrat, Arial, sans-serif';
     ctx.textAlign='left'; ctx.textBaseline='top';
@@ -2503,10 +2481,10 @@ async function zeichneMultiErfolgLayout(canvasId, e) {
   zeichneFusszeile(ctx, W, H);
 }
 
-// ══════════════════════════════════════════════════════════════
-// FORMAT 3: INFOGRAFIK-LAYOUT (Jahresrückblick/Bilanz) – 1920×1080
-// Gold/Silber/Bronze-Blöcke nebeneinander, große Zahlen
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// FORMAT 3: INFOGRAFIK-LAYOUT (JahresrÃƒÂ¼ckblick/Bilanz) Ã¢â‚¬â€œ 1920Ãƒâ€”1080
+// Gold/Silber/Bronze-BlÃƒÂ¶cke nebeneinander, groÃƒÅ¸e Zahlen
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichneInfografikLayout(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -2536,10 +2514,10 @@ async function zeichneInfografikLayout(canvasId, e) {
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect(180, 38, 3, 44);
   ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 16px Montserrat, Arial, sans-serif';
   ctx.textAlign='left'; ctx.textBaseline='top';
-  ctx.fillText((e.wettbewerbText||'JAHRESRÜCKBLICK').toUpperCase(), 194, 34);
+  ctx.fillText((e.wettbewerbText||'JAHRESRÃƒÅ“CKBLICK').toUpperCase(), 194, 34);
   ctx.fillStyle=SLZB_COLORS.red; ctx.font='bold 11px Montserrat, Arial, sans-serif';
   const _datumIL = formatDatumZeitraum(e.datum, e.datumBis);
-  ctx.fillText([sportart||'SLZB BERLIN', _datumIL].filter(Boolean).join(' · ').toUpperCase(), 194, 58);
+  ctx.fillText([sportart||'SLZB BERLIN', _datumIL].filter(Boolean).join(' Ã‚Â· ').toUpperCase(), 194, 58);
 
   // Haupttitel
   ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold italic 72px Montserrat, Arial, sans-serif';
@@ -2553,11 +2531,11 @@ async function zeichneInfografikLayout(canvasId, e) {
   // Rote Trennlinie
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect((W-200)/2, 280, 200, 3);
 
-  // 3 Medaillen-Blöcke nebeneinander
+  // 3 Medaillen-BlÃƒÂ¶cke nebeneinander
   const medaillen = [
-    { farbe: SLZB_COLORS.gold,   label: 'GOLD',   icon: '🥇', zahl: platz===1?1:0 },
-    { farbe: SLZB_COLORS.silver, label: 'SILBER',  icon: '🥈', zahl: platz===2?1:0 },
-    { farbe: SLZB_COLORS.bronze, label: 'BRONZE',  icon: '🥉', zahl: platz===3?1:0 },
+    { farbe: SLZB_COLORS.gold,   label: 'GOLD',   icon: 'Ã°Å¸Â¥â€¡', zahl: platz===1?1:0 },
+    { farbe: SLZB_COLORS.silver, label: 'SILBER',  icon: 'Ã°Å¸Â¥Ë†', zahl: platz===2?1:0 },
+    { farbe: SLZB_COLORS.bronze, label: 'BRONZE',  icon: 'Ã°Å¸Â¥â€°', zahl: platz===3?1:0 },
   ];
   // Wenn Platzierung vorhanden, entsprechende Zahl auf 1 setzen
   if (medaille==='Gold') medaillen[0].zahl=1;
@@ -2576,7 +2554,7 @@ async function zeichneInfografikLayout(canvasId, e) {
     slzbRoundRect(ctx, bx, BLOCK_Y, BLOCK_W, BLOCK_H, 16); ctx.fill();
     // Farbige Oberkante
     ctx.fillStyle=m.farbe; ctx.fillRect(bx, BLOCK_Y, BLOCK_W, 5);
-    // Große Zahl
+    // GroÃƒÅ¸e Zahl
     ctx.save(); ctx.globalAlpha=0.12; ctx.fillStyle=m.farbe;
     ctx.font='bold italic 320px Montserrat, Arial, sans-serif';
     ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -2606,10 +2584,10 @@ async function zeichneInfografikLayout(canvasId, e) {
   slzbFooterQuer(ctx, W, H);
 }
 
-// ══════════════════════════════════════════════════════════════
-// FORMAT 4: PORTRÄT-LAYOUT (Einzelperson-Ehrung) – 1080×1350
-// Foto oben 50%, Name sehr groß, Sportart klein
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// FORMAT 4: PORTRÃƒâ€žT-LAYOUT (Einzelperson-Ehrung) Ã¢â‚¬â€œ 1080Ãƒâ€”1350
+// Foto oben 50%, Name sehr groÃƒÅ¸, Sportart klein
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichnePortraitLayout(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -2647,13 +2625,13 @@ async function zeichnePortraitLayout(canvasId, e) {
     ctx.fillStyle = SLZB_COLORS.bg; ctx.fillRect(0,0,W,H);
   }
 
-  // Foto oben 52% (Hochformat-Foto füllt gut)
+  // Foto oben 52% (Hochformat-Foto fÃƒÂ¼llt gut)
   const FOTO_H = Math.round(H*0.52);
   if (bild) {
     ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,FOTO_H); ctx.clip();
     drawCover(ctx, bild, 0, 0, W, FOTO_H); ctx.restore();
-    // Fade: startet bei 65% der Bildhöhe, läuft bis Canvas-Ende (deckt Text ab)
-    // Fade: beginnt bei 65% der Bildhöhe, läuft ins Bild aus, endet bei H
+    // Fade: startet bei 65% der BildhÃƒÂ¶he, lÃƒÂ¤uft bis Canvas-Ende (deckt Text ab)
+    // Fade: beginnt bei 65% der BildhÃƒÂ¶he, lÃƒÂ¤uft ins Bild aus, endet bei H
     const fadeStart_p = Math.round(FOTO_H * 0.65);
     const fg = ctx.createLinearGradient(0, fadeStart_p, 0, H);
     fg.addColorStop(0,'rgba(27,28,31,0)');
@@ -2668,7 +2646,7 @@ async function zeichnePortraitLayout(canvasId, e) {
     ctx.fillText((vorname[0]||'')+(nachname[0]||''), W/2, FOTO_H/2);
   }
 
-  // Kopfzeile über dem Foto
+  // Kopfzeile ÃƒÂ¼ber dem Foto
   drawLogo(ctx, 40, 28, 55);
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect(170, 36, 3, 44);
   const _datumPL = formatDatumZeitraum(e.datum, e.datumBis);
@@ -2676,7 +2654,7 @@ async function zeichnePortraitLayout(canvasId, e) {
   ctx.textAlign='left'; ctx.textBaseline='top';
   ctx.fillText(wettbewerb.toUpperCase()||sportart.toUpperCase(), 182, 32);
   ctx.fillStyle=SLZB_COLORS.red; ctx.font='bold 10px Montserrat, Arial, sans-serif';
-  ctx.fillText(['EHRUNG', _datumPL].filter(Boolean).join(' · '), 182, 56);
+  ctx.fillText(['EHRUNG', _datumPL].filter(Boolean).join(' Ã‚Â· '), 182, 56);
 
   // Textbereich unter dem Foto
   let y = FOTO_H + 20;
@@ -2687,7 +2665,7 @@ async function zeichnePortraitLayout(canvasId, e) {
   ctx.fillText(sportart.toUpperCase(), W/2, y); y+=26;
   ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect((W-60)/2, y, 60, 3); y+=14;
 
-  // Vorname (weiß, groß)
+  // Vorname (weiÃƒÅ¸, groÃƒÅ¸)
   const vSz = querTitelFontSize(vorname, W-80, ctx);
   ctx.font=`bold italic ${vSz}px Montserrat, Arial, sans-serif`;
   ctx.fillStyle=SLZB_COLORS.white; ctx.textAlign='center';
@@ -2723,101 +2701,10 @@ async function zeichnePortraitLayout(canvasId, e) {
   zeichneFusszeile(ctx, W, H);
 }
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // FEATURE 1: HIGHLIGHTS-KARUSSELL (Monatliche Social-Media-Serie)
-// Einzelne Karte 1080×1080 mit Nummerierung (z.B. 1/5)
-// ══════════════════════════════════════════════════════════════
-async function zeichneHighlightKarte(canvasId, e, nr, gesamt) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return;
-  const W=1080, H=1080;
-  canvas.width=W; canvas.height=H;
-  const ctx = canvas.getContext('2d');
-  await ladeMontserrat(); await ladeLogo();
-
-  const hauptbild = (e.bilder||[]).find(b=>b.signedUrl) || null;
-  const bild = hauptbild ? await ladeBild(hauptbild.signedUrl) : null;
-  const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
-  const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
-  const platz = e.platzierung || '';
-  const medaille = e.medaille && e.medaille!=='keine' ? e.medaille : '';
-  const mColor = medailleColor(medaille);
-
-  // Hintergrund
-  if (bild) {
-    ctx.fillStyle = SLZB_COLORS.bg; ctx.fillRect(0,0,W,H);
-  } else {
-    zeichneErsatzbild(ctx, W, H, sportart || '');
-    const _gradHL = ctx.createLinearGradient(0, 0, 0, H);
-    _gradHL.addColorStop(0,   'rgba(0,0,0,0.15)');
-    _gradHL.addColorStop(0.35,'rgba(0,0,0,0.20)');
-    _gradHL.addColorStop(0.65,'rgba(115,0,10,0.55)');
-    _gradHL.addColorStop(1,   'rgba(180,0,20,0.92)');
-    ctx.fillStyle = _gradHL; ctx.fillRect(0, 0, W, H);
-  }
-
-  // Bild (obere 60%)
-  if (bild) {
-    const fotoH = Math.round(H*0.60);
-    ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,fotoH); ctx.clip();
-    drawCover(ctx, bild, 0, 0, W, fotoH); ctx.restore();
-    // Fade
-    const fg = ctx.createLinearGradient(0, fotoH*0.60, 0, H);
-    fg.addColorStop(0,'rgba(27,28,31,0)'); fg.addColorStop(1,'rgba(27,28,31,1)');
-    ctx.fillStyle=fg; ctx.fillRect(0, fotoH*0.60, W, H - fotoH*0.60);
-  }
-
-  // Karussell-Nummer oben rechts
-  ctx.fillStyle='rgba(226,0,26,0.9)';
-  slzbRoundRect(ctx, W-90, 16, 74, 36, 18); ctx.fill();
-  ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 16px Montserrat, Arial, sans-serif';
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText(`${nr} / ${gesamt}`, W-53, 34);
-
-  // Sportart + Datum
-  const _datumHL = formatDatumZeitraum(e.datum, e.datumBis);
-  ctx.fillStyle=SLZB_COLORS.red; ctx.font='bold 18px Montserrat, Arial, sans-serif';
-  ctx.textAlign='center'; ctx.textBaseline='top';
-  ctx.fillText([sportart, _datumHL].filter(Boolean).join(' · ').toUpperCase(), W/2, 620);
-
-  // Titel
-  const tSz = querTitelFontSize(titel, W-80, ctx);
-  const woerter = titel.toUpperCase().split(' ');
-  const mid = woerter.length>3 ? Math.ceil(woerter.length/2) : woerter.length;
-  ctx.font=`bold italic ${tSz}px Montserrat, Arial, sans-serif`;
-  ctx.fillStyle=SLZB_COLORS.white; ctx.textAlign='center';
-  ctx.fillText(woerter.slice(0,mid).join(' '), W/2, 650, W-60);
-  if (woerter.slice(mid).length) {
-    ctx.fillStyle=SLZB_COLORS.red;
-    ctx.fillText(woerter.slice(mid).join(' '), W/2, 650+tSz+8, W-60);
-  }
-
-  // Platzierung
-  if (platz) {
-    const ow=100, oh=50, ox=(W-ow)/2, oy=780;
-    ctx.fillStyle=mColor; slzbRoundRect(ctx,ox,oy,ow,oh,25); ctx.fill();
-    ctx.fillStyle=SLZB_COLORS.bgDark; ctx.font='bold italic 30px Montserrat, Arial, sans-serif';
-    ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText(String(platz), ox+ow/2, oy+oh/2);
-    const pt = platz===1?'1. PLATZ':platz===2?'2. PLATZ':platz===3?'3. PLATZ':`${platz}. PLATZ`;
-    ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold italic 22px Montserrat, Arial, sans-serif';
-    ctx.textBaseline='top'; ctx.fillText(pt, W/2, oy+oh+8);
-  }
-
-  // Logo + Footer
-  drawLogo(ctx, 20, 16, 48);
-  ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 14px Montserrat, Arial, sans-serif';
-  ctx.textAlign='center'; ctx.textBaseline='bottom';
-  ctx.fillText('Schul- und Leistungssportzentrum Berlin', W/2, H-28);
-  ctx.fillStyle=SLZB_COLORS.red; ctx.fillRect((W-200)/2, H-22, 200, 2);
-  ctx.fillStyle=SLZB_COLORS.pinkLight; ctx.font='bold italic 18px Montserrat, Arial, sans-serif';
-  ctx.fillText('#SLZBerlin', W/2, H-4);
-}
-
-// ══════════════════════════════════════════════════════════════
-// FEATURE 2: NACHWUCHSSPORTLER-WAHL (Abstimmungsaufruf)
-// 1080×1350 mit 1-3 Kandidaten, blauer Akzent
-// ══════════════════════════════════════════════════════════════
+// Einzelne Karte 1080Ãƒâ€”1080 mit Nummerierung (z.B. 1/5)
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichneNachwuchswahlPoster(canvasId, opts) {
   // opts: { monat, kandidaten: [{name, sportart, bild}], abstimmungslink }
   const canvas = document.getElementById(canvasId);
@@ -2927,23 +2814,23 @@ async function zeichneNachwuchswahlPoster(canvasId, opts) {
   ctx.fillStyle='#0B63CE'; slzbRoundRect(ctx,(W-400)/2,y,400,70,35); ctx.fill();
   ctx.fillStyle=SLZB_COLORS.white; ctx.font='bold 22px Montserrat, Arial, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText('👉 Jetzt abstimmen!', W/2, y+35);
+  ctx.fillText('Ã°Å¸â€˜â€° Jetzt abstimmen!', W/2, y+35);
   if (link) {
     // Link als lesbarer Text mit Pfeil
     ctx.fillStyle=SLZB_COLORS.gray1; ctx.font='bold 14px Montserrat, Arial, sans-serif';
     ctx.textBaseline='top';
     const linkText = link.length > 40 ? link.substring(0,40)+'...' : link;
-    ctx.fillText('🔗 ' + linkText, W/2, y+78, W-80);
+    ctx.fillText('Ã°Å¸â€â€” ' + linkText, W/2, y+78, W-80);
   }
 
   // Standard-Footer (wie Erfolgsmeldungen)
   zeichneSlzbFooterNeu(ctx, W, H, 'blau');
 }
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // FEATURE 3: COUNTDOWN-POSTER
-// 1080×1350 oder 1920×1080 mit Tagen/Stunden bis Event
-// ══════════════════════════════════════════════════════════════
+// 1080Ãƒâ€”1350 oder 1920Ãƒâ€”1080 mit Tagen/Stunden bis Event
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 // Hilfsfunktion: "BIS ZUM" / "BIS ZUR" / "BIS ZU DEN" automatisch bestimmen
 function bisZumLabel(eventName) {
@@ -2952,7 +2839,7 @@ function bisZumLabel(eventName) {
   const woerter = name.split(/\s+/);
   const erstesWort = woerter[0];
 
-  // Femininum → "BIS ZUR"
+  // Femininum Ã¢â€ â€™ "BIS ZUR"
   const femininum = [
     'deutschen','deutsche','berliner','landesmeisterschaft','bundesmeisterschaft',
     'stadtmeisterschaft','kreismeisterschaft','schulmeisterschaft','vereinsmeisterschaft',
@@ -2961,21 +2848,21 @@ function bisZumLabel(eventName) {
     'meisterschaft','championship','open','cup','trophy','challenge',
     'gala','veranstaltung','feier','ehrung','auszeichnung','verleihung',
   ];
-  // Plural → "BIS ZU DEN"
+  // Plural Ã¢â€ â€™ "BIS ZU DEN"
   const plural = [
     'deutschen meisterschaften','berliner meisterschaften','landesmeisterschaften',
     'bundesmeisterschaften','stadtmeisterschaften','kreismeisterschaften',
     'schulmeisterschaften','europameisterschaften','weltmeisterschaften',
-    'meisterschaften','championships','games','spielen','wettkämpfen',
+    'meisterschaften','championships','games','spielen','wettkÃƒÂ¤mpfen',
     'olympischen','youth olympic','olympic',
   ];
 
-  // Prüfe Plural zuerst (längere Matches)
+  // PrÃƒÂ¼fe Plural zuerst (lÃƒÂ¤ngere Matches)
   for (const p of plural) {
     if (name.includes(p)) return 'BIS ZU DEN';
   }
 
-  // Prüfe Femininum
+  // PrÃƒÂ¼fe Femininum
   for (const f of femininum) {
     if (erstesWort === f || name.startsWith(f + ' ') || name.includes(' ' + f)) {
       // Ausnahmen: "Cup", "Open", "Trophy" sind maskulin/neutral
@@ -2996,7 +2883,7 @@ function bisZumLabel(eventName) {
   return 'BIS ZUM';
 }
 
-// ── Flaggen-Emoji → ISO-Ländercode (für flagcdn.com) ─────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Flaggen-Emoji Ã¢â€ â€™ ISO-LÃƒÂ¤ndercode (fÃƒÂ¼r flagcdn.com) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 function flagEmojiZuIso(emoji) {
   if (!emoji || emoji.length < 2) return null;
   // Flaggen-Emojis bestehen aus zwei Regional Indicator Symbols (U+1F1E6 bis U+1F1FF)
@@ -3006,8 +2893,8 @@ function flagEmojiZuIso(emoji) {
     const b = String.fromCodePoint(codePoints[1] - 0x1F1E6 + 65);
     return (a + b).toLowerCase();
   }
-  // Berliner Flagge (🏴) → de-be (nicht standard, fallback zu de)
-  if (emoji === '🏴') return 'de';
+  // Berliner Flagge (Ã°Å¸ÂÂ´) Ã¢â€ â€™ de-be (nicht standard, fallback zu de)
+  if (emoji === 'Ã°Å¸ÂÂ´') return 'de';
   return null;
 }
 
@@ -3040,9 +2927,9 @@ async function zeichneCountdownPoster(canvasId, opts) {
   if (bild) {
     zeichneSlzbHintergrund(ctx, W, H, bild, 'gruen');
   } else {
-    // Kein Foto: Sportart-Silhouette + grüner Gradient
+    // Kein Foto: Sportart-Silhouette + grÃƒÂ¼ner Gradient
     zeichneErsatzbild(ctx, W, H, sportart || '');
-    // Grüner Fade über Silhouette
+    // GrÃƒÂ¼ner Fade ÃƒÂ¼ber Silhouette
     const _gradCD = ctx.createLinearGradient(0, 0, 0, H);
     _gradCD.addColorStop(0,   'rgba(0,0,0,0.15)');
     _gradCD.addColorStop(0.35,'rgba(0,0,0,0.20)');
@@ -3051,26 +2938,26 @@ async function zeichneCountdownPoster(canvasId, opts) {
     ctx.fillStyle = _gradCD; ctx.fillRect(0, 0, W, H);
   }
 
-  // 2. Deko: schräges Rechteck + Kreise (wie Erfolgsposter)
+  // 2. Deko: schrÃƒÂ¤ges Rechteck + Kreise (wie Erfolgsposter)
   zeichneSlzbDeko(ctx, W, H);
 
   // 3. Header: zeichneSlzbHeader (kein opaker Balken, liegt auf Bild)
   zeichneSlzbHeader(ctx, W, H, sportart || 'Event', datumStr, 'gruen');
 
-  // 4. Grüner Fade unten (startet bei 55% der Canvas-Höhe)
+  // 4. GrÃƒÂ¼ner Fade unten (startet bei 55% der Canvas-HÃƒÂ¶he)
   const fadeStart = H * 0.55;
   const fadeGrad = ctx.createLinearGradient(0, fadeStart, 0, H);
   fadeGrad.addColorStop(0, 'rgba(0,30,10,0)');
   fadeGrad.addColorStop(1, 'rgba(0,30,10,1)');
   ctx.fillStyle = fadeGrad; ctx.fillRect(0, fadeStart, W, H - fadeStart);
 
-  // 5. Countdown-Zahlen (proportionale Schriftgrößen)
+  // 5. Countdown-Zahlen (proportionale SchriftgrÃƒÂ¶ÃƒÅ¸en)
   const CX = W/2;
   const CY = querformat ? H*0.38 : H*0.38;
   const zahlSz = Math.round(H * (querformat ? 0.11 : 0.12));
   const subSz  = Math.round(H * (querformat ? 0.022 : 0.022));
 
-  // Hintergrund-Kreis (grün, dezent)
+  // Hintergrund-Kreis (grÃƒÂ¼n, dezent)
   ctx.save(); ctx.globalAlpha=0.10; ctx.fillStyle='#00cc55';
   ctx.beginPath(); ctx.arc(CX, CY, Math.round(H*0.20), 0, Math.PI*2); ctx.fill();
   ctx.restore();
@@ -3096,7 +2983,7 @@ async function zeichneCountdownPoster(canvasId, opts) {
   const labelSz = Math.round(H*0.013);
   const evtSz = querTitelFontSize((opts.eventName||'EVENT'), W-80, ctx);
 
-  // Sportart-Label über dem Event-Namen (wie beim Erfolgsposter)
+  // Sportart-Label ÃƒÂ¼ber dem Event-Namen (wie beim Erfolgsposter)
   if (sportart) {
     ctx.fillStyle='#00cc55'; ctx.font=`bold ${Math.round(H*0.016)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='center'; ctx.textBaseline='top'; ctx.letterSpacing='2px';
@@ -3132,8 +3019,8 @@ async function zeichneCountdownPoster(canvasId, opts) {
     if (opts.ort) { ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.fillText(opts.ort, CX, ortY+infoSz+6, W-80); }
   }
 
-  // 8. Flagge: wird als HTML-Overlay über dem Canvas gerendert (CORS-sicher)
-  // Die Flagge wird NACH dem Canvas-Rendering als HTML-Element eingefügt
+  // 8. Flagge: wird als HTML-Overlay ÃƒÂ¼ber dem Canvas gerendert (CORS-sicher)
+  // Die Flagge wird NACH dem Canvas-Rendering als HTML-Element eingefÃƒÂ¼gt
   // Siehe: slzbZeigeFlaggeAlsOverlay() in app2.js
 
   // 9. Link als Kurztext (wenn angegeben)
@@ -3145,16 +3032,16 @@ async function zeichneCountdownPoster(canvasId, opts) {
     ctx.font = `${linkSz}px Montserrat, Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText('🔗 ' + linkText, W/2, linkY, W - 80);
+    ctx.fillText('Ã°Å¸â€â€” ' + linkText, W/2, linkY, W - 80);
   }
 
-  // 10. Footer: zeichneSlzbFooterNeu (grün)
+  // 10. Footer: zeichneSlzbFooterNeu (grÃƒÂ¼n)
   zeichneSlzbFooterNeu(ctx, W, H, 'gruen');
 }
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // NACHWUCHS-SIEGER-POSTER (Blau, Einzelperson mit Erfolgen)
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichneNachwuchsSiegerPoster(canvasId, opts) {
   // opts: { name, sport, zeitraum, bildUrl, erfolge[] }
   const canvas = document.getElementById(canvasId);
@@ -3175,7 +3062,7 @@ async function zeichneNachwuchsSiegerPoster(canvasId, opts) {
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, opts.sport||'SLZB', opts.zeitraum||'', 'blau');
 
-  // Glasmorphismus-Karte (etwas höher für Erfolge)
+  // Glasmorphismus-Karte (etwas hÃƒÂ¶her fÃƒÂ¼r Erfolge)
   const cardTop = Math.round(H*0.40);
   const cardX = Math.round(W*0.026);
   const cardW = W - 2*cardX;
@@ -3194,7 +3081,7 @@ async function zeichneNachwuchsSiegerPoster(canvasId, opts) {
   ctx.fillText('NACHWUCHSSPORTLER/IN DES ' + (opts.zeitraum?.match(/^\d{4}$/) ? 'JAHRES' : 'MONATS'), cx, y);
   ctx.letterSpacing='0px'; y+=Math.round(H*0.028);
 
-  // Vorname weiß
+  // Vorname weiÃƒÅ¸
   ctx.fillStyle='#fff'; ctx.font=`800 italic ${Math.round(H*0.065)}px Montserrat, Arial, sans-serif`;
   ctx.fillText(vorname.toUpperCase(), cx, y, cardW-40); y+=Math.round(H*0.058);
 
@@ -3242,20 +3129,20 @@ async function zeichneNachwuchsSiegerPoster(canvasId, opts) {
   zeichneSlzbFooterNeu(ctx, W, H, 'blau');
 }
 
-// ══════════════════════════════════════════════════════════════
-// A3-DRUCK-LAYOUT FÜR NICHT-SPORT-POSTER (1587×1123, quer)
-// Gemeinsame Funktion für Jubiläum, Schulnachricht, Countdown
-// Druckfreundlich: weißer Hintergrund, blauer Header, wenig Farbe
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// A3-DRUCK-LAYOUT FÃƒÅ“R NICHT-SPORT-POSTER (1587Ãƒâ€”1123, quer)
+// Gemeinsame Funktion fÃƒÂ¼r JubilÃƒÂ¤um, Schulnachricht, Countdown
+// Druckfreundlich: weiÃƒÅ¸er Hintergrund, blauer Header, wenig Farbe
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 async function zeichnePosterA3Allgemein(ctx, W, H, bild, karteOpts, akzent='rot', datumStr='') {
   await ladeMontserrat(); await ladeLogo();
 
   const akzentFarbe = akzent==='blau' ? '#0B63CE' : akzent==='gruen' ? '#00a040' : akzent==='gold' ? '#C9A227' : akzent==='grau' ? '#8A9BB0' : '#E2001A';
 
-  // Weißer Hintergrund (druckfreundlich)
+  // WeiÃƒÅ¸er Hintergrund (druckfreundlich)
   ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
 
-  // Blauer Header (SLZB-Standard für Druck)
+  // Blauer Header (SLZB-Standard fÃƒÂ¼r Druck)
   ctx.fillStyle = '#003366'; ctx.fillRect(0,0,W,90);
   if (_slzbLogo) {
     const logoH=70, logoW=_slzbLogo.width/(_slzbLogo.height/logoH);
@@ -3271,7 +3158,7 @@ async function zeichnePosterA3Allgemein(ctx, W, H, bild, karteOpts, akzent='rot'
   // Akzentlinie unter Header
   ctx.fillStyle=akzentFarbe; ctx.fillRect(0, 90, W, 4);
 
-  // Bild (linke Hälfte, wenn vorhanden)
+  // Bild (linke HÃƒÂ¤lfte, wenn vorhanden)
   const FOTO_W = bild ? Math.round(W*0.45) : 0;
   const FOTO_Y = 94;
   const FOTO_H = H - 94 - 60;
@@ -3297,7 +3184,7 @@ async function zeichnePosterA3Allgemein(ctx, W, H, bild, karteOpts, akzent='rot'
     ctx.fillStyle=akzentFarbe; ctx.fillRect(TX, y, 80, 3); y+=14;
   }
 
-  // Vorname (dunkel, groß)
+  // Vorname (dunkel, groÃƒÅ¸)
   if (karteOpts.vorname) {
     const vSz = querTitelFontSize(karteOpts.vorname, TW, ctx);
     ctx.fillStyle='#1a1a2e'; ctx.font=`800 italic ${vSz}px Montserrat, Arial, sans-serif`;
@@ -3305,7 +3192,7 @@ async function zeichnePosterA3Allgemein(ctx, W, H, bild, karteOpts, akzent='rot'
     ctx.fillText(karteOpts.vorname.toUpperCase(), TX, y, TW); y+=vSz+8;
   }
 
-  // Nachname (akzentfarbe, größer)
+  // Nachname (akzentfarbe, grÃƒÂ¶ÃƒÅ¸er)
   if (karteOpts.nachname) {
     const nSz = Math.round(querTitelFontSize(karteOpts.nachname, TW, ctx)*1.1);
     ctx.fillStyle=akzentFarbe; ctx.font=`900 italic ${nSz}px Montserrat, Arial, sans-serif`;
@@ -3344,26 +3231,26 @@ async function zeichnePosterA3Allgemein(ctx, W, H, bild, karteOpts, akzent='rot'
   // "Folge uns auf Instagram"-Hinweis (Druck)
   ctx.fillStyle='#666'; ctx.font='11px Montserrat, Arial, sans-serif';
   ctx.textAlign='right'; ctx.textBaseline='middle';
-  ctx.fillText('📸 @slzberlin', W-20, H-30);
+  ctx.fillText('Ã°Å¸â€œÂ¸ @slzberlin', W-20, H-30);
   // Footer
   ctx.fillStyle='#F0F0F0'; ctx.fillRect(0, H-60, W, 60);
   ctx.fillStyle=akzentFarbe; ctx.fillRect(0, H-60, W, 3);
   ctx.fillStyle='#333'; ctx.font='13px Montserrat, Arial, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText('Schul- und Leistungssportzentrum Berlin · #SLZBerlin', W/2-40, H-30);
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin Ã‚Â· #SLZBerlin', W/2-40, H-30);
 }
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // QR-CODE GENERATOR (Canvas-basiert, kein externes CDN)
 // Erzeugt einen einfachen QR-Code als Canvas-Zeichnung
-// Für komplexe URLs wird qrcode.js verwendet (via CDN-Fallback)
-// ══════════════════════════════════════════════════════════════
+// FÃƒÂ¼r komplexe URLs wird qrcode.js verwendet (via CDN-Fallback)
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-// QR-Code auf Canvas zeichnen (nutzt qrcode-generator wenn verfügbar)
+// QR-Code auf Canvas zeichnen (nutzt qrcode-generator wenn verfÃƒÂ¼gbar)
 async function zeichneQRCode(ctx, x, y, size, url, hintergrund='#fff', vordergrund='#000') {
   // Versuche qrcode-generator zu laden (falls nicht vorhanden: Fallback-Box)
   if (typeof qrcode === 'undefined') {
-    // Fallback: Weißes Quadrat mit URL-Text
+    // Fallback: WeiÃƒÅ¸es Quadrat mit URL-Text
     ctx.fillStyle = hintergrund;
     ctx.fillRect(x, y, size, size);
     ctx.fillStyle = vordergrund;
@@ -3400,16 +3287,16 @@ async function zeichneQRCode(ctx, x, y, size, url, hintergrund='#fff', vordergru
   }
 }
 
-// QR-Code-Konfiguration für SLZB
+// QR-Code-Konfiguration fÃƒÂ¼r SLZB
 const SLZB_QR_URLS = {
   website:   'https://tinyurl.com/slzb-erfolge',
   instagram: 'https://www.instagram.com/slzb_berlin/',
 };
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // ERSATZBILD-SYSTEM: Sportart-Gradient + SVG-Silhouette
 // Wird verwendet wenn kein Foto hochgeladen wurde
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 // Sportart-Farbkonfiguration
 const SLZB_SPORT_FARBEN = {
@@ -3427,11 +3314,11 @@ const SLZB_SPORT_FARBEN = {
   'Handball':         { grad: ['#0a2a0a','#1a5a1a','#2a8a2a'], akzent: '#44cc44' },
   'Volleyball':       { grad: ['#0a1a3a','#1a3a6a','#2a5aaa'], akzent: '#4488ff' },
   'Volleyball / Beachvolleyball': { grad: ['#2a1a0a','#5a3a0a','#aa7a0a'], akzent: '#ffaa00' },
-  'Bogenschießen':    { grad: ['#0a2a0a','#1a4a1a','#2a6a2a'], akzent: '#44aa44' },
+  'BogenschieÃƒÅ¸en':    { grad: ['#0a2a0a','#1a4a1a','#2a6a2a'], akzent: '#44aa44' },
   'Radsport':         { grad: ['#1a2a0a','#3a5a0a','#6a8a0a'], akzent: '#aacc00' },
   'Turnen':           { grad: ['#2a0a2a','#5a0a5a','#8a1a8a'], akzent: '#cc44cc' },
-  'Gerätturnen männlich': { grad: ['#2a0a2a','#5a0a5a','#8a1a8a'], akzent: '#cc44cc' },
-  'Gerätturnen weiblich': { grad: ['#3a0a2a','#6a0a4a','#aa1a7a'], akzent: '#ff44aa' },
+  'GerÃƒÂ¤tturnen mÃƒÂ¤nnlich': { grad: ['#2a0a2a','#5a0a5a','#8a1a8a'], akzent: '#cc44cc' },
+  'GerÃƒÂ¤tturnen weiblich': { grad: ['#3a0a2a','#6a0a4a','#aa1a7a'], akzent: '#ff44aa' },
   'Fechten':          { grad: ['#1a1a2a','#2a2a5a','#3a3a8a'], akzent: '#8888ff' },
   'default':          { grad: ['#1B1C1F','#2a2c31','#003366'], akzent: '#E2001A' },
 };
@@ -3461,7 +3348,7 @@ const SLZB_SPORT_SILHOUETTEN = {
   'lauf':            'M 0.55 0.06 C 0.55 0.01 0.61 -0.02 0.66 0.01 C 0.71 0.04 0.71 0.11 0.66 0.14 L 0.60 0.24 L 0.76 0.18 L 0.82 0.28 L 0.64 0.38 L 0.58 0.52 L 0.70 0.68 L 0.62 0.74 L 0.50 0.58 L 0.36 0.74 L 0.28 0.68 L 0.40 0.50 L 0.30 0.36 L 0.14 0.44 L 0.08 0.32 L 0.28 0.26 L 0.46 0.26 Z',
 };
 
-// Direkte Sportart → Silhouetten-Key Zuordnung
+// Direkte Sportart Ã¢â€ â€™ Silhouetten-Key Zuordnung
 const SLZB_SPORT_KATEGORIE = {
   'Schwimmen':                    'schwimmen',
   'Para-Schwimmen':               'para_schwimmen',
@@ -3478,16 +3365,16 @@ const SLZB_SPORT_KATEGORIE = {
   'Handball':                     'handball',
   'Volleyball':                   'volleyball',
   'Volleyball / Beachvolleyball': 'volleyball',
-  'Bogenschießen':                'bogenschiessen',
+  'BogenschieÃƒÅ¸en':                'bogenschiessen',
   'Radsport':                     'radsport',
   'Turnen':                       'turnen',
-  'Gerätturnen männlich':         'geraetturnen_m',
-  'Gerätturnen weiblich':         'geraetturnen_w',
-  'Fußball':                      'fussball',
+  'GerÃƒÂ¤tturnen mÃƒÂ¤nnlich':         'geraetturnen_m',
+  'GerÃƒÂ¤tturnen weiblich':         'geraetturnen_w',
+  'FuÃƒÅ¸ball':                      'fussball',
 };
 
 // Ersatzbild-Modus: 'neutral' (Option A) oder 'farbig' (Option B)
-// Umschaltbar über SLZB_ERSATZBILD_MODUS
+// Umschaltbar ÃƒÂ¼ber SLZB_ERSATZBILD_MODUS
 let SLZB_ERSATZBILD_MODUS = 'neutral'; // Standard: neutral
 
 // Hauptfunktion: Ersatzbild zeichnen
@@ -3497,7 +3384,7 @@ function zeichneErsatzbild(ctx, W, H, sportartName) {
   const silhouette = SLZB_SPORT_SILHOUETTEN[kategorie] || SLZB_SPORT_SILHOUETTEN['lauf'];
 
   if (SLZB_ERSATZBILD_MODUS === 'farbig') {
-    // ── Option B: Sportart-Gradient + farbige Silhouette ──────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Option B: Sportart-Gradient + farbige Silhouette Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     const grad = ctx.createLinearGradient(0, 0, W*0.3, H);
     grad.addColorStop(0, config.grad[0]);
     grad.addColorStop(0.5, config.grad[1]);
@@ -3514,7 +3401,7 @@ function zeichneErsatzbild(ctx, W, H, sportartName) {
     _zeichneSilhouette(ctx, W, H, silhouette, config.akzent, 0.22);
 
   } else {
-    // ── Option A: Neutraler Hintergrund + farbige Silhouette ──
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Option A: Neutraler Hintergrund + farbige Silhouette Ã¢â€â‚¬Ã¢â€â‚¬
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#0a0c1a');
     grad.addColorStop(0.5, '#111318');
@@ -3527,7 +3414,7 @@ function zeichneErsatzbild(ctx, W, H, sportartName) {
     ctx.beginPath(); ctx.arc(W*0.1, H*0.8, W*0.25, 0, Math.PI*2); ctx.fill();
     ctx.restore();
 
-    // Silhouette in Sportart-Akzentfarbe (tritt stärker hervor auf neutralem BG)
+    // Silhouette in Sportart-Akzentfarbe (tritt stÃƒÂ¤rker hervor auf neutralem BG)
     _zeichneSilhouette(ctx, W, H, silhouette, config.akzent, 0.28);
   }
 
@@ -3561,10 +3448,10 @@ function _zeichneSilhouette(ctx, W, H, silhouette, farbe, alpha) {
 
 // Integration in zeichneSlzbHintergrund: Ersatzbild wenn kein Foto
 const _origZeichneSlzbHintergrund = zeichneSlzbHintergrund;
-// Überschreibe nicht – stattdessen neue Funktion für Poster-Layouts
+// ÃƒÅ“berschreibe nicht Ã¢â‚¬â€œ stattdessen neue Funktion fÃƒÂ¼r Poster-Layouts
 
-// ── Datum/Zeitraum formatieren ────────────────────────────────
-// Gibt "15.11.2026" oder "15.–20.11.2026" zurück
+// Ã¢â€â‚¬Ã¢â€â‚¬ Datum/Zeitraum formatieren Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Gibt "15.11.2026" oder "15.Ã¢â‚¬â€œ20.11.2026" zurÃƒÂ¼ck
 function formatDatumZeitraum(datumVon, datumBis, lang=false) {
   if (!datumVon) return '';
   const opts = lang
@@ -3575,17 +3462,17 @@ function formatDatumZeitraum(datumVon, datumBis, lang=false) {
     return von.toLocaleDateString('de-DE', opts);
   }
   const bis = new Date(datumBis);
-  // Gleiches Jahr + Monat: "15.–20.11.2026"
+  // Gleiches Jahr + Monat: "15.Ã¢â‚¬â€œ20.11.2026"
   if (von.getFullYear() === bis.getFullYear() && von.getMonth() === bis.getMonth()) {
-    return `${von.getDate().toString().padStart(2,'0')}.–${bis.toLocaleDateString('de-DE', opts)}`;
+    return `${von.getDate().toString().padStart(2,'0')}.Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
   }
-  // Gleiches Jahr, verschiedene Monate: "28.11.–03.12.2026"
+  // Gleiches Jahr, verschiedene Monate: "28.11.Ã¢â‚¬â€œ03.12.2026"
   if (von.getFullYear() === bis.getFullYear()) {
     const vonStr = von.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'});
-    return `${vonStr}–${bis.toLocaleDateString('de-DE', opts)}`;
+    return `${vonStr}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
   }
-  // Verschiedene Jahre: "28.12.2026–03.01.2027"
-  return `${von.toLocaleDateString('de-DE', opts)}–${bis.toLocaleDateString('de-DE', opts)}`;
+  // Verschiedene Jahre: "28.12.2026Ã¢â‚¬â€œ03.01.2027"
+  return `${von.toLocaleDateString('de-DE', opts)}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
 }
 
 function zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, akzent, sportartName) {
@@ -3595,7 +3482,7 @@ function zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, akzent, sportartName
     // Kein Bild: Sportart-Gradient + Silhouette
     // Reihenfolge: 1. Hintergrund, 2. Silhouette, 3. Fade (Fade muss oben liegen!)
     zeichneErsatzbild(ctx, W, H, sportartName || '');
-    // Fade NACH der Silhouette zeichnen – immer rot (SLZB-Sporterfolg-Stil)
+    // Fade NACH der Silhouette zeichnen Ã¢â‚¬â€œ immer rot (SLZB-Sporterfolg-Stil)
     const grad4 = ctx.createLinearGradient(0, 0, 0, H);
     grad4.addColorStop(0,   'rgba(0,0,0,0.15)');
     grad4.addColorStop(0.35,'rgba(0,0,0,0.20)');
@@ -3606,12 +3493,12 @@ function zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, akzent, sportartName
 }
 
 
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // ATHLETEN-VORSTELLUNG (Weltcup / Turnier)
-// Erzeugt pro Athlet 2 Poster: Porträt + Erfolge
-// ══════════════════════════════════════════════════════════════
+// Erzeugt pro Athlet 2 Poster: PortrÃƒÂ¤t + Erfolge
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-// Poster 1: Athleten-Porträt (1080×1350)
+// Poster 1: Athleten-PortrÃƒÂ¤t (1080Ãƒâ€”1350)
 async function zeichneAthletPortrait(ctx, W, H, opts) {
   // opts: { name, vorname, nachname, sportart, kader, klasse, ziel, bild, akzent }
   const akzent = opts.akzent || 'blau';
@@ -3622,7 +3509,7 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
     zeichneSlzbHintergrund(ctx, W, H, opts.bild, akzent);
   } else {
     zeichneErsatzbild(ctx, W, H, opts.sportart || '');
-    // Akzentfarbe für Fallback-Gradient
+    // Akzentfarbe fÃƒÂ¼r Fallback-Gradient
     const _akzentFarben = {
       rot:   [226,0,26], blau: [11,99,206], gruen: [0,160,64],
       grau:  [138,155,176], gold: [201,162,39]
@@ -3646,7 +3533,7 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
 
   // Ort + Veranstaltung kombinieren
   const wettbewerbMitOrt = opts.ort
-    ? `${opts.veranstaltung || ''} · ${opts.ort}`.trim().replace(/^·\s*/, '')
+    ? `${opts.veranstaltung || ''} Ã‚Â· ${opts.ort}`.trim().replace(/^Ã‚Â·\s*/, '')
     : (opts.veranstaltung || null);
 
   zeichneSlzbKarte(ctx, W, H, {
@@ -3659,7 +3546,7 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
     ergebnis: erfolgTextP,
   }, akzent);
 
-  // Nächster Start als Hinweis
+  // NÃƒÂ¤chster Start als Hinweis
   const naechsterStart = (opts.starts||[])[0];
   if (naechsterStart) {
     const MARGIN = Math.round(W * 0.055);
@@ -3674,14 +3561,14 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
     ctx.font = `bold ${Math.round(W*0.022)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`🏁 ${naechsterStart}`, W/2, boxY + 22);
+    ctx.fillText(`Ã°Å¸ÂÂ ${naechsterStart}`, W/2, boxY + 22);
     ctx.restore();
   }
 
   zeichneSlzbFooterNeu(ctx, W, H, akzent);
 }
 
-// Poster 2: Athleten-Erfolge (1080×1350)
+// Poster 2: Athleten-Erfolge (1080Ãƒâ€”1350)
 async function zeichneAthletErfolge(ctx, W, H, opts) {
   // opts: { name, sportart, erfolge[], bild, akzent }
   const akzent = opts.akzent || 'blau';
@@ -3709,7 +3596,7 @@ async function zeichneAthletErfolge(ctx, W, H, opts) {
   const starts = opts.starts || [];
   let zusatzText = null;
   if (starts.length) {
-    zusatzText = '🏁 ' + starts.slice(0, 3).join(' · ');
+    zusatzText = 'Ã°Å¸ÂÂ ' + starts.slice(0, 3).join(' Ã‚Â· ');
     if (starts.length > 3) zusatzText += ` (+${starts.length - 3} weitere)`;
   }
 
@@ -3739,12 +3626,12 @@ async function zeichneAthletErfolge(ctx, W, H, opts) {
     ctx.font = `bold ${Math.round(W*0.022)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('🏁 ANSTEHENDE STARTS', MARGIN + 14, boxY + 10);
-    // Einträge
+    ctx.fillText('Ã°Å¸ÂÂ ANSTEHENDE STARTS', MARGIN + 14, boxY + 10);
+    // EintrÃƒÂ¤ge
     ctx.font = `${Math.round(W*0.019)}px Montserrat, Arial, sans-serif`;
     ctx.fillStyle = '#C9CCD2';
     starts.slice(0, 3).forEach((s, i) => {
-      ctx.fillText(`• ${s}`, MARGIN + 14, boxY + 34 + i * 26);
+      ctx.fillText(`Ã¢â‚¬Â¢ ${s}`, MARGIN + 14, boxY + 34 + i * 26);
     });
     ctx.restore();
   }
@@ -3753,7 +3640,7 @@ async function zeichneAthletErfolge(ctx, W, H, opts) {
 }
 
 
-// ── Carousel-Nummerierungs-Badge ──────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Carousel-Nummerierungs-Badge Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 function zeichneCarouselBadge(ctx, W, H, aktuell, gesamt) {
   const txt = `${aktuell}/${gesamt}`;
   const sz = Math.round(W * 0.032);
@@ -3768,16 +3655,16 @@ function zeichneCarouselBadge(ctx, W, H, aktuell, gesamt) {
   ctx.fillText(txt, bx + bw/2, by + bh/2);
 }
 
-// ── Carousel Deckblatt (1080×1350) ───────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Carousel Deckblatt (1080Ãƒâ€”1350) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneCarouselDeckblatt(ctx, W, H, opts) {
   const akzent = opts.akzent || 'blau';
   await ladeMontserrat(); await ladeLogo();
 
   if (opts.bild) {
-    // Teamfoto: vollflächig mit Abdunkelung
+    // Teamfoto: vollflÃƒÂ¤chig mit Abdunkelung
     ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
     drawCover(ctx, opts.bild, 0, 0, W, H); ctx.restore();
-    // Abdunkelung: oben leicht, unten stark (für Lesbarkeit)
+    // Abdunkelung: oben leicht, unten stark (fÃƒÂ¼r Lesbarkeit)
     const _abd = ctx.createLinearGradient(0,0,0,H);
     _abd.addColorStop(0,'rgba(0,0,0,0.35)'); _abd.addColorStop(0.4,'rgba(0,0,0,0.25)');
     _abd.addColorStop(0.7,'rgba(0,20,70,0.65)'); _abd.addColorStop(1,'rgba(0,30,100,0.90)');
@@ -3787,7 +3674,7 @@ async function zeichneCarouselDeckblatt(ctx, W, H, opts) {
     const _bg = ctx.createLinearGradient(0,0,W,H);
     _bg.addColorStop(0,'#001a4d'); _bg.addColorStop(0.5,'#003366'); _bg.addColorStop(1,'#001a4d');
     ctx.fillStyle=_bg; ctx.fillRect(0,0,W,H);
-    // Großes SLZB-Logo als Wasserzeichen
+    // GroÃƒÅ¸es SLZB-Logo als Wasserzeichen
     if (_slzbLogo) {
       ctx.save(); ctx.globalAlpha=0.06;
       const lw=Math.round(W*0.7), lh=Math.round(lw*(_slzbLogo.height/_slzbLogo.width));
@@ -3806,14 +3693,14 @@ async function zeichneCarouselDeckblatt(ctx, W, H, opts) {
   zeichneSlzbKarte(ctx, W, H, {
     subtitle: 'UNSERE ATHLETEN',
     titel: opts.veranstaltung || 'Weltcup-Vorschau',
-    wettbewerb: opts.ort ? `📍 ${opts.ort}` : (opts.datum || ''),
+    wettbewerb: opts.ort ? `Ã°Å¸â€œÂ ${opts.ort}` : (opts.datum || ''),
     ergebnis: opts.ort && opts.datum ? opts.datum : null,
   }, akzent);
   zeichneSlzbFooterNeu(ctx, W, H, akzent);
   if (opts.gesamt) zeichneCarouselBadge(ctx, W, H, 1, opts.gesamt);
 }
 
-// ── Carousel Abschluss-Slide (1080×1350) ─────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Carousel Abschluss-Slide (1080Ãƒâ€”1350) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneCarouselAbschluss(ctx, W, H, opts) {
   const akzent = opts.akzent || 'blau';
   await ladeMontserrat(); await ladeLogo();
@@ -3841,12 +3728,12 @@ async function zeichneCarouselAbschluss(ctx, W, H, opts) {
     _g.addColorStop(0,'rgba(0,0,0,0.1)'); _g.addColorStop(0.4,'rgba(0,0,0,0.15)');
     _g.addColorStop(0.7,'rgba(0,30,90,0.60)'); _g.addColorStop(1,'rgba(0,51,153,0.92)');
     ctx.fillStyle=_g; ctx.fillRect(0,0,W,H);
-    // Keine Akzentlinie - würde als störender Strich erscheinen
+    // Keine Akzentlinie - wÃƒÂ¼rde als stÃƒÂ¶render Strich erscheinen
   }
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, opts.sportart||'SLZB', '', akzent);
   zeichneSlzbKarte(ctx, W, H, {
-    subtitle: 'DRÜCKT UNS DIE DAUMEN!',
+    subtitle: 'DRÃƒÅ“CKT UNS DIE DAUMEN!',
     titel: opts.veranstaltung || 'Viel Erfolg!',
     wettbewerb: '#SLZBerlin',
   }, akzent);
@@ -3854,7 +3741,7 @@ async function zeichneCarouselAbschluss(ctx, W, H, opts) {
   if (opts.gesamt) zeichneCarouselBadge(ctx, W, H, opts.gesamt, opts.gesamt);
 }
 
-// ── Athleten-Porträt Quadrat (1080×1080) ─────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Athleten-PortrÃƒÂ¤t Quadrat (1080Ãƒâ€”1080) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneAthletQuadrat(ctx, W, H, opts) {
   const akzent = opts.akzent || 'blau';
   await ladeMontserrat(); await ladeLogo();
@@ -3886,7 +3773,7 @@ async function zeichneAthletQuadrat(ctx, W, H, opts) {
   if (opts.nr && opts.gesamt) zeichneCarouselBadge(ctx, W, H, opts.nr, opts.gesamt);
 }
 
-// ── Twitter/X-Banner (1500×500) ──────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Twitter/X-Banner (1500Ãƒâ€”500) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function zeichneTwitterBanner(ctx, W, H, opts) {
   // opts: { veranstaltung, sportart, athleten[], bild, akzent }
   const akzent = opts.akzent || 'blau';
@@ -3921,7 +3808,7 @@ async function zeichneTwitterBanner(ctx, W, H, opts) {
 
   // Athleten-Namen rechts
   if (opts.athleten?.length) {
-    const namen = opts.athleten.slice(0,5).join('  ·  ');
+    const namen = opts.athleten.slice(0,5).join('  Ã‚Â·  ');
     ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font=`${Math.round(H*0.1)}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='right';
     ctx.fillText(namen, W-30, H*0.72);
@@ -3934,11 +3821,11 @@ async function zeichneTwitterBanner(ctx, W, H, opts) {
 }
 
 
-// ══════════════════════════════════════════════════════════════
-// FOTO-KARUSSELL (1080×1350)
-// ══════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// FOTO-KARUSSELL (1080Ãƒâ€”1350)
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-// Deckblatt für Foto-Karussell
+// Deckblatt fÃƒÂ¼r Foto-Karussell
 async function zeichneFotoKarussellDeckblatt(ctx, W, H, opts) {
   const akzent = opts.akzent || 'grau';
   await ladeMontserrat(); await ladeLogo();
@@ -3955,7 +3842,7 @@ async function zeichneFotoKarussellDeckblatt(ctx, W, H, opts) {
     const afD = akzentFarbenD[akzent] || akzentFarbenD.grau;
     const zoomD = window._bildZoom || 1.0;
 
-    // Blur-Backdrop wenn Bild nicht vollflächig (Querformat)
+    // Blur-Backdrop wenn Bild nicht vollflÃƒÂ¤chig (Querformat)
     if (zoomD < 0.99) {
       ctx.save();
       ctx.filter = 'blur(18px) brightness(0.40) saturate(1.4)';
@@ -3999,12 +3886,12 @@ async function zeichneFotoKarussellDeckblatt(ctx, W, H, opts) {
   if (opts.gesamt) zeichneCarouselBadge(ctx, W, H, 1, opts.gesamt);
 }
 
-// Foto-Folie für Karussell
+// Foto-Folie fÃƒÂ¼r Karussell
 async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
   const akzent = opts.akzent || 'grau';
   await ladeMontserrat(); await ladeLogo();
 
-  // Akzentfarben-Mapping für Fade
+  // Akzentfarben-Mapping fÃƒÂ¼r Fade
   const akzentFarben = {
     rot:   { r:226, g:0,   b:26  },
     blau:  { r:11,  g:99,  b:206 },
@@ -4019,10 +3906,10 @@ async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
 
     // Wenn Zoom < 1: verschwommener Hintergrund (Blur-Backdrop)
     if (zoom < 0.99) {
-      // Schritt 1: Bild vollflächig (stark vergrößert) als Hintergrund zeichnen
+      // Schritt 1: Bild vollflÃƒÂ¤chig (stark vergrÃƒÂ¶ÃƒÅ¸ert) als Hintergrund zeichnen
       ctx.save();
       ctx.filter = 'blur(18px) brightness(0.45) saturate(1.4)';
-      // Hintergrund immer vollflächig (ignoriert zoom/offset)
+      // Hintergrund immer vollflÃƒÂ¤chig (ignoriert zoom/offset)
       const savedOffset = window._bildOffset;
       const savedZoom   = window._bildZoom;
       window._bildOffset = { x: 0.5, y: 0.5 };
@@ -4033,11 +3920,11 @@ async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
       ctx.filter = 'none';
       ctx.restore();
 
-      // Schritt 2: Akzentfarbe leicht drüberlegen für Markenkonsistenz
+      // Schritt 2: Akzentfarbe leicht drÃƒÂ¼berlegen fÃƒÂ¼r Markenkonsistenz
       ctx.fillStyle = `rgba(${af.r},${af.g},${af.b},0.15)`;
       ctx.fillRect(0,0,W,H);
     } else {
-      // Kein Blur nötig – Bild füllt die Folie
+      // Kein Blur nÃƒÂ¶tig Ã¢â‚¬â€œ Bild fÃƒÂ¼llt die Folie
       zeichneSlzbHintergrund(ctx, W, H, null, akzent);
     }
 
@@ -4045,7 +3932,7 @@ async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
     ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
     drawCover(ctx, opts.bild, 0, 0, W, H); ctx.restore();
 
-    // Gradient oben (für Header-Lesbarkeit)
+    // Gradient oben (fÃƒÂ¼r Header-Lesbarkeit)
     const gradTop = ctx.createLinearGradient(0,0,0,H*0.25);
     gradTop.addColorStop(0,'rgba(0,0,0,0.70)');
     gradTop.addColorStop(1,'rgba(0,0,0,0)');
@@ -4062,10 +3949,10 @@ async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
     zeichneSlzbHintergrund(ctx, W, H, null, akzent);
   }
 
-  // Header (transparent über Foto)
+  // Header (transparent ÃƒÂ¼ber Foto)
   zeichneSlzbHeader(ctx, W, H, 'SLZB BERLIN', '', akzent);
 
-  // Caption wenn vorhanden – mit automatischem Zeilenumbruch
+  // Caption wenn vorhanden Ã¢â‚¬â€œ mit automatischem Zeilenumbruch
   if (opts.caption) {
     const MARGIN = Math.round(W * 0.07);
     const maxWidth = W - MARGIN * 2;
@@ -4093,9 +3980,9 @@ async function zeichneFotoKarussellFolie(ctx, W, H, opts) {
     }
     if (zeile) zeilen.push(zeile);
 
-    // Maximal 2 Zeilen anzeigen, Rest mit … kürzen
+    // Maximal 2 Zeilen anzeigen, Rest mit Ã¢â‚¬Â¦ kÃƒÂ¼rzen
     const anzZeilen = Math.min(zeilen.length, 2);
-    if (zeilen.length > 2) zeilen[1] = zeilen[1].replace(/\s\S+$/, '…');
+    if (zeilen.length > 2) zeilen[1] = zeilen[1].replace(/\s\S+$/, 'Ã¢â‚¬Â¦');
 
     const zeilenAbstand = fontSize * 1.35;
     const gesamtHoehe = anzZeilen * zeilenAbstand;
