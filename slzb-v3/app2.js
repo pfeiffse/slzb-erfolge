@@ -606,7 +606,7 @@ async function pruefeAthletDatenschutz(athletenName, sportart) {
   }
 }
 
-function zeigeDatenschutzWarnung(canvas, ctx) {
+function zeichneDatenschutzWarnung(canvas, ctx) {
   const w = canvas.width, h = canvas.height;
   // Rotes Kreuz über das Poster
   ctx.save();
@@ -1031,7 +1031,7 @@ async function zeichneA3Variante(canvasId, e, nr) {
     const canvas = document.getElementById(canvasId);
     if (canvas) {
       const ctx = canvas.getContext('2d');
-      zeigeDatenschutzWarnung(canvas, ctx);
+      zeichneDatenschutzWarnung(canvas, ctx);
     }
   }
 }
