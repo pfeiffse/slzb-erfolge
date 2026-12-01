@@ -26,32 +26,7 @@ const SLZB_COLORS = {
 
 
 // Ã¢â€â‚¬Ã¢â€â‚¬ Datum/Zeitraum formatieren Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
-// Gibt "15.11.2026" oder "15.Ã¢â‚¬â€œ20.11.2026" zurÃƒÂ¼ck
-function formatDatumZeitraum(datumVon, datumBis, lang=false) {
-  if (!datumVon) return '';
-  const opts = lang
-    ? {day:'2-digit', month:'long', year:'numeric'}
-    : {day:'2-digit', month:'2-digit', year:'numeric'};
-  const von = new Date(datumVon);
-  if (!datumBis || datumBis === datumVon) {
-    return von.toLocaleDateString('de-DE', opts);
-  }
-  const bis = new Date(datumBis);
-  // Gleiches Jahr + Monat: "15.Ã¢â‚¬â€œ20.11.2026"
-  if (von.getFullYear() === bis.getFullYear() && von.getMonth() === bis.getMonth()) {
-    return `${von.getDate().toString().padStart(2,'0')}.Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
-  }
-  // Gleiches Jahr, verschiedene Monate: "28.11.Ã¢â‚¬â€œ03.12.2026"
-  if (von.getFullYear() === bis.getFullYear()) {
-    const vonStr = von.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'});
-    return `${vonStr}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
-  }
-  // Verschiedene Jahre: "28.12.2026Ã¢â‚¬â€œ03.01.2027"
-  return `${von.toLocaleDateString('de-DE', opts)}Ã¢â‚¬â€œ${bis.toLocaleDateString('de-DE', opts)}`;
-}
-
-
-// Ã¢â€â‚¬Ã¢â€â‚¬ Datenschutz-Warnung auf Canvas zeichnen Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Gibt "15.11.2026" oder "15.Ã¢â‚¬â€œ20.11.2026" zurÃƒÂ¼ck// Ã¢â€â‚¬Ã¢â€â‚¬ Datenschutz-Warnung auf Canvas zeichnen Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Zeichnet ein rotes X ÃƒÂ¼ber das Bild wenn Datenschutz-EinschrÃƒÂ¤nkung
 function zeichneSlzbHintergrund(ctx, W, H, bild, akzent='rot') {
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
