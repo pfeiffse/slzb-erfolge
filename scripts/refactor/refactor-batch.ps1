@@ -22,13 +22,13 @@ $modules = @(
         Name        = "Video"
         Target      = "slzb-v3/features/media/video.js"
         StartMarker = "// VIDEO-INTEGRATION (YouTube / Vimeo)"
-        EndMarker   = "// WOCHENVORSCHAU – Poster + Modal"
+        EndMarker   = "// WOCHENVORSCHAU"
         Message     = "Refactor: Video-Integration aus app2.js auslagern"
     },
     @{
         Name        = "Wochenvorschau"
         Target      = "slzb-v3/features/output/wochenvorschau.js"
-        StartMarker = "// WOCHENVORSCHAU – Poster + Modal"
+        StartMarker = "// WOCHENVORSCHAU"
         EndMarker   = "async function exportiereChronikCSVAktuell()"
         Message     = "Refactor: Wochenvorschau aus app2.js auslagern"
     }
@@ -38,7 +38,6 @@ Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host " SLZB REFACTOR BATCH" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
 
 foreach ($m in $modules) {
 
@@ -47,7 +46,12 @@ foreach ($m in $modules) {
     Write-Host " $($m.Name)" -ForegroundColor Cyan
     Write-Host "########################################" -ForegroundColor Cyan
 
-    $args = @{
+    if (Test-Path $m.Target) {
+        Write-Host "[SKIP] Bereits ausgelagert: $($m.Target)" -ForegroundColor DarkGray
+        continue
+    }
+
+    $invokeArgs = @{
         Name        = $m.Name
         Target      = $m.Target
         StartMarker = $m.StartMarker
@@ -55,11 +59,11 @@ foreach ($m in $modules) {
     }
 
     if ($Commit) {
-        $args.Commit = $true
-        $args.Message = $m.Message
+        $invokeArgs.Commit = $true
+        $invokeArgs.Message = $m.Message
     }
 
-    & $runner @args
+    & $runner @invokeArgs
 
     if ($LASTEXITCODE -ne 0) {
         throw "Batch abgebrochen bei: $($m.Name)"
@@ -67,8 +71,8 @@ foreach ($m in $modules) {
 
     if (-not $Commit) {
         Write-Host ""
-        Write-Host "Batch stoppt nach erstem Modul ohne -Commit." -ForegroundColor Yellow
-        Write-Host "Browser-Test durchführen und danach committen."
+        Write-Host "Batch stoppt nach dem ersten neuen Modul." -ForegroundColor Yellow
+        Write-Host "Browser-Test durchfuehren und danach committen."
         break
     }
 }
