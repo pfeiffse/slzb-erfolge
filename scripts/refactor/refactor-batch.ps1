@@ -22,13 +22,13 @@ $modules = @(
         Name        = "Video"
         Target      = "slzb-v3/features/media/video.js"
         StartMarker = "// VIDEO-INTEGRATION (YouTube / Vimeo)"
-        EndMarker   = "// WOCHENVORSCHAU"
+        EndMarker   = "function wvAusgeblendetZuruecksetzen()"
         Message     = "Refactor: Video-Integration aus app2.js auslagern"
     },
     @{
         Name        = "Wochenvorschau"
         Target      = "slzb-v3/features/output/wochenvorschau.js"
-        StartMarker = "// WOCHENVORSCHAU"
+        StartMarker = "function wvAusgeblendetZuruecksetzen()"
         EndMarker   = "async function exportiereChronikCSVAktuell()"
         Message     = "Refactor: Wochenvorschau aus app2.js auslagern"
     }
