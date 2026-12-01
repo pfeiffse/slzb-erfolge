@@ -481,3 +481,30 @@ async function sammelCSVInRaster() {
     toast(`${zeilen.length} Zeilen ins Raster übernommen`,'success');
   } catch(e) { toast('Fehler: '+e.message,'danger'); }
 }
+
+// ============================================================
+// Aus app.js übernommene Funktion: importDateiGewaehlt
+// ============================================================
+
+async function importDateiGewaehlt(input) {
+  const preview=document.getElementById('import-preview'); if(!preview) return;
+  if(!input.files?.length){preview.innerHTML='';return;}
+  const datei=input.files[0];
+  try {
+    const zeilen=await PDF.leseCSVFlexibel(datei);
+    if(!zeilen.length){preview.innerHTML='<div class="alert alert-warning mt-3"><span class="alert-icon">⚠️</span><span>Keine Daten gefunden.</span></div>';return;}
+    // Vorschau-Tabelle
+    const felder = Object.keys(zeilen[0]);
+    preview.innerHTML=`<div class="alert alert-success mt-3"><span class="alert-icon">✅</span>
+      <span>${zeilen.length} Zeilen eingelesen. <button class="btn btn-outline btn-sm ml-2" onclick="sammelCSVInRaster()">📋 In Raster übernehmen</button></span></div>
+      <div class="table-wrap mt-2"><table style="font-size:.8rem">
+        <thead><tr>${felder.map(f=>`<th>${esc(f)}</th>`).join('')}</tr></thead>
+        <tbody>${zeilen.slice(0,5).map(z=>`<tr>${felder.map(f=>`<td>${esc(z[f]||'')}</td>`).join('')}</tr>`).join('')}
+        ${zeilen.length>5?`<tr><td colspan="${felder.length}" class="text-center text-muted">... und ${zeilen.length-5} weitere</td></tr>`:''}
+        </tbody>
+      </table></div>`;
+  } catch(e) {
+    preview.innerHTML=`<div class="alert alert-danger mt-3"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div>`;
+  }
+}
+// Video-URL Inline-Validierung im Formular

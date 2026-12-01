@@ -291,3 +291,45 @@ function renderArchivTabelle(items) {
     </tbody>
   </table></div>`;
 }
+
+// ============================================================
+// Aus app.js übernommene Funktion: antworteSenden
+// ============================================================
+
+function antworteSenden(erfolgId) {
+  const antwort=document.getElementById(`antwort-${erfolgId}`)?.value?.trim()||'';
+  if(!antwort){toast('Bitte Antwort eingeben','warning');return;}
+  SLZB_DB.statusWechsel(erfolgId,'Eingereicht',Auth.name(),`Antwort auf Rückfrage: ${antwort}`);
+  toast('Antwort gesendet – Meldung erneut eingereicht','success');
+  navigateTo('rueckfragen');
+}
+
+// ============================================================
+// Aus app.js übernommene Funktion: filterArchiv
+// ============================================================
+
+async function filterArchiv() {
+  const suche=(document.getElementById('archiv-suche')?.value||'').toLowerCase();
+  const sportart=document.getElementById('archiv-sportart')?.value||'';
+  const status=document.getElementById('archiv-status')?.value||'';
+  const ebene=document.getElementById('archiv-ebene')?.value||'';
+  const alle=await ladeErfolge();
+  const spName=SLZB_DB.getSportart(sportart)?.name?.toLowerCase()||'';
+  const gefiltert=alle.filter(e=>{
+    if(suche) {
+      // Volltextsuche: Titel, Nr, Sportart, Wettbewerb, Athlet, Ort, Disziplin
+      const suchFelder = [
+        e.titel, e.erfolgNr, e.sportartText, e.wettbewerbText,
+        e.ort, e.disziplin, e.melderName, e.kurzinfo,
+        ...(e.beteiligte||[]).map(b=>b.anzeigename||''),
+      ].filter(Boolean).map(v=>v.toLowerCase()).join(' ');
+      if(!suchFelder.includes(suche)) return false;
+    }
+    if(sportart&&e.sportartId!==sportart&&(e.sportartText||'').toLowerCase()!==spName) return false;
+    if(status&&e.status!==status) return false;
+    if(ebene&&e.ebene!==ebene) return false;
+    return true;
+  });
+  const tabelle=document.getElementById('archiv-tabelle');
+  if(tabelle) tabelle.innerHTML=renderArchivTabelle(gefiltert);
+}

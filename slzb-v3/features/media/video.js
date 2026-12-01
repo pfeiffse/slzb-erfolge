@@ -188,3 +188,20 @@ async function loescheVideoUrl(erfolgId) {
 // ══════════════════════════════════════════════════════════════
 // WOCHENVORSCHAU – Poster + Modal
 // ══════════════════════════════════════════════════════════════
+
+// ============================================================
+// Aus app.js übernommene Funktion: videoUrlVorschauInline
+// ============================================================
+
+function videoUrlVorschauInline(input) {
+  const status = document.getElementById('f-video-status');
+  if (!status) return;
+  const url = input.value.trim();
+  if (!url) { status.textContent = ''; return; }
+  // Einfache Prüfung ohne parseVideoUrl (die ist in app2.js)
+  const isYT = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}/.test(url);
+  const isVimeo = /vimeo\.com\/(?:video\/)?\d+/.test(url);
+  if (isYT) { status.textContent = '✅ YouTube-Video erkannt'; status.style.color='#00a040'; }
+  else if (isVimeo) { status.textContent = '✅ Vimeo-Video erkannt'; status.style.color='#00a040'; }
+  else { status.textContent = '❌ Ungültige URL (YouTube oder Vimeo erwartet)'; status.style.color='#E2001A'; }
+}

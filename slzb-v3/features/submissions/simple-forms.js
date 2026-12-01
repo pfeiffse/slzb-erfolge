@@ -109,3 +109,40 @@ function renderArtikelForm() {
     </div>
   </div>`;
 }
+
+// ============================================================
+// Aus app.js übernommene Funktion: speichereArtikel
+// ============================================================
+
+async function speichereArtikel() {
+  const text=document.getElementById('f-artikel-text')?.value?.trim()||'';
+  const sportartText=document.getElementById('f-sportart-text')?.value?.trim()||'';
+  const datum=document.getElementById('f-datum')?.value||null;
+  const fehler=[];
+  if(!text) fehler.push('Artikeltext ist Pflichtfeld');
+  if(!sportartText) fehler.push('Sportart ist Pflichtfeld');
+  if(!datum) fehler.push('Datum ist Pflichtfeld');
+  if(fehler.length){
+    const el=document.getElementById('form-errors');
+    if(el) el.innerHTML=`<div class="alert alert-danger"><span class="alert-icon">❌</span><ul>${fehler.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`;
+    return;
+  }
+  const sp=SLZB_DB.sportarten.find(s=>s.name.toLowerCase()===sportartText.toLowerCase());
+  try {
+    const result=await DB.erstelleErfolg({
+      meldungsart:'Fertiger Artikel',
+      titel:'[Aus Artikel] '+text.slice(0,60)+'…',
+      sportartId:sp?.id||null, sportartText,
+      datum, status:'Eingereicht',
+      quelleOriginal:text,
+    },[]);
+    if(!result.ok) throw new Error(result.fehler);
+    // Bilder aus Formular hochladen
+    await uploadBilderAusFormular(result.id);
+    APP.selectedMeldungsart=null;
+    toast(`Artikel ${result.nr} eingereicht!`,'success');
+    navigateTo('meine-meldungen');
+  } catch(e) {
+    toast('Fehler: '+e.message,'danger');
+  }
+}
