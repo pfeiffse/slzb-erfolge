@@ -1618,15 +1618,6 @@ function querTitelFontSize(titel, maxW, ctx) {
   return 36;
 }
 
-// Hilfsfunktion: Textblock-Höhe berechnen (für vertikale Zentrierung)
-function querTextblockHoehe(titel, platz, sportart, titelSize) {
-  const zeilen = titel.split(' ').length > 3 ? 2 : 1;
-  let h = 28 + 16; // Sportart + Linie
-  h += zeilen * (titelSize + 12);
-  if (platz) h += 70;
-  h += 20; // Wettbewerb
-  return h;
-}
 
 // ══════════════════════════════════════════════════════════════
 // NEUE LAYOUTS – 4 identifizierte Lücken
