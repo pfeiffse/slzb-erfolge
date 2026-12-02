@@ -29,13 +29,28 @@ function injectVP(){
 }
 function stopVpScroll(){if(vpScrollTimer){clearInterval(vpScrollTimer);vpScrollTimer=null;}vpSwitchPending=false;}
 function nextVpDay(){idx=(order.indexOf(current)+1)%order.length;show(order[idx]);}
+function findVpScroller(doc){
+  const all=[doc.scrollingElement,doc.documentElement,doc.body,...doc.querySelectorAll('*')].filter(Boolean);
+  let best=doc.scrollingElement||doc.documentElement;
+  let bestRange=0;
+  for(const el of all){
+    const cs=doc.defaultView.getComputedStyle(el);
+    const range=(el.scrollHeight||0)-(el.clientHeight||0);
+    const scrollable=range>4 && (/(auto|scroll)/.test(cs.overflowY)||el===doc.scrollingElement||el===doc.documentElement||el===doc.body);
+    if(scrollable&&range>bestRange){best=el;bestRange=range;}
+  }
+  return best;
+}
 function startVpAutoScroll(loadToken){
   stopVpScroll();
-  let doc,win;
-  try{win=f.contentWindow;doc=f.contentDocument||win.document;}catch(e){return;}
-  if(!doc||!win)return;
-  win.scrollTo(0,0);
-  const getMax=()=>Math.max(doc.documentElement?.scrollHeight||0,doc.body?.scrollHeight||0)-win.innerHeight;
+  let doc,win,scroller;
+  try{win=f.contentWindow;doc=f.contentDocument||win.document;scroller=findVpScroller(doc);}catch(e){console.warn('[VP Scroll]',e.message);return;}
+  if(!doc||!win||!scroller)return;
+  const isRoot=scroller===doc.scrollingElement||scroller===doc.documentElement||scroller===doc.body;
+  const getY=()=>isRoot?(win.scrollY||doc.documentElement.scrollTop||doc.body.scrollTop||0):scroller.scrollTop;
+  const setY=y=>isRoot?win.scrollTo(0,y):(scroller.scrollTop=y);
+  const getMax=()=>Math.max(0,(scroller.scrollHeight||0)-(isRoot?win.innerHeight:scroller.clientHeight));
+  setY(0);
   let max=getMax();
   if(max<=4){
     vpSwitchPending=true;
@@ -44,14 +59,11 @@ function startVpAutoScroll(loadToken){
   }
   vpScrollTimer=setInterval(()=>{
     if(loadToken!==vpLoadToken){stopVpScroll();return;}
-    max=getMax();
-    const y=win.scrollY||doc.documentElement.scrollTop||doc.body.scrollTop||0;
+    max=getMax();const y=getY();
     if(y>=max-2){
       clearInterval(vpScrollTimer);vpScrollTimer=null;vpSwitchPending=true;
       setTimeout(()=>{if(loadToken===vpLoadToken&&vpSwitchPending)nextVpDay();},VP_BOTTOM_PAUSE);
-      return;
-    }
-    win.scrollTo(0,Math.min(y+1,max));
+    }else setY(Math.min(y+1,max));
   },VP_SCROLL_TICK);
 }
 function show(tab){
