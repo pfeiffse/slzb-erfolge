@@ -86,7 +86,6 @@ function zeichneDruckerrand(ctx, W, H) {
 }
 
 // Setzt Clip-Region für A3 mit Druckerrand (vor dem Zeichnen aufrufen)
-function setzeA3DruckerrandClip(ctx, W, H) { /* nicht mehr verwendet */ }
 
 // Weißen Rand am Ende sauber zeichnen (nach restore)
 function zeichneA3DruckerrandFinal(ctx, W, H) {
