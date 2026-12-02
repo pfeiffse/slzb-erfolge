@@ -249,25 +249,6 @@ async function toggleErgebnisSichtbar(kampagneId, sichtbar) {
   document.querySelector('.modal-overlay')?.remove();
 }
 
-// Sieger-Poster aus Voting-Kandidat erstellen
-async function zeigeNachwuchsSiegerPosterFuerVoting(kandidatId) {
-  const { data: k } = await Backend.client.from('voting_candidates').select('*').eq('id', kandidatId).single();
-  if (!k) return;
-  // Nachwuchssportler-Sieger-Poster mit Kandidaten-Daten
-  const fakeErfolg = {
-    id: kandidatId,
-    titel: k.name,
-    sportartText: k.sportart || '',
-    beteiligte: [{ anzeigename: k.name }],
-    bilder: k.bild_url ? [{ signedUrl: k.bild_url }] : [],
-    datum: new Date().toISOString().slice(0,10),
-    kurzinfo: k.erfolg,
-  };
-  // Öffne Nachwuchswahl-Sieger-Modal
-  window._nwSiegerKandidat = fakeErfolg;
-  zeigeNachwuchswahlModal();
-}
-
 // ── Voting: Link & QR-Code anzeigen ──────────────────────────
 function zeigeVotingLink(kampagneId) {
   const BASE = 'https://pfeiffse.github.io/slzb-erfolge/slzb-v3/vote.html';
