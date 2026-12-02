@@ -64,37 +64,6 @@ const SLZB_DB = {
     {id:'TM04',name:'Judo Mannschaft Mädchen',sportartId:'SP03',kategorie:'Kader A',schuljahr:'2025/26',aktiv:true},
   ],
 
-  // ── Nutzer ───────────────────────────────────────────────
-  // Demo-Nutzer deaktiviert. Echte Nutzer via Supabase.
-  // Fallback für Offline-Modus:
-  nutzer: [
-    // Admins
-    {id:'bueh1',username:'bueh',passwordHash:'3795d7ae4e6e172d381f7aaab441787aba8da52e25e715fd66a3b41c1fcb92dc',anzeigename:'Bueh',rolle:'admin',aktiv:true},
-    {id:'pfe1', username:'pfe', passwordHash:'7f12c71d6f935f73b3dd1bda5bcd7cd34282b05ee13f997d8465682919cfa0b5',anzeigename:'Pfe', rolle:'admin',aktiv:true},
-    // Öffentlichkeitsarbeit
-    {id:'str1', username:'str', passwordHash:'93f4f4262a091cb4a8d8b317488f611a740854cdc4220dee02df21523f2563e8',anzeigename:'Str', rolle:'oea',aktiv:true},
-    // Redaktion
-    {id:'unt1', username:'unt', passwordHash:'a4886e3310aa045745970ff1b858853ecd1470c0041e3653311bb1f236e609a8',anzeigename:'Unt', rolle:'redaktion',aktiv:true},
-    // Trainer je Sportart (Passwort: 1234)
-    {id:'t_ba',username:'basketball',      passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Basketball',       rolle:'trainer',aktiv:true},
-    {id:'t_bv',username:'beachvolleyball', passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Beachvolleyball',  rolle:'trainer',aktiv:true},
-    {id:'t_bo',username:'bogenschiessen',  passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Bogenschießen',    rolle:'trainer',aktiv:true},
-    {id:'t_bx',username:'boxen',           passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Boxen',            rolle:'trainer',aktiv:true},
-    {id:'t_eh',username:'eishockey',       passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Eishockey',        rolle:'trainer',aktiv:true},
-    {id:'t_ek',username:'eiskunstlauf',    passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Eiskunstlauf',     rolle:'trainer',aktiv:true},
-    {id:'t_es',username:'eisschnelllauf',  passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Eisschnelllauf',   rolle:'trainer',aktiv:true},
-    {id:'t_gh',username:'gewichtheben',    passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Gewichtheben',     rolle:'trainer',aktiv:true},
-    {id:'t_hb',username:'handball',        passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Handball',         rolle:'trainer',aktiv:true},
-    {id:'t_ju',username:'judo',            passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Judo',             rolle:'trainer',aktiv:true},
-    {id:'t_la',username:'leichtathletik',  passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Leichtathletik',   rolle:'trainer',aktiv:true},
-    {id:'t_ps',username:'para_schwimmen',  passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Para-Schwimmen',   rolle:'trainer',aktiv:true},
-    {id:'t_rs',username:'radsport',        passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Radsport',         rolle:'trainer',aktiv:true},
-    {id:'t_sw',username:'schwimmen',       passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Schwimmen',        rolle:'trainer',aktiv:true},
-    {id:'t_tm',username:'turnen_maennlich',passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Turnen (männlich)','rolle':'trainer',aktiv:true},
-    {id:'t_vb',username:'volleyball',      passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Volleyball',       rolle:'trainer',aktiv:true},
-    {id:'t_ws',username:'wasserspringen',  passwordHash:'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',anzeigename:'Wasserspringen',   rolle:'trainer',aktiv:true},
-  ],
-
   // ── Erfolge ──────────────────────────────────────────────
   erfolge: [
     {id:'ERF-00000001',erfolgNr:'ERF-00000001',meldungsart:'Einzelerfolg',
