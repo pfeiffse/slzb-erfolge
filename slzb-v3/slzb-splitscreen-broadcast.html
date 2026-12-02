@@ -5,12 +5,28 @@
 @media(max-width:900px){#app{grid-template-rows:58px 1fr}#brand img{height:38px}#tag{font-size:16px}#clock{font-size:20px}.layout{grid-template-columns:55fr 4px 45fr}}
 </style></head><body><div id="app"><header id="header"><div id="brand"><img src="slzb-logo.png" alt="SLZB" onerror="this.src='slzb-sport-erfolge-logo.png';this.onerror=null"></div><div id="datetime"><div id="clock">00:00</div><div id="date"></div></div><div id="tag">#SLZBerlin</div></header><main class="layout"><section class="panel"><iframe id="broadcast" title="Sportliche Erfolge" allow="autoplay;fullscreen"></iframe></section><div class="divider"></div><section class="panel" id="vp"><div class="tabs"><button class="tab active" data-tab="heute">HEUTE</button><button class="tab" data-tab="morgen">MORGEN</button><button class="tab" data-tab="uebersicht">ÜBERSICHT</button></div><div class="vpwrap"><iframe id="vpframe" title="Vertretungsplan" sandbox="allow-same-origin allow-scripts allow-forms"></iframe><div id="vpmsg" class="vpPlaceholder" style="display:none"><div><strong>Vertretungsplan nicht erreichbar</strong><small>Die Anzeige aktualisiert sich automatisch.</small></div></div></div></section></main></div>
 <script>
-const P=new URLSearchParams(location.search);const owner=P.get('owner')||'pfeiffse',repo=P.get('repo')||'slzb-erfolge';const root=`https://${owner}.github.io/${repo}`;
-const URLS={heute:P.get('vpHeute')||`${root}/VP%20heute.html`,morgen:P.get('vpMorgen')||`${root}/VP%20morgen.html`,uebersicht:P.get('vpUebersicht')||`${root}/VP%20Uebersicht.html`};
-const broadcast=document.getElementById('broadcast');broadcast.src=`sports-broadcast-v2.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
-function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});document.getElementById('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});} tick();setInterval(tick,1000);
-const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');let current='heute',idx=0,order=['heute','morgen'];
-function injectVP(){try{const d=f.contentDocument||f.contentWindow.document;if(!d?.head)return;let st=d.getElementById('slzb-vp-display');if(!st){st=d.createElement('style');st.id='slzb-vp-display';st.textContent='html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:Arial,sans-serif!important} body{font-size:18px!important;padding-bottom:20px!important} table{width:100%!important;border-collapse:collapse!important} td,th{padding:7px 8px!important;font-size:16px!important;border:1px solid #d7e0e8!important} th{background:#063a72!important;color:#fff!important} tr:nth-child(even){background:#f4f8fb!important}';d.head.appendChild(st)}}catch(e){} }
-function show(tab){current=tab;msg.style.display='none';f.style.display='block';f.onload=()=>{injectVP();msg.style.display='none'};f.onerror=()=>{f.style.display='none';msg.style.display='grid'};f.src=URLS[tab]+(URLS[tab].includes('?')?'&':'?')+'t='+Date.now();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));show('heute');setInterval(()=>{idx=(idx+1)%order.length;show(order[idx])},Number(P.get('vpWechsel'))||30000);setInterval(()=>show(current),Number(P.get('vpReload'))||300000);
+const P=new URLSearchParams(location.search);
+const SITE_ROOT='/slzb-erfolge/';
+const broadcast=document.getElementById('broadcast');
+const broadcastUrl=new URL(P.get('broadcast')||'sports-broadcast-v2.html',location.href);
+broadcastUrl.searchParams.set('sceneDuration',P.get('sceneDuration')||'10000');
+broadcastUrl.searchParams.set('zeitraum',P.get('zeitraum')||'31tage');
+broadcast.src=broadcastUrl.href;
+
+function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});document.getElementById('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});}tick();setInterval(tick,1000);
+
+const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');
+const CANDIDATES={
+ heute:[P.get('vpHeute'),SITE_ROOT+'slzb-v3/vplan-heute.html',SITE_ROOT+'vplan-heute.html',SITE_ROOT+'VP%20heute.html'].filter(Boolean),
+ morgen:[P.get('vpMorgen'),SITE_ROOT+'slzb-v3/vplan-morgen.html',SITE_ROOT+'vplan-morgen.html',SITE_ROOT+'VP%20morgen.html'].filter(Boolean),
+ uebersicht:[P.get('vpUebersicht'),SITE_ROOT+'slzb-v3/vplan-uebersicht.html',SITE_ROOT+'vplan-uebersicht.html',SITE_ROOT+'VP%20Uebersicht.html'].filter(Boolean)
+};
+let resolved={},current='heute',idx=0,order=['heute','morgen'];
+function cleanUrl(value){if(!value)return null;const u=new URL(value,location.origin);if(u.origin!==location.origin)return null;u.pathname=u.pathname.replace(/(?:\/slzb-v3){2,}/g,'/slzb-v3');return u.href;}
+async function resolveVP(tab){if(resolved[tab])return resolved[tab];for(const raw of CANDIDATES[tab]){const url=cleanUrl(raw);if(!url)continue;try{const r=await fetch(url,{method:'GET',cache:'no-store'});const body=await r.text();if(r.ok && !/404|page not found/i.test(body.slice(0,500))){resolved[tab]=url;return url;}}catch(e){}}return null;}
+function injectVP(){try{const d=f.contentDocument;if(!d?.head)return;let st=d.getElementById('slzb-vp-display');if(!st){st=d.createElement('style');st.id='slzb-vp-display';st.textContent='html,body{margin:0!important;background:#fff!important}table{width:100%!important;border-collapse:collapse!important}td,th{padding:7px 8px!important;font-size:16px!important}';d.head.appendChild(st)}}catch(e){}}
+async function show(tab){current=tab;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));msg.style.display='none';f.style.display='none';const url=await resolveVP(tab);if(!url){msg.style.display='grid';msg.querySelector('strong').textContent='Vertretungsplan-Datei nicht gefunden';msg.querySelector('small').textContent='Erwartet: vplan-heute.html / vplan-morgen.html im Ordner slzb-v3.';return;}f.onload=injectVP;f.src=url+(url.includes('?')?'&':'?')+'t='+Date.now();f.style.display='block';}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));show('heute');
+setInterval(()=>{idx=(idx+1)%order.length;show(order[idx])},Number(P.get('vpWechsel'))||30000);
+setInterval(()=>{resolved[current]=null;show(current)},Number(P.get('vpReload'))||300000);
 </script></body></html>
