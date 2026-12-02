@@ -36,11 +36,11 @@
 <div id="status" class="status"></div>
 <!-- Falls eure bestehenden Dateinamen abweichen, nur diese beiden src-Werte anpassen. -->
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.min.js"></script>
 <script>
 'use strict';
 const PARAMS=new URLSearchParams(location.search);
-const SETTINGS={sceneDuration:Math.min(12000,Math.max(8000,Number(PARAMS.get('sceneDuration'))||10000)),refreshMs:Math.max(Number(PARAMS.get('refresh'))||300000,60000),limit:Math.min(100,Math.max(1,Number(PARAMS.get('limit'))||40)),demo:PARAMS.get('demo')==='1',debug:PARAMS.get('debug')==='1'};
+const SETTINGS={sceneDuration:Math.min(12000,Math.max(8000,Number(PARAMS.get('sceneDuration'))||10000)),refreshMs:Math.max(Number(PARAMS.get('refresh'))||300000,60000),limit:Math.min(100,Math.max(1,Number(PARAMS.get('limit'))||40)),debug:PARAMS.get('debug')==='1'};
 document.documentElement.style.setProperty('--scene-ms',SETTINGS.sceneDuration+'ms');
 const state={items:[],index:0,current:null,running:false,stopped:false,client:null,lastRefresh:0};
 const cameras=['in','out','pan-left','pan-right'];
@@ -49,7 +49,7 @@ function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function text(v){return v==null?'':String(v).trim();}
 function first(...values){return values.map(text).find(Boolean)||'';}
 function arrayify(v){return Array.isArray(v)?v:v?[v]:[];}
-function imageFrom(raw){const candidates=[raw.image_url,raw.imageUrl,raw.hero_image_url,raw.photo_url,raw.picture_url,raw.media_url,raw.image,raw.photo,raw.title_image,raw.cover_url,raw.featured_image,raw.achievement_images?.[0]?.url,raw.achievement_media?.[0]?.url,raw.media?.[0]?.url,raw.images?.[0]?.url,raw.attachments?.find?.(a=>/^image\//.test(a.mime_type||a.type||''))?.url];for(const c of candidates){if(typeof c==='string'&&c.trim())return c.trim();if(c&&typeof c==='object')return first(c.publicUrl,c.public_url,c.url,c.src);}return'';}
+function imageFrom(raw){const candidates=[raw.image_url,raw.imageUrl,raw.hero_image_url,raw.photo_url,raw.picture_url,raw.media_url,raw.image,raw.photo,raw.title_image,raw.cover_url,raw.featured_image,raw.achievement_images?.[0]?.url,raw.achievement_media?.[0]?.public_url,raw.achievement_media?.[0]?.url,raw.media?.[0]?.url,raw.images?.[0]?.url,raw.attachments?.find?.(a=>/^image\//.test(a.mime_type||a.type||''))?.url];for(const c of candidates){if(typeof c==='string'&&c.trim())return c.trim();if(c&&typeof c==='object')return first(c.publicUrl,c.public_url,c.url,c.src);}return'';}
 function normalize(raw,i){const participants=arrayify(raw.achievement_participants||raw.participants).map(p=>first(p.name,p.participant_name,p.display_name,p.participant_role,typeof p==='string'?p:'' )).filter(Boolean);const placement=text(raw.placement);const medal=text(raw.medal);const result=first(raw.result_text,raw.result,raw.time,raw.score,raw.performance);return{id:raw.id||i,title:first(raw.title,raw.headline,'Sportlicher Erfolg'),sport:first(raw.sport_name,raw.sport?.name,raw.sport_id,raw.sportart,'SPORT'),reportType:first(raw.report_type,raw.type),date:first(raw.event_date,raw.date),placement,medal,result,description:first(raw.short_info,raw.description,raw.summary,raw.story_text),competition:first(raw.competition,raw.event_name,raw.championship,raw.wettbewerb),participants,imageUrl:imageFrom(raw),raw};}
 function chooseTemplate(item){const hay=[item.title,item.description,item.result,item.competition,item.reportType].join(' ').toLowerCase();if(/rekord|bestzeit|bestleistung|personal best|\bpb\b/.test(hay))return'record';if(item.participants.length>2||/team|mannschaft|staffel|gemeinschaft/.test(hay))return'team';if(/meister|meisterin|titelgewinn|champion|weltmeister|europameister/.test(hay)||item.medal.toLowerCase()==='gold')return'championship';if(item.placement||/gold|silber|bronze/.test(item.medal.toLowerCase()))return'podium';return'story';}
 function resultLabel(item){const medal={gold:'GOLD',silber:'SILBER',bronze:'BRONZE'}[item.medal.toLowerCase()]||'';const place=item.placement?(/^\d+$/.test(item.placement)?item.placement+'. PLATZ':item.placement):'';return first(item.result,[medal,place].filter(Boolean).join(' · '));}
@@ -64,12 +64,88 @@ async function preload(item){if(!item.imageUrl)return;await new Promise(resolve=
 async function transitionTo(item){const root=$('#broadcast'),wipe=$('#wipe');const next=document.createRange().createContextualFragment(sceneHTML(item,state.index)).firstElementChild;next.classList.add('is-next');root.append(next);await preload(item);wipe.classList.remove('play');void wipe.offsetWidth;wipe.classList.add('play');await sleep(470);if(state.current)state.current.classList.add('is-exiting');next.classList.remove('is-next');next.classList.add('is-current');await sleep(650);if(state.current)state.current.remove();state.current=next;wipe.classList.remove('play');}
 async function loop(){if(state.running)return;state.running=true;$('#loading').classList.add('hidden');while(!state.stopped){if(!state.items.length){showEmpty();await sleep(10000);continue;}const item=state.items[state.index%state.items.length];await transitionTo(item);if(SETTINGS.debug)$('#status').textContent=`${state.index+1}/${state.items.length} · ${chooseTemplate(item)} · ${item.id}`;state.index=(state.index+1)%state.items.length;await sleep(Math.max(SETTINGS.sceneDuration-1120,6800));if(Date.now()-state.lastRefresh>SETTINGS.refreshMs)refreshData(false);}state.running=false;}
 function showEmpty(){if(!$('#broadcast .empty'))$('#broadcast').innerHTML='<div class="empty"><div><strong>Zurzeit keine freigegebenen Meldungen</strong><br><small>Die Anzeige aktualisiert sich automatisch.</small></div></div>';}
-function demoData(){return[{id:'d1',title:'Deutscher Meister',sport_name:'Schwimmen',medal:'Gold',placement:'1',result_text:'00:52,81',event_date:new Date().toISOString(),competition:'Deutsche Meisterschaften',short_info:'Ein außergewöhnlicher Auftritt auf der großen Bühne.',participants:[{name:'Max Mustermann'}]},{id:'d2',title:'Starkes Podium in Berlin',sport_name:'Leichtathletik',medal:'Silber',placement:'2',competition:'Berlin Finals',participants:[{name:'Lena Beispiel'}]},{id:'d3',title:'Neue persönliche Bestzeit',sport_name:'Rudern',result_text:'06:41,20',short_info:'Die intensive Vorbereitung zahlt sich mit einer neuen Bestmarke aus.',participants:[{name:'Mia Muster'}]},{id:'d4',title:'Gemeinsam aufs Podium',sport_name:'Schwimmen',placement:'3',competition:'4 × 100 m Freistil',participants:[{name:'Team SLZB'},{name:'Staffel A'},{name:'Staffel B'}]},{id:'d5',title:'Qualifikation für das große Finale',sport_name:'Judo',short_info:'Mit Mut, Konzentration und einer beeindruckenden Entwicklung gelingt der Sprung auf die nächste internationale Bühne.',participants:[{name:'Noah Beispiel'}]}];}
 async function createClient(){if(window.SLZB_CONFIG?.supabaseUrl&&window.supabase?.createClient)return window.supabase.createClient(window.SLZB_CONFIG.supabaseUrl,window.SLZB_CONFIG.supabaseAnonKey);return null;}
-async function loadFromSource(){if(SETTINGS.demo)return demoData();if(Array.isArray(window.SLZB_BROADCAST_DATA))return window.SLZB_BROADCAST_DATA;state.client=state.client||await createClient();if(!state.client)throw new Error('Keine Datenquelle gefunden. SLZB_CONFIG/Supabase laden oder ?demo=1 verwenden.');const baseFields='id,title,sport_id,report_type,event_date,placement,medal,result_text,short_info,status,deleted_at,achievement_participants(*)';let response=await state.client.from('achievements').select(baseFields).in('status',['Freigegeben','Veröffentlicht']).is('deleted_at',null).order('event_date',{ascending:false}).limit(SETTINGS.limit);if(response.error)throw response.error;return response.data||[];}
-async function refreshData(initial=true){try{const raw=await loadFromSource();const items=raw.map(normalize).filter(x=>x.title);if(items.length){state.items=items;state.lastRefresh=Date.now();$('#status').textContent=SETTINGS.debug?`${items.length} Meldungen geladen`:'';if(initial)loop();}else if(initial){state.items=[];$('#loading').classList.add('hidden');showEmpty();loop();}}catch(e){console.error('[Sports Broadcast]',e);$('#status').textContent='Datenquelle nicht erreichbar';if(initial){state.items=demoData().map(normalize);state.lastRefresh=Date.now();loop();}}}
+async function loadFromSource(){
+  state.client=state.client||await createClient();
+  if(!state.client) throw new Error('Supabase konnte nicht initialisiert werden. config.js und supabase.min.js prüfen.');
+
+  const zeitraum=PARAMS.get('zeitraum')||'31tage';
+  const sportartId=PARAMS.get('sportart')||'';
+  const ebene=PARAMS.get('ebene')||'';
+  const reihenfolge=PARAMS.get('reihenfolge')||'neu';
+
+  let query=state.client.from('achievements').select(`
+    id,title,sport_id,event_date,placement,medal,level,
+    result_text,short_info,article_text,report_type,status,deleted_at,
+    achievement_participants(participant_role),
+    achievement_media(storage_path)
+  `).in('status',['Freigegeben','Veröffentlicht'])
+    .is('deleted_at',null)
+    .order('event_date',{ascending:reihenfolge==='alt'})
+    .limit(SETTINGS.limit);
+
+  if(sportartId) query=query.eq('sport_id',sportartId);
+  const jetzt=new Date();
+  let von='';
+  if(zeitraum==='monat') von=new Date(jetzt.getFullYear(),jetzt.getMonth(),1).toISOString().slice(0,10);
+  else if(zeitraum==='quartal') von=new Date(jetzt.getFullYear(),Math.floor(jetzt.getMonth()/3)*3,1).toISOString().slice(0,10);
+  else if(zeitraum==='semester') von=new Date(jetzt.getFullYear(),jetzt.getMonth()<6?0:6,1).toISOString().slice(0,10);
+  else if(zeitraum==='schuljahr') von=new Date(jetzt.getMonth()>=7?jetzt.getFullYear():jetzt.getFullYear()-1,7,1).toISOString().slice(0,10);
+  else if(zeitraum==='31tage'){const d=new Date(jetzt);d.setDate(d.getDate()-31);von=d.toISOString().slice(0,10);}
+  else if(zeitraum==='14tage'){const d=new Date(jetzt);d.setDate(d.getDate()-14);von=d.toISOString().slice(0,10);}
+  if(von) query=query.gte('event_date',von);
+  if(ebene==='Bundesebene') query=query.in('level',['Bundesebene','International','Weltmeisterschaft','Olympia']);
+  else if(ebene==='International') query=query.in('level',['International','Weltmeisterschaft','Olympia']);
+
+  const [{data,error},{data:sports,error:sportsError}]=await Promise.all([
+    query,
+    state.client.from('sports').select('id,name').eq('active',true)
+  ]);
+  if(error) throw error;
+  if(sportsError) console.warn('[Sports Broadcast] Sportarten konnten nicht geladen werden:',sportsError.message);
+  const sportsMap=Object.fromEntries((sports||[]).map(x=>[x.id,x.name]));
+
+  let rows=(data||[]).map(row=>{
+    const path=row.achievement_media?.[0]?.storage_path;
+    let image_url='';
+    if(path){
+      const result=state.client.storage.from('achievement-media').getPublicUrl(path);
+      image_url=result?.data?.publicUrl||'';
+    }
+    return {...row,sport_name:sportsMap[row.sport_id]||row.sport_id||'SPORT',image_url};
+  });
+  if(reihenfolge==='zufall') rows=rows.sort(()=>Math.random()-.5);
+  return rows;
+}
+async function refreshData(initial=true){
+  try{
+    const raw=await loadFromSource();
+    const items=raw.map(normalize).filter(x=>x.title);
+    state.lastRefresh=Date.now();
+    if(items.length){
+      state.items=items;
+      document.querySelector('#broadcast .empty')?.remove();
+      $('#status').textContent=SETTINGS.debug?`${items.length} Datenbank-Meldungen geladen`:'';
+      if(initial) loop();
+    }else if(initial){
+      state.items=[];
+      $('#loading').classList.add('hidden');
+      showEmpty();
+      loop();
+    }
+  }catch(e){
+    console.error('[Sports Broadcast]',e);
+    $('#status').textContent='Datenbank derzeit nicht erreichbar';
+    state.lastRefresh=Date.now();
+    if(initial){
+      $('#loading').classList.add('hidden');
+      showEmpty();
+      loop();
+    }
+  }
+}
 window.addEventListener('error',e=>console.error('[Broadcast Fehler]',e.message));window.addEventListener('unhandledrejection',e=>console.error('[Broadcast Promise]',e.reason));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-state.lastRefresh>SETTINGS.refreshMs)refreshData(false);});window.addEventListener('beforeunload',()=>state.stopped=true);
-/* Optional: Vor dieser Datei config.js und Supabase JS laden. Alternativ Daten als window.SLZB_BROADCAST_DATA bereitstellen. */
+/* Produktiv: Daten aus Supabase achievements, sports, achievement_participants und achievement_media. */
 refreshData(true);
 </script>
 </body>
