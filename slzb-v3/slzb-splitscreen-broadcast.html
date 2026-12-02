@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SLZB Broadcast + Vertretungsplan</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020b18;font-family:Segoe UI,Arial,sans-serif}
+#layout{display:grid;grid-template-columns:60fr 6px 40fr;width:100vw;height:100vh}.panel{position:relative;min-width:0;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}.divider{background:linear-gradient(#78d5ff,#063a72,#78d5ff)}
+#vp{background:#fff}.tabs{position:absolute;z-index:5;left:0;right:0;top:0;height:44px;background:#063a72;display:flex}.tab{flex:1;border:0;border-bottom:3px solid transparent;background:transparent;color:#aabed2;font-weight:800}.tab.active{color:#fff;border-bottom-color:#78d5ff;background:rgba(255,255,255,.08)}#vpframe{position:absolute;top:44px;left:0;width:100%;height:calc(100% - 44px);background:#fff}
+@media(max-aspect-ratio:4/3){#layout{grid-template-columns:1fr;grid-template-rows:55fr 5px 45fr}.divider{background:linear-gradient(90deg,#78d5ff,#063a72,#78d5ff)}}
+</style></head><body>
+<div id="layout"><section class="panel"><iframe id="broadcast" title="Sportliche Erfolge" allow="autoplay;fullscreen"></iframe></section><div class="divider"></div><section class="panel" id="vp"><div class="tabs"><button class="tab active" data-tab="heute">HEUTE</button><button class="tab" data-tab="morgen">MORGEN</button><button class="tab" data-tab="uebersicht">ÜBERSICHT</button></div><iframe id="vpframe" title="Vertretungsplan" sandbox="allow-same-origin allow-scripts allow-forms"></iframe></section></div>
+<script>
+const P=new URLSearchParams(location.search);const owner=P.get('owner')||'pfeiffse',repo=P.get('repo')||'slzb-erfolge';
+const root=`https://${owner}.github.io/${repo}`;
+const urls={heute:`${root}/VP%20heute.html`,morgen:`${root}/VP%20morgen.html`,uebersicht:`${root}/VP%20Uebersicht.html`};
+const frame=document.getElementById('vpframe');let current='heute',timer;
+document.getElementById('broadcast').src=`sports-broadcast.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
+function show(tab){current=tab;frame.src=urls[tab]+'?t='+Date.now();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));show('heute');
+let order=['heute','morgen'];let idx=0;timer=setInterval(()=>{idx=(idx+1)%order.length;show(order[idx])},Number(P.get('vpWechsel'))||30000);
+setInterval(()=>show(current),Number(P.get('vpReload'))||300000);
+</script></body></html>
