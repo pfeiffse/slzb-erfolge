@@ -305,10 +305,3 @@ function zeigeVotingLink(kampagneId) {
 }
 
 // ── Voting-Kampagne löschen ───────────────────────────────────
-
-// ══════════════════════════════════════════════════════════════
-// ATHLETEN-VORSTELLUNG (Weltcup / Turnier)
-// ══════════════════════════════════════════════════════════════
-
-
-let _avCounter = 0;

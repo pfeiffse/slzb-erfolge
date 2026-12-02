@@ -5,6 +5,8 @@
 // Automatisch aus app2.js extrahiert.
 // Klassische globale Funktionen bleiben erhalten.
 // ============================================================
+let _avCounter = 0;
+
 function avResetBildCache() {
   // Alle gespeicherten Bild-Objekte löschen
   for (let i = 1; i <= _avCounter + 10; i++) {
