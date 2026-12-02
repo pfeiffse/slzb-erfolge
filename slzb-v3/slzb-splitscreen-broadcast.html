@@ -9,8 +9,67 @@ const P=new URLSearchParams(location.search);const owner=P.get('owner')||'pfeiff
 const URLS={heute:P.get('vpHeute')||'/slzb-erfolge/scripts/vplan/VP%20heute.html',morgen:P.get('vpMorgen')||'/slzb-erfolge/scripts/vplan/VP%20morgen.html',uebersicht:P.get('vpUebersicht')||'/slzb-erfolge/scripts/vplan/VP%20Uebersicht.html'};
 const broadcast=document.getElementById('broadcast');broadcast.src=`sports-broadcast.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
 function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});document.getElementById('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});} tick();setInterval(tick,1000);
-const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');let current='heute',idx=0,order=['heute','morgen'];
-function injectVP(){try{const d=f.contentDocument||f.contentWindow.document;if(!d?.head)return;let st=d.getElementById('slzb-vp-display');if(!st){st=d.createElement('style');st.id='slzb-vp-display';st.textContent='html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:Arial,sans-serif!important} body{font-size:18px!important;padding-bottom:20px!important} table{width:100%!important;border-collapse:collapse!important} td,th{padding:7px 8px!important;font-size:16px!important;border:1px solid #d7e0e8!important} th{background:#063a72!important;color:#fff!important} tr:nth-child(even){background:#f4f8fb!important}';d.head.appendChild(st)}}catch(e){} }
-function show(tab){current=tab;msg.style.display='none';f.style.display='block';f.onload=()=>{injectVP();msg.style.display='none'};f.onerror=()=>{f.style.display='none';msg.style.display='grid'};f.src=URLS[tab]+(URLS[tab].includes('?')?'&':'?')+'t='+Date.now();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));show('heute');setInterval(()=>{idx=(idx+1)%order.length;show(order[idx])},Number(P.get('vpWechsel'))||30000);setInterval(()=>show(current),Number(P.get('vpReload'))||300000);
+const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');
+let current='heute',idx=0,order=['heute','morgen'];
+let vpScrollTimer=null,vpSwitchPending=false,vpLoadToken=0;
+const VP_SCROLL_TICK=35;       // ca. 28 px/s bei 1 px pro Tick
+const VP_BOTTOM_PAUSE=1800;    // 1,8 s unten stehen lassen
+const VP_NO_SCROLL_DWELL=15000;// kurze VP: 15 s zeigen, dann Tag wechseln
+
+function injectVP(){
+  try{
+    const d=f.contentDocument||f.contentWindow.document;if(!d?.head)return;
+    let st=d.getElementById('slzb-vp-display');
+    if(!st){
+      st=d.createElement('style');st.id='slzb-vp-display';
+      st.textContent='html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:Arial,sans-serif!important;scroll-behavior:auto!important} body{font-size:18px!important;padding-bottom:28px!important} table{width:100%!important;border-collapse:collapse!important} td,th{padding:7px 8px!important;font-size:16px!important;border:1px solid #d7e0e8!important} th{background:#063a72!important;color:#fff!important} tr:nth-child(even){background:#f4f8fb!important}';
+      d.head.appendChild(st);
+    }
+  }catch(e){console.warn('[VP CSS]',e.message)}
+}
+function stopVpScroll(){if(vpScrollTimer){clearInterval(vpScrollTimer);vpScrollTimer=null;}vpSwitchPending=false;}
+function nextVpDay(){idx=(order.indexOf(current)+1)%order.length;show(order[idx]);}
+function startVpAutoScroll(loadToken){
+  stopVpScroll();
+  let doc,win;
+  try{win=f.contentWindow;doc=f.contentDocument||win.document;}catch(e){return;}
+  if(!doc||!win)return;
+  win.scrollTo(0,0);
+  const getMax=()=>Math.max(doc.documentElement?.scrollHeight||0,doc.body?.scrollHeight||0)-win.innerHeight;
+  let max=getMax();
+  if(max<=4){
+    vpSwitchPending=true;
+    setTimeout(()=>{if(loadToken===vpLoadToken&&vpSwitchPending)nextVpDay();},VP_NO_SCROLL_DWELL);
+    return;
+  }
+  vpScrollTimer=setInterval(()=>{
+    if(loadToken!==vpLoadToken){stopVpScroll();return;}
+    max=getMax();
+    const y=win.scrollY||doc.documentElement.scrollTop||doc.body.scrollTop||0;
+    if(y>=max-2){
+      clearInterval(vpScrollTimer);vpScrollTimer=null;vpSwitchPending=true;
+      setTimeout(()=>{if(loadToken===vpLoadToken&&vpSwitchPending)nextVpDay();},VP_BOTTOM_PAUSE);
+      return;
+    }
+    win.scrollTo(0,Math.min(y+1,max));
+  },VP_SCROLL_TICK);
+}
+function show(tab){
+  current=tab;idx=Math.max(0,order.indexOf(tab));vpLoadToken++;const token=vpLoadToken;stopVpScroll();
+  msg.style.display='none';f.style.display='block';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  f.onload=()=>{
+    if(token!==vpLoadToken)return;
+    injectVP();msg.style.display='none';
+    // DOM/Layout kurz setzen lassen, dann von oben automatisch scrollen
+    setTimeout(()=>startVpAutoScroll(token),700);
+  };
+  f.onerror=()=>{if(token!==vpLoadToken)return;f.style.display='none';msg.style.display='grid';};
+  f.src=URLS[tab]+(URLS[tab].includes('?')?'&':'?')+'t='+Date.now();
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+show('heute');
+// Kein starrer Heute/Morgen-Timer mehr: Wechsel erfolgt am Scroll-Ende.
+// Nur Daten-Reload; ein Reload beginnt den aktuellen Tag wieder oben.
+setInterval(()=>show(current),Number(P.get('vpReload'))||300000);
 </script></body></html>
