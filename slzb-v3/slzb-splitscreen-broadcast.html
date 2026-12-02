@@ -7,7 +7,7 @@
 <script>
 const P=new URLSearchParams(location.search);const owner=P.get('owner')||'pfeiffse',repo=P.get('repo')||'slzb-erfolge';const root=`https://${owner}.github.io/${repo}`;
 const URLS={heute:P.get('vpHeute')||'/slzb-erfolge/scripts/vplan/VP%20heute.html',morgen:P.get('vpMorgen')||'/slzb-erfolge/scripts/vplan/VP%20morgen.html',uebersicht:P.get('vpUebersicht')||'/slzb-erfolge/scripts/vplan/VP%20Uebersicht.html'};
-const broadcast=document.getElementById('broadcast');broadcast.src=`sports-broadcast.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
+const broadcast=document.getElementById('broadcast');broadcast.src=`sports-broadcast-v2.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
 function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});document.getElementById('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});} tick();setInterval(tick,1000);
 const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');
 let current='heute',idx=0,order=['heute','morgen'];
