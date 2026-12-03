@@ -30,6 +30,28 @@ function renderAthlete(a){
  const img=athleteImage(a),meta=[a.sportart,a.klasse,a.kader].filter(Boolean),wins=Array.isArray(a.letzte_erfolge)?a.letzte_erfolge.slice(0,3):[];
  root.innerHTML=`<section class="athlete-scene">${img?`<img class="athlete-photo" src="${esc(img)}">`:''}<div class="athlete-scrim"></div><div class="grid"></div><div class="athlete-content"><div class="athlete-kicker">Athlet im Fokus</div><h1 class="athlete-name">${esc(a.name)}</h1><div class="athlete-meta">${meta.map((x,j)=>`<span class="athlete-stat">${j===0?'<b>SPORT</b>':j===1?'<b>KLASSE</b>':'<b>VEREIN / KADER</b>'} ${esc(x)}</span>`).join('')}</div>${a.broadcast_text?`<div class="athlete-text">${esc(a.broadcast_text)}</div>`:''}${wins.length?`<div class="athlete-wins">${wins.map(w=>`<div class="athlete-win">${esc(w.title||'Erfolg')}<small>${[w.event_date,w.result_text,w.medal,w.placement?`${w.placement}. Platz`:null].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')}</div>`:''}</div></section>`;
 }
+
+function normName(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function achievementResult(a){return a.result_text||a.medal||(a.placement?`${a.placement}. Platz`:'')}
+function attachAthleteWins(){
+ const byProfile=new Map(),byName=new Map();
+ for(const a of items){
+  if(a.profil_id){if(!byProfile.has(a.profil_id))byProfile.set(a.profil_id,[]);byProfile.get(a.profil_id).push(a)}
+  for(const p of (a.achievement_participants||[])){
+   const n=normName(p.participant_role);if(!n)continue;
+   if(!byName.has(n))byName.set(n,[]);byName.get(n).push(a)
+  }
+ }
+ for(const at of athletes){
+  let wins=byProfile.get(at.id)||[];
+  if(!wins.length){
+   const candidates=[at.name,`${at.vorname||''} ${at.nachname||''}`].map(normName).filter(Boolean);
+   wins=candidates.flatMap(n=>byName.get(n)||[])
+  }
+  const unique=[...new Map(wins.map(x=>[x.id,x])).values()].sort((a,b)=>String(b.event_date||'').localeCompare(String(a.event_date||''))).slice(0,3);
+  at.letzte_erfolge=unique.map(a=>({id:a.id,title:a.title,event_date:a.event_date,placement:a.placement,medal:a.medal,result_text:achievementResult(a),short_info:a.short_info}))
+ }
+}
 async function load(){
  try{
   const c=window.SLZB_CONFIG||{};
@@ -37,9 +59,9 @@ async function load(){
   const sportsRows=await api('sports','select=id,name&active=eq.true&order=name.asc');
   try{if(!athletes.length)athletes=shuffledAthletes(await api('athleten_profile','select=id,name,vorname,nachname,sportart,klasse,kader,bild_url,storage_bucket,storage_path,broadcast_prioritaet,broadcast_text&aktiv=eq.true&broadcast_freigabe=eq.true&or=(bild_url.not.is.null,storage_path.not.is.null)'));console.info('[Athleten im Fokus]',athletes.length,'geladen')}catch(err){athletes=[];console.warn('[Athleten im Fokus]',err)}
   sports=Object.fromEntries((sportsRows||[]).flatMap(x=>{const id=String(x.id??'').trim();return [[id,x.name],[id.toUpperCase(),x.name]];}));
-  const select=encodeURIComponent('id,title,sport_id,event_date,placement,medal,level,result_text,short_info,achievement_participants(participant_role),achievement_media(storage_path)');
+  const select=encodeURIComponent('id,title,sport_id,event_date,placement,medal,level,result_text,short_info,profil_id,achievement_participants(student_id,participant_role),achievement_media(storage_path)');
   items=await api('achievements','select='+select+'&status=in.(Freigegeben,Veröffentlicht)&deleted_at=is.null&order=event_date.asc&limit=60');
-  if(!items.length)throw Error('Keine freigegebenen Meldungen gefunden');
+  if(!items.length)throw Error('Keine freigegebenen Meldungen gefunden');attachAthleteWins();
   render(items[i%items.length]);
   if(!window._sceneTimer)window._sceneTimer=setInterval(next,D);
  }catch(e){console.error(e);root.innerHTML=`<div class="empty"><div><strong>Sportdaten nicht erreichbar</strong><small>${esc(e.message)}</small></div></div>`}
