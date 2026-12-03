@@ -68,7 +68,7 @@ async function renderErgebnisErfassung() {
       <div class="page">
         <div class="page-header">
           <div>
-            <h1>?? Ergebnis erfassen</h1>
+            <h1>Ergebnis erfassen</h1>
             <p class="text-muted">
               Sportliches Ergebnis zentral erfassen.
               Eine Veranstaltung kann, muss aber noch nicht angelegt sein.
@@ -94,9 +94,23 @@ async function renderErgebnisErfassung() {
               <select
                 id="result-athlete"
                 onchange="ergebnisAthletWechseln(this.value)">
-                <option value="">Bitte ausw?hlen</option>
+                <option value="">Bitte ausw\u00e4hlen</option>
                 ${profilOptionen}
               </select>
+
+              <div
+                style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  onclick="ergebnisNeuesProfilAnlegen()">
+                  + Neues Sportlerprofil
+                </button>
+
+                <span class="text-xs text-muted">
+                  Falls die Person noch nicht angelegt ist
+                </span>
+              </div>
             </div>
 
             <div class="form-group">
@@ -190,9 +204,9 @@ async function renderErgebnisErfassung() {
               <div class="form-group">
                 <label>Status</label>
                 <select id="result-status">
-                  <option value="vorlaeufig">vorl?ufig</option>
-                  <option value="bestaetigt">best?tigt</option>
-                  <option value="veroeffentlicht">ver?ffentlicht</option>
+                  <option value="vorlaeufig">vorl\u00e4ufig</option>
+                  <option value="bestaetigt">best\u00e4tigt</option>
+                  <option value="veroeffentlicht">ver\u00f6ffentlicht</option>
                   <option value="korrigiert">korrigiert</option>
                 </select>
               </div>
@@ -252,7 +266,7 @@ async function renderErgebnisErfassung() {
                 class="btn btn-primary"
                 id="result-save-btn"
                 onclick="speichereZentralesErgebnis()">
-                ?? Ergebnis speichern
+                Ergebnis speichern
               </button>
             </div>
           </div>
@@ -272,6 +286,62 @@ async function renderErgebnisErfassung() {
       </div>
     `;
   }
+}
+
+
+function ergebnisNeuesProfilAnlegen() {
+  if (typeof zeigeAthletProfilFormular !== 'function') {
+    ergebnisFehler('Die Profilverwaltung ist nicht verf?gbar.');
+    return;
+  }
+
+  zeigeAthletProfilFormular(null, {
+    onSaved: async profil => {
+      if (!profil?.id) {
+        throw new Error('Das neue Profil besitzt keine ID.');
+      }
+
+      window._ergebnisProfile = [
+        ...(window._ergebnisProfile || [])
+          .filter(p => p.id !== profil.id),
+        profil
+      ];
+
+      window._ergebnisProfile.sort((a, b) =>
+        String(a.name || '').localeCompare(
+          String(b.name || ''),
+          'de'
+        )
+      );
+
+      const select =
+        document.getElementById('result-athlete');
+
+      if (!select) return;
+
+      let option = [...select.options]
+        .find(o => o.value === profil.id);
+
+      if (!option) {
+        option = document.createElement('option');
+        option.value = profil.id;
+        select.appendChild(option);
+      }
+
+      option.textContent =
+        profil.name +
+        (profil.sportart ? ' ? ' + profil.sportart : '');
+
+      select.value = profil.id;
+
+      ergebnisAthletWechseln(profil.id);
+
+      toast(
+        'Profil angelegt und f\u00fcr das Ergebnis ausgew\u00e4hlt',
+        'success'
+      );
+    }
+  });
 }
 
 
@@ -377,13 +447,13 @@ async function speichereZentralesErgebnis() {
       document.getElementById('result-date')?.value || '';
 
     if (!athleteId) {
-      ergebnisFehler('Bitte einen Sportler oder eine Sportlerin ausw?hlen.');
+      ergebnisFehler('Bitte einen Sportler oder eine Sportlerin ausw\u00e4hlen.');
       return;
     }
 
     if (!competitionId && !competitionName) {
       ergebnisFehler(
-        'Bitte eine Veranstaltung ausw?hlen oder einen Veranstaltungsnamen eintragen.'
+        'Bitte eine Veranstaltung ausw\u00e4hlen oder einen Veranstaltungsnamen eintragen.'
       );
       return;
     }
@@ -478,7 +548,7 @@ async function speichereZentralesErgebnis() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = '?? Ergebnis speichern';
+      btn.textContent = 'Ergebnis speichern';
     }
   }
 }

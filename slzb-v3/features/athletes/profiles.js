@@ -167,6 +167,194 @@ async function erstelleProfilAusMeldungWennNoetig(athletName, sportart, erfolgId
 }
 
 // ── Erfolge eines Athleten laden ──────────────────────────────────────────────
+async function ladeZentraleErgebnisseDesProfils(profilId) {
+  try {
+    const [direkt, team] = await Promise.all([
+      Backend.client
+        .from('competition_results')
+        .select('*, competitions(name,location,starts_on,ends_on)')
+        .eq('athlete_profile_id', profilId)
+        .order('event_date', { ascending: false }),
+
+      Backend.client
+        .from('result_participants')
+        .select('result_id, competition_results(*, competitions(name,location,starts_on,ends_on))')
+        .eq('athlete_profile_id', profilId)
+    ]);
+
+    if (direkt.error) {
+      throw new Error(direkt.error.message);
+    }
+
+    if (team.error) {
+      throw new Error(team.error.message);
+    }
+
+    const ergebnisse = [
+      ...(direkt.data || []),
+      ...(team.data || [])
+        .map(item => item.competition_results)
+        .filter(Boolean)
+    ];
+
+    const eindeutig = new Map();
+
+    ergebnisse.forEach(ergebnis => {
+      eindeutig.set(ergebnis.id, ergebnis);
+    });
+
+    return [...eindeutig.values()]
+      .sort((a, b) =>
+        String(b.event_date || '')
+          .localeCompare(String(a.event_date || ''))
+      );
+
+  } catch (e) {
+    console.warn('[Profil-Ergebnisse]', e.message);
+    return [];
+  }
+}
+
+
+function formatiereProfilErgebnis(ergebnis) {
+  const comp =
+    ergebnis.competitions?.name ||
+    ergebnis.competition_name ||
+    'Veranstaltung nicht hinterlegt';
+
+  const ort =
+    ergebnis.competitions?.location ||
+    ergebnis.location ||
+    '';
+
+  const datum = ergebnis.event_date
+    ? new Date(ergebnis.event_date + 'T00:00:00')
+        .toLocaleDateString('de-DE')
+    : '';
+
+  const medalIcon =
+    ergebnis.medal === 'Gold' ? '??' :
+    ergebnis.medal === 'Silber' ? '??' :
+    ergebnis.medal === 'Bronze' ? '??' :
+    '??';
+
+  const platz =
+    ergebnis.placement
+      ? ergebnis.placement + '. Platz'
+      : '';
+
+  const leistung =
+    ergebnis.result_text ||
+    [
+      ergebnis.result_value,
+      ergebnis.result_unit
+    ].filter(v => v !== null && v !== undefined && v !== '')
+     .join(' ');
+
+  const hauptzeile = [
+    ergebnis.discipline,
+    platz,
+    leistung
+  ].filter(Boolean).join(' ? ');
+
+  return `
+    <div
+      class="card"
+      style="margin-bottom:8px;padding:12px 14px">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div style="font-size:1.45rem;line-height:1">
+          ${medalIcon}
+        </div>
+
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700">
+            ${esc(hauptzeile || 'Ergebnis')}
+          </div>
+
+          <div
+            class="text-sm"
+            style="margin-top:3px">
+            ${esc(comp)}
+          </div>
+
+          <div
+            class="text-xs text-muted"
+            style="margin-top:2px">
+            ${esc(
+              [datum, ort, ergebnis.round]
+                .filter(Boolean)
+                .join(' ? ')
+            )}
+          </div>
+
+          ${ergebnis.short_info ? `
+            <div
+              class="text-xs"
+              style="margin-top:6px">
+              ${esc(ergebnis.short_info)}
+            </div>
+          ` : ''}
+        </div>
+
+        <div>
+          <span class="badge">
+            ${esc(ergebnis.status || '')}
+          </span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
+async function ladeUndZeigeZentraleProfilErgebnisse(profilId, containerId) {
+  const container = document.getElementById(containerId);
+
+  if (!container) return;
+
+  container.innerHTML =
+    '<div style="padding:12px;text-align:center"><div class="spinner"></div></div>';
+
+  const ergebnisse =
+    await ladeZentraleErgebnisseDesProfils(profilId);
+
+  if (!ergebnisse.length) {
+    container.innerHTML = `
+      <div
+        class="text-sm text-muted"
+        style="padding:12px">
+        Noch keine Ergebnisse erfasst.
+      </div>
+    `;
+    return;
+  }
+
+  const gold =
+    ergebnisse.filter(e => e.medal === 'Gold').length;
+
+  const silber =
+    ergebnisse.filter(e => e.medal === 'Silber').length;
+
+  const bronze =
+    ergebnisse.filter(e => e.medal === 'Bronze').length;
+
+  container.innerHTML = `
+    <div
+      style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <span class="badge">
+        ${ergebnisse.length} Ergebnisse
+      </span>
+
+      ${gold ? `<span class="badge">?? ${gold}</span>` : ''}
+      ${silber ? `<span class="badge">?? ${silber}</span>` : ''}
+      ${bronze ? `<span class="badge">?? ${bronze}</span>` : ''}
+    </div>
+
+    ${ergebnisse.map(formatiereProfilErgebnis).join('')}
+  `;
+}
+
+
 async function ladeErfolgeDesProfils(profilId, profilName) {
   try {
     // Methode 1: über profil_id Spalte
@@ -196,7 +384,8 @@ async function ladeErfolgeDesProfils(profilId, profilName) {
   }
 }
 
-function zeigeAthletProfilFormular(profil = null) {
+function zeigeAthletProfilFormular(profil = null, options = {}) {
+  window._apProfilKontext = options || {};
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   const modal = document.createElement('div');
@@ -246,6 +435,16 @@ function zeigeAthletProfilFormular(profil = null) {
         </div>
       </div>
     </div>
+    ${profil?.id ? `
+    <div class="card mb-3" style="margin:0 0 12px">
+      <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
+        <h3 style="font-size:.88rem;margin:0">?? Ergebnisse</h3>
+        <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeZentraleProfilErgebnisse(\'${profil.id}\',\'ap-zentrale-ergebnisse\')">Laden</button>
+      </div>
+      <div id="ap-zentrale-ergebnisse" style="padding:8px 16px">
+        <div class="text-sm text-muted">Noch keine Ergebnisse geladen.</div>
+      </div>
+    </div>` : ''}
     ${profil?.id ? `
     <div class="card mb-3" style="margin:0 0 12px">
       <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
@@ -325,10 +524,17 @@ async function apSpeichern(existingId) {
   };
 
   try {
-    await speichereAthletProfil(profil);
+    const gespeichert = await speichereAthletProfil(profil);
     toast(`✅ Profil "${name}" gespeichert`, 'success');
     document.querySelector('.modal-overlay')?.remove();
     window._apBildDataUrl = null;
+
+    const callback = window._apProfilKontext?.onSaved;
+    window._apProfilKontext = null;
+
+    if (typeof callback === 'function') {
+      await callback(gespeichert);
+    }
   } catch(e) {
     toast('Fehler: ' + e.message, 'danger');
   }
