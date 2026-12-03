@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     }
 
     // Benachrichtigung in DB speichern
-    await admin.from('notifications').insert([{
+    const { error: notificationError } = await admin.from('notifications').insert([{
       typ: 'neue_meldung',
       titel: `Neue Meldung: ${titel}`,
       nachricht: `${melder || 'Unbekannt'} hat eine neue Meldung eingereicht.`,
@@ -132,7 +132,11 @@ Deno.serve(async (req) => {
       erstellt_von: null,
       erstellt_von_name: melder || 'System',
       gelesen: false,
-    }]).catch(() => {}) // Tabelle existiert möglicherweise noch nicht
+    }])
+
+    if (notificationError) {
+      console.warn('[notify-new-meldung] DB-Benachrichtigung nicht gespeichert:', notificationError.message)
+    }
 
     return json({
       ok: true,

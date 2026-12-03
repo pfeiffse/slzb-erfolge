@@ -14,7 +14,6 @@ const APP_SHELL = [
   BASE_URL + 'index.html',
   BASE_URL + 'style.css',
   BASE_URL + 'app.js',
-  BASE_URL + 'app2.js',
   BASE_URL + 'backend.js',
   BASE_URL + 'config.js',
   BASE_URL + 'data.js',
