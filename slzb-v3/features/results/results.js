@@ -1,0 +1,484 @@
+// ============================================================
+// SLZB-Erfolge v4 - Zentrale Ergebniserfassung
+// ============================================================
+
+async function renderErgebnisErfassung() {
+  try {
+    const [profile, competitionsResult, sportsResult] = await Promise.all([
+      ladeAthletenProfile(),
+      Backend.client
+        .from('competitions')
+        .select('id,name,location,starts_on,ends_on,level,sport_id')
+        .order('starts_on', { ascending: false })
+        .limit(100),
+      Backend.client
+        .from('sports')
+        .select('id,name')
+        .order('name')
+    ]);
+
+    if (competitionsResult.error) {
+      throw new Error(competitionsResult.error.message);
+    }
+
+    if (sportsResult.error) {
+      throw new Error(sportsResult.error.message);
+    }
+
+    window._ergebnisProfile = profile || [];
+    window._ergebnisCompetitions = competitionsResult.data || [];
+    window._ergebnisSports = sportsResult.data || [];
+
+    const heute = new Date().toISOString().slice(0, 10);
+
+    const profilOptionen = window._ergebnisProfile
+      .map(p => `
+        <option
+          value="${esc(p.id)}"
+          data-sport="${esc(p.sportart || '')}">
+          ${esc(p.name)}
+          ${p.sportart ? ' ? ' + esc(p.sportart) : ''}
+        </option>
+      `)
+      .join('');
+
+    const veranstaltungsOptionen = window._ergebnisCompetitions
+      .map(c => {
+        const datum = c.starts_on
+          ? new Date(c.starts_on + 'T00:00:00').toLocaleDateString('de-DE')
+          : '';
+
+        return `
+          <option value="${esc(c.id)}">
+            ${esc(c.name)}${datum ? ' ? ' + datum : ''}
+          </option>
+        `;
+      })
+      .join('');
+
+    const sportOptionen = window._ergebnisSports
+      .map(s => `
+        <option value="${esc(s.id)}">
+          ${esc(s.name)}
+        </option>
+      `)
+      .join('');
+
+    return `
+      <div class="page">
+        <div class="page-header">
+          <div>
+            <h1>?? Ergebnis erfassen</h1>
+            <p class="text-muted">
+              Sportliches Ergebnis zentral erfassen.
+              Eine Veranstaltung kann, muss aber noch nicht angelegt sein.
+            </p>
+          </div>
+
+          <button
+            class="btn btn-ghost"
+            onclick="navigateTo('dashboard')">
+            ? Zur?ck
+          </button>
+        </div>
+
+        <div class="card" style="max-width:900px;margin:0 auto">
+          <div class="card-header">
+            <h2>Einzelergebnis</h2>
+          </div>
+
+          <div style="padding:20px">
+
+            <div class="form-group">
+              <label>Sportler/in <span class="required">*</span></label>
+              <select
+                id="result-athlete"
+                onchange="ergebnisAthletWechseln(this.value)">
+                <option value="">Bitte ausw?hlen</option>
+                ${profilOptionen}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Veranstaltung</label>
+              <select
+                id="result-competition"
+                onchange="ergebnisVeranstaltungWechseln(this.value)">
+                <option value="">Keine / noch nicht angelegt</option>
+                ${veranstaltungsOptionen}
+              </select>
+            </div>
+
+            <div
+              class="form-group"
+              id="result-competition-free-group">
+              <label>Veranstaltungsname <span class="required">*</span></label>
+              <input
+                id="result-competition-name"
+                type="text"
+                placeholder="z.B. Junioren-Weltcup Innsbruck">
+              <div class="text-xs text-muted mt-1">
+                Wird verwendet, solange keine Veranstaltung in der Plattform angelegt ist.
+              </div>
+            </div>
+
+            <div class="form-row cols-3">
+              <div class="form-group">
+                <label>Datum <span class="required">*</span></label>
+                <input
+                  id="result-date"
+                  type="date"
+                  value="${heute}">
+              </div>
+
+              <div class="form-group">
+                <label>Sportart</label>
+                <select id="result-sport">
+                  <option value="">?</option>
+                  ${sportOptionen}
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Ort</label>
+                <input
+                  id="result-location"
+                  type="text"
+                  placeholder="z.B. Berlin">
+              </div>
+            </div>
+
+            <div class="form-row cols-2">
+              <div class="form-group">
+                <label>Disziplin</label>
+                <input
+                  id="result-discipline"
+                  type="text"
+                  placeholder="z.B. 500 m">
+              </div>
+
+              <div class="form-group">
+                <label>Runde</label>
+                <input
+                  id="result-round"
+                  type="text"
+                  placeholder="z.B. Finale">
+              </div>
+            </div>
+
+            <div class="form-row cols-3">
+              <div class="form-group">
+                <label>Platzierung</label>
+                <input
+                  id="result-placement"
+                  type="number"
+                  min="1"
+                  placeholder="1"
+                  oninput="ergebnisPlatzSynchronisieren(this.value)">
+              </div>
+
+              <div class="form-group">
+                <label>Medaille</label>
+                <select id="result-medal">
+                  <option value="keine">keine</option>
+                  <option value="Gold">Gold</option>
+                  <option value="Silber">Silber</option>
+                  <option value="Bronze">Bronze</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Status</label>
+                <select id="result-status">
+                  <option value="vorlaeufig">vorl?ufig</option>
+                  <option value="bestaetigt">best?tigt</option>
+                  <option value="veroeffentlicht">ver?ffentlicht</option>
+                  <option value="korrigiert">korrigiert</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row cols-3">
+              <div class="form-group">
+                <label>Ergebniswert</label>
+                <input
+                  id="result-value"
+                  type="number"
+                  step="any"
+                  placeholder="39.42">
+              </div>
+
+              <div class="form-group">
+                <label>Einheit</label>
+                <input
+                  id="result-unit"
+                  type="text"
+                  placeholder="Sekunden">
+              </div>
+
+              <div class="form-group">
+                <label>Ergebnistext</label>
+                <input
+                  id="result-text"
+                  type="text"
+                  placeholder="z.B. 39,42 s">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Kurzinfo</label>
+              <textarea
+                id="result-short-info"
+                rows="3"
+                placeholder="Optionaler Hinweis zum Ergebnis"></textarea>
+            </div>
+
+            <div
+              id="result-error"
+              class="alert alert-danger"
+              style="display:none;margin-bottom:16px">
+            </div>
+
+            <div
+              class="flex gap-2"
+              style="justify-content:flex-end;flex-wrap:wrap">
+              <button
+                class="btn btn-ghost"
+                onclick="navigateTo('dashboard')">
+                Abbrechen
+              </button>
+
+              <button
+                class="btn btn-primary"
+                id="result-save-btn"
+                onclick="speichereZentralesErgebnis()">
+                ?? Ergebnis speichern
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+  } catch (e) {
+    console.error('[Ergebnisse]', e);
+
+    return `
+      <div class="page">
+        <div class="alert alert-danger">
+          Ergebnisformular konnte nicht geladen werden:
+          ${esc(e.message)}
+        </div>
+      </div>
+    `;
+  }
+}
+
+
+function ergebnisPlatzSynchronisieren(value) {
+  const platz = Number(value);
+  const select = document.getElementById('result-medal');
+
+  if (!select) return;
+
+  select.value =
+    platz === 1 ? 'Gold' :
+    platz === 2 ? 'Silber' :
+    platz === 3 ? 'Bronze' :
+    'keine';
+}
+
+
+function ergebnisAthletWechseln(profileId) {
+  const profil = (window._ergebnisProfile || [])
+    .find(p => p.id === profileId);
+
+  if (!profil || !profil.sportart) return;
+
+  const sportSelect = document.getElementById('result-sport');
+  if (!sportSelect) return;
+
+  const sport = (window._ergebnisSports || [])
+    .find(s =>
+      String(s.name || '').toLowerCase() ===
+      String(profil.sportart || '').toLowerCase()
+    );
+
+  if (sport) {
+    sportSelect.value = sport.id;
+  }
+}
+
+
+function ergebnisVeranstaltungWechseln(competitionId) {
+  const freeGroup =
+    document.getElementById('result-competition-free-group');
+
+  const nameInput =
+    document.getElementById('result-competition-name');
+
+  if (!competitionId) {
+    if (freeGroup) freeGroup.style.display = '';
+    if (nameInput) nameInput.value = '';
+    return;
+  }
+
+  const competition = (window._ergebnisCompetitions || [])
+    .find(c => c.id === competitionId);
+
+  if (!competition) return;
+
+  if (freeGroup) freeGroup.style.display = 'none';
+  if (nameInput) nameInput.value = competition.name || '';
+
+  const dateInput = document.getElementById('result-date');
+  const locationInput = document.getElementById('result-location');
+  const sportInput = document.getElementById('result-sport');
+
+  if (dateInput && competition.starts_on) {
+    dateInput.value = competition.starts_on;
+  }
+
+  if (locationInput && competition.location) {
+    locationInput.value = competition.location;
+  }
+
+  if (sportInput && competition.sport_id) {
+    sportInput.value = competition.sport_id;
+  }
+}
+
+
+function ergebnisFehler(text) {
+  const el = document.getElementById('result-error');
+  if (!el) return;
+
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
+}
+
+
+async function speichereZentralesErgebnis() {
+  const btn = document.getElementById('result-save-btn');
+
+  try {
+    ergebnisFehler('');
+
+    const athleteId =
+      document.getElementById('result-athlete')?.value || '';
+
+    const competitionId =
+      document.getElementById('result-competition')?.value || '';
+
+    const competitionName =
+      document.getElementById('result-competition-name')?.value.trim() || '';
+
+    const eventDate =
+      document.getElementById('result-date')?.value || '';
+
+    if (!athleteId) {
+      ergebnisFehler('Bitte einen Sportler oder eine Sportlerin ausw?hlen.');
+      return;
+    }
+
+    if (!competitionId && !competitionName) {
+      ergebnisFehler(
+        'Bitte eine Veranstaltung ausw?hlen oder einen Veranstaltungsnamen eintragen.'
+      );
+      return;
+    }
+
+    if (!eventDate) {
+      ergebnisFehler('Bitte ein Datum angeben.');
+      return;
+    }
+
+    const placementRaw =
+      document.getElementById('result-placement')?.value || '';
+
+    const valueRaw =
+      document.getElementById('result-value')?.value || '';
+
+    const daten = {
+      result_type: 'individual',
+      competition_id: competitionId || null,
+      competition_name: competitionId
+        ? null
+        : competitionName,
+
+      athlete_profile_id: athleteId,
+
+      event_date: eventDate,
+      location:
+        document.getElementById('result-location')?.value.trim() || null,
+
+      sport_id:
+        document.getElementById('result-sport')?.value || null,
+
+      discipline:
+        document.getElementById('result-discipline')?.value.trim() || null,
+
+      round:
+        document.getElementById('result-round')?.value.trim() || null,
+
+      placement:
+        placementRaw ? Number(placementRaw) : null,
+
+      medal:
+        document.getElementById('result-medal')?.value || 'keine',
+
+      result_value:
+        valueRaw ? Number(valueRaw) : null,
+
+      result_unit:
+        document.getElementById('result-unit')?.value.trim() || null,
+
+      result_text:
+        document.getElementById('result-text')?.value.trim() || null,
+
+      short_info:
+        document.getElementById('result-short-info')?.value.trim() || null,
+
+      status:
+        document.getElementById('result-status')?.value || 'vorlaeufig',
+
+      created_by: Auth.id()
+    };
+
+    if (daten.placement !== null && daten.placement < 1) {
+      ergebnisFehler('Die Platzierung muss mindestens 1 sein.');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Speichere...';
+    }
+
+    const { data, error } = await Backend.client
+      .from('competition_results')
+      .insert([daten])
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    toast('Ergebnis gespeichert', 'success');
+
+    console.info('[Ergebnisse] Gespeichert:', data?.id);
+
+    navigateTo('dashboard');
+
+  } catch (e) {
+    console.error('[Ergebnisse] Speichern fehlgeschlagen:', e);
+    ergebnisFehler(e.message || 'Ergebnis konnte nicht gespeichert werden.');
+
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '?? Ergebnis speichern';
+    }
+  }
+}

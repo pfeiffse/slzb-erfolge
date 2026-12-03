@@ -468,6 +468,7 @@ function navigateTo(page, params={}) {
   const pages = {
     dashboard:         renderDashboard,
     'neue-meldung':    renderNeueMeldung,
+    'ergebnis-erfassen': renderErgebnisErfassung,
     'meine-meldungen': renderMeineMeldungen,
     rueckfragen:       renderRueckfragen,
     redaktion:         renderRedaktion,
@@ -558,6 +559,7 @@ function renderSidebar() {
     {page:'dashboard',icon:'🏠',label:'Dashboard',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
     {section:'Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'neue-meldung',icon:'➕',label:'Neue Meldung',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
+    {page:'ergebnis-erfassen',icon:'??',label:'Ergebnis erfassen',roles:['trainer','mitarbeiter','schueler','redaktion','oea','admin']},
     {page:'meine-meldungen',icon:'📋',label:'Meine Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'rueckfragen',icon:'💬',label:'Rückfragen',badge:'rueckfragen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'import',icon:'📥',label:'Excel-Import',roles:['trainer','mitarbeiter','redaktion','admin']},
@@ -770,6 +772,14 @@ async function renderDashboard() {
               <span style=\"font-size:.8rem\">Weitere</span>
             </button>` : ''}
           ${Auth.canDo('erfassen') ? `
+            <button
+              class="btn btn-outline"
+              onclick="navigateTo('ergebnis-erfassen')"
+              style="height:64px;flex-direction:column;gap:4px"
+              title="Ergebnis schnell erfassen">
+              <span style="font-size:1.4rem">??</span>
+              <span style="font-size:.8rem">Ergebnis erfassen</span>
+            </button>
             <button class="btn btn-outline" onclick="navigateTo('kalender')" style="height:64px;flex-direction:column;gap:4px">
               <span style="font-size:1.4rem">📅</span>
               <span style="font-size:.8rem">Kalender</span>
