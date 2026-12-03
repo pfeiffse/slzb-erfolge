@@ -71,61 +71,84 @@ const Auth = {
 
   async init() {
     const session = await Backend.session();
+
     if (session) {
-      this._session = session;
-      this._profile = await Backend.getProfile(session.user.id);
-      if (typeof debug === 'function') debug(`Session OK: ${session.user.email}, Profil: ${JSON.stringify(this._profile)}`);
-      // Fallback wenn kein Profil gefunden
-      if (!this._profile) {
-        if (typeof debug === 'function') debug('Kein Profil gefunden – Fallback auf E-Mail');
-        this._profile = {
-          user_id: session.user.id,
-          role: 'trainer',
-          display_name: session.user.email,
-          username: session.user.email,
-        };
-      }
-    }
-    Backend.client.auth.onAuthStateChange(async (event, session) => {
-      this._session = session;
-      if (session) {
-        this._profile = await Backend.getProfile(session.user.id);
-        if (!this._profile) {
-          this._profile = {
-            user_id: session.user.id,
-            role: 'trainer',
-            display_name: session.user.email,
-            username: session.user.email,
-          };
-        }
+      const profile = await Backend.getProfile(session.user.id);
+
+      if (profile && profile.active === true) {
+        this._session = session;
+        this._profile = profile;
       } else {
+        await Backend.client.auth.signOut();
+        this._session = null;
+        this._profile = null;
+      }
+    } else {
+      this._session = null;
+      this._profile = null;
+    }
+
+    Backend.client.auth.onAuthStateChange(async (event, session) => {
+      if (!session) {
+        this._session = null;
+        this._profile = null;
+        return;
+      }
+
+      const profile = await Backend.getProfile(session.user.id);
+
+      if (profile && profile.active === true) {
+        this._session = session;
+        this._profile = profile;
+      } else {
+        this._session = null;
         this._profile = null;
       }
     });
-    return !!session;
+
+    return this.isLoggedIn();
   },
 
   async login(email, password) {
-    if (typeof debug === 'function') debug(`Login-Versuch: ${email}`);
-    const { data, error } = await Backend.client.auth.signInWithPassword({ email, password });
+    const { data, error } = await Backend.client.auth.signInWithPassword({
+      email,
+      password
+    });
+
     if (error) {
-      if (typeof debug === 'function') debug(`Login Fehler: ${error.message}`);
-      return { ok: false, fehler: error.message };
-    }
-    if (typeof debug === 'function') debug(`Login OK: ${data.user.id}`);
-    this._session = data.session;
-    this._profile = await Backend.getProfile(data.user.id);
-    if (typeof debug === 'function') debug(`Profil: ${JSON.stringify(this._profile)}`);
-    // Fallback wenn kein Profil
-    if (!this._profile) {
-      if (typeof debug === 'function') debug('Kein Profil – Fallback');
-      this._profile = {
-        user_id: data.user.id,
-        role: 'trainer',
-        display_name: data.user.email,
-        username: data.user.email,
+      return {
+        ok: false,
+        fehler: 'E-Mail oder Passwort falsch.'
       };
     }
+
+    const profile = await Backend.getProfile(data.user.id);
+
+    if (!profile) {
+      await Backend.client.auth.signOut();
+      this._session = null;
+      this._profile = null;
+
+      return {
+        ok: false,
+        fehler: 'Kein freigeschaltetes Profil fuer dieses Konto.'
+      };
+    }
+
+    if (profile.active !== true) {
+      await Backend.client.auth.signOut();
+      this._session = null;
+      this._profile = null;
+
+      return {
+        ok: false,
+        fehler: 'Dieses Konto ist nicht freigeschaltet.'
+      };
+    }
+
+    this._session = data.session;
+    this._profile = profile;
+
     return { ok: true };
   },
 
@@ -135,15 +158,42 @@ const Auth = {
     this._profile = null;
   },
 
-  isLoggedIn()  { return !!this._session; },
-  id()          { return this._session?.user?.id || null; },
-  email()       { return this._session?.user?.email || ''; },
-  name()        { return this._profile?.display_name || this._profile?.username || this.email(); },
-  rolle()       { return String(this._profile?.role || 'trainer'); },
-  username()    { return this._profile?.username || ''; },
+  isLoggedIn() {
+    return !!this._session && this._profile?.active === true;
+  },
+
+  id() {
+    return this.isLoggedIn() ? this._session.user.id : null;
+  },
+
+  email() {
+    return this.isLoggedIn() ? (this._session.user.email || '') : '';
+  },
+
+  name() {
+    if (!this.isLoggedIn()) return '';
+    return this._profile.display_name ||
+      this._profile.username ||
+      this.email();
+  },
+
+  rolle() {
+    return this.isLoggedIn()
+      ? String(this._profile.role || '')
+      : '';
+  },
+
+  username() {
+    return this.isLoggedIn()
+      ? (this._profile.username || '')
+      : '';
+  },
 
   canDo(action) {
+    if (!this.isLoggedIn()) return false;
+
     const r = this.rolle();
+
     const perms = {
       erfassen:    ['trainer','mitarbeiter','redaktion','oea','admin','schueler'],
       bearbeiten:  ['redaktion','oea','admin'],
@@ -154,11 +204,15 @@ const Auth = {
       nichtSport:  ['mitarbeiter','trainer','redaktion','oea','admin'],
       voting:      ['redaktion','oea','admin','schueler'],
     };
-    return (perms[action]||[]).includes(r);
+
+    return (perms[action] || []).includes(r);
   },
 
   async aenderePasswort(neuesPasswort) {
-    const { error } = await Backend.client.auth.updateUser({ password: neuesPasswort });
+    const { error } = await Backend.client.auth.updateUser({
+      password: neuesPasswort
+    });
+
     if (error) throw new Error(error.message);
   },
 };

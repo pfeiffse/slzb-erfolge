@@ -98,7 +98,6 @@ async function fuehreBildUploadDurch(erfolgId) {
     // Session prüfen
     const session = await Backend.session();
     if (!session) throw new Error('Nicht angemeldet – bitte neu einloggen.');
-    console.log('Session vorhanden:', session.user.id);
 
     // 1. Datei in Supabase Storage hochladen
     const userId    = Auth.id();
@@ -117,7 +116,6 @@ async function fuehreBildUploadDurch(erfolgId) {
       console.error('Storage Upload Fehler:', uploadError);
       throw new Error('Storage Upload: ' + uploadError.message);
     }
-    console.log('Storage Upload OK:', uploadData);
 
     // 2. Metadaten in achievement_media speichern
     const metadaten = {
@@ -134,7 +132,6 @@ async function fuehreBildUploadDurch(erfolgId) {
       uploaded_by:      userId || null,
       created_at:       new Date().toISOString(),
     };
-    console.log('Metadaten:', metadaten);
 
     const { error: metaError } = await Backend.client
       .from('achievement_media')
