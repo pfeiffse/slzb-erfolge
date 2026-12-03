@@ -140,7 +140,6 @@ async function erstelleProfilAusMeldungWennNoetig(athletName, sportart, erfolgId
         await Backend.client.from('achievements')
           .update({ profil_id: profil.id })
           .eq('id', erfolgId)
-          .catch(() => {}); // Spalte existiert möglicherweise noch nicht
       }
       return;
     }
@@ -160,7 +159,6 @@ async function erstelleProfilAusMeldungWennNoetig(athletName, sportart, erfolgId
       await Backend.client.from('achievements')
         .update({ profil_id: gespeichert.id })
         .eq('id', erfolgId)
-        .catch(() => {});
     }
     console.info('[Auto-Profil] Erstellt für:', athletName);
   } catch(e) {
