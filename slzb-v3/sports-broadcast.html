@@ -1,70 +1,130 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLZB Sports Broadcast</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020b18;color:#fff;font-family:Segoe UI,Arial,sans-serif}.scene{position:absolute;inset:0;overflow:hidden}.photo{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;object-position:center 22%;filter:brightness(.90) saturate(1.03);animation:cam 10s linear both}.scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(2,11,24,.86) 0%,rgba(2,11,24,.44) 30%,rgba(2,11,24,.08) 58%,transparent 78%),linear-gradient(90deg,rgba(2,11,24,.42) 0%,rgba(2,11,24,.16) 38%,transparent 67%)}.grid{position:absolute;inset:0;opacity:.12;background-image:linear-gradient(#78d5ff33 1px,transparent 1px),linear-gradient(90deg,#78d5ff22 1px,transparent 1px);background-size:60px 60px}.content{position:absolute;left:5vw;right:5vw;bottom:7vh;z-index:5}.sport{display:inline-block;background:#78d5ff;color:#03152d;padding:7px 16px;font-weight:900;letter-spacing:.15em;text-transform:uppercase;clip-path:polygon(0 0,94% 0,100% 100%,0 100%);animation:strip .45s .4s both}.headline{font-size:clamp(40px,6.4vw,112px);line-height:.9;text-transform:uppercase;font-style:italic;font-weight:950;letter-spacing:-.045em;max-width:1050px;margin:17px 0;animation:head .8s .75s both}.headline.long{font-size:clamp(34px,5.2vw,82px);line-height:.96}.headline.very-long{font-size:clamp(29px,4.35vw,68px);line-height:1}.details{display:flex;flex-wrap:wrap;gap:12px 20px;font-size:clamp(17px,1.55vw,27px);font-weight:650}.detail{opacity:0;transform:translateX(-30px);animation:detail .55s 1.55s both}.detail:nth-child(2){animation-delay:1.72s}.detail:nth-child(3){animation-delay:1.89s}.result{border-left:5px solid #78d5ff;padding:8px 15px;background:#063a72aa}.desc{margin-top:15px;max-width:min(920px,88vw);font-size:clamp(14px,1.15vw,20px);line-height:1.28;color:#e9f4fccc;animation:detail .6s 2.1s both}.wipe{position:fixed;inset:-20%;z-index:50;background:linear-gradient(90deg,#03152d 0 40%,#78d5ff 40% 47%,#fff 47% 50%,#063a72 50%);transform:translateX(-145%) skewX(-14deg)}.wipe.go{animation:wipe 1s cubic-bezier(.76,0,.24,1)}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 70% 30%,#0a3768,#020b18 65%)}.empty strong{font-size:28px}.empty small{display:block;margin-top:10px;color:#bad5e7}.championship .sport{background:#dfb84d}.championship .result{border-color:#dfb84d}.podium .headline:before{content:attr(data-place);font-size:1.8em;color:transparent;-webkit-text-stroke:2px #ffffffaa;margin-right:.15em}.record .result{font-size:1.4em;color:#78d5ff}.team .content{text-align:center}.team .headline,.team .details,.team .desc{margin-left:auto;margin-right:auto}.team .details{justify-content:center}.story .headline{font-size:clamp(42px,5.8vw,106px)}@keyframes cam{from{transform:scale(1.01)}to{transform:scale(1.07)}}@keyframes strip{from{opacity:0;transform:translateX(-100px)}to{opacity:1;transform:none}}@keyframes head{from{opacity:0;transform:translateY(80px);clip-path:inset(100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0)}}@keyframes detail{to{opacity:1;transform:none}}@keyframes wipe{0%{transform:translateX(-145%) skewX(-14deg)}50%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(145%) skewX(-14deg)}}
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLZB Erfolge + Vertretungsplan</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#03152d;font-family:"Segoe UI",Arial,sans-serif;color:#fff}#app{height:100vh;display:grid;grid-template-rows:66px 1fr}#header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 24px;background:linear-gradient(90deg,#03152d,#063a72 50%,#03152d);border-bottom:2px solid #78d5ff;z-index:30;box-shadow:0 3px 14px rgba(0,0,0,.25)}#brand{display:flex;align-items:center;gap:14px;justify-self:start}#brand img{height:46px;max-width:190px;object-fit:contain}#datetime{text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}#clock{font-size:25px;font-weight:850;letter-spacing:.02em}#date{margin-top:3px;font-size:11px;color:#b9d7ee;letter-spacing:.09em;text-transform:uppercase;font-weight:650}#tag{justify-self:end;font-size:22px;font-weight:900;font-style:italic;letter-spacing:-.02em}.layout{display:grid;grid-template-columns:60fr 5px 40fr;min-height:0}.panel{position:relative;min-width:0;min-height:0;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}.divider{background:linear-gradient(#78d5ff,#1477b8,#78d5ff)}#vp{background:#fff}.tabs{height:42px;display:flex;background:#063a72;border-bottom:1px solid rgba(255,255,255,.12)}.tab{flex:1;border:0;border-bottom:3px solid transparent;background:transparent;color:#b9d7ee;font:800 11px/1 "Segoe UI",Arial;letter-spacing:.08em;cursor:pointer}.tab.active{background:rgba(120,213,255,.1);color:#fff;border-bottom-color:#78d5ff}.vpwrap{height:calc(100% - 42px);overflow:auto;background:#fff}.vpPlaceholder{height:100%;display:grid;place-items:center;color:#456;background:linear-gradient(145deg,#f6f9fc,#dfeaf3);text-align:center;padding:30px}.vpPlaceholder strong{font-size:18px;color:#063a72}.vpPlaceholder small{display:block;margin-top:7px;color:#789}#vpframe{background:#fff}
+@media(max-width:900px){#app{grid-template-rows:58px 1fr}#brand img{height:38px}#tag{font-size:16px}#clock{font-size:20px}.layout{grid-template-columns:55fr 4px 45fr}}
 
-.athlete-scene{position:absolute;inset:0;overflow:hidden;background:#020b18}.athlete-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;filter:brightness(.72) saturate(1.05);animation:cam 12s linear both}.athlete-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,11,24,.96) 0%,rgba(2,11,24,.76) 42%,rgba(2,11,24,.12) 76%),linear-gradient(0deg,rgba(2,11,24,.88),transparent 60%)}.athlete-content{position:absolute;z-index:5;left:5vw;right:5vw;bottom:7vh}.athlete-kicker{display:inline-block;padding:8px 18px;background:#dfb84d;color:#03152d;font-weight:950;letter-spacing:.13em;text-transform:uppercase}.athlete-name{font-size:clamp(46px,6.6vw,112px);line-height:.92;text-transform:uppercase;font-style:italic;font-weight:950;margin:18px 0}.athlete-meta{font-size:clamp(17px,1.55vw,27px);font-weight:750;color:#d9edf9}.athlete-text{margin-top:14px;max-width:780px;font-size:clamp(16px,1.25vw,22px);line-height:1.35}.athlete-wins{display:grid;gap:7px;margin-top:18px;max-width:850px}.athlete-win{background:#063a72b8;border-left:5px solid #78d5ff;padding:8px 12px;font-size:clamp(14px,1.15vw,20px)}
+:root{--left:60%;--ticker-h:48px}.layout{grid-template-columns:var(--left) 8px minmax(0,1fr);padding-bottom:var(--ticker-h)}.divider{cursor:col-resize;touch-action:none;position:relative}.divider:after{content:"";position:absolute;inset:0 -7px}.ticker{position:fixed;left:0;right:0;bottom:0;height:var(--ticker-h);z-index:60;background:#03152d;border-top:2px solid #78d5ff;display:flex;align-items:center;overflow:hidden}.ticker-label{height:100%;display:flex;align-items:center;padding:0 20px;background:#78d5ff;color:#03152d;font-weight:950;letter-spacing:.12em;text-transform:uppercase;z-index:2}.ticker-track{white-space:nowrap;position:absolute;left:0;color:#fff;z-index:1;font-size:20px;font-weight:750;transform:translateX(100vw);font-size:20px;font-weight:750;will-change:transform}.interstitial{position:fixed;inset:0;z-index:100;display:none;background:radial-gradient(circle at 70% 30%,#0b4b88,#03152d 66%);overflow:hidden}.interstitial.active{display:grid;place-items:center;animation:intro .7s both}.interstitial:before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(115deg,transparent 0 90px,#78d5ff18 92px 96px);animation:gridmove 8s linear infinite}.interstitial-card{position:relative;z-index:3;text-align:center;padding:7vh 8vw}.interstitial-logo{max-width:280px;max-height:190px;filter:drop-shadow(0 10px 24px #0008)}.interstitial h1{font-size:clamp(38px,5.6vw,92px);line-height:1;text-transform:uppercase;margin:25px 0 12px;font-weight:950;font-style:italic}.interstitial p{font-size:clamp(20px,2.1vw,36px);color:#ccecff}.interstitial strong{display:block;margin-top:28px;font-size:clamp(22px,2.5vw,42px);color:#78d5ff}@keyframes tickerMove{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes intro{from{opacity:0}to{opacity:1}}@keyframes gridmove{to{transform:translateX(180px)}}
 
-.athlete-scene .athlete-photo{object-position:center 18%;filter:brightness(.86) saturate(1.08)}.athlete-scrim{background:linear-gradient(0deg,rgba(2,11,24,.95) 0%,rgba(2,11,24,.70) 32%,rgba(2,11,24,.08) 65%,transparent 82%),linear-gradient(90deg,rgba(2,11,24,.62),transparent 58%)}.athlete-kicker{animation:strip .45s .25s both}.athlete-name{animation:head .72s .55s both}.athlete-meta{opacity:0;animation:detail .55s 1.05s both}.athlete-text{opacity:0;animation:detail .55s 1.35s both}.athlete-wins{opacity:0;animation:detail .55s 1.65s both}.athlete-stat{display:inline-flex;align-items:center;gap:8px;margin-right:12px}.athlete-stat b{color:#78d5ff}.athlete-win small{display:block;color:#c9dfed;margin-top:3px}
-</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
-const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function template(e){const h=[e.title,e.short_info,e.result_text,e.level].join(' ').toLowerCase(),n=(e.achievement_participants||[]).length;if(/rekord|bestzeit|bestleistung/.test(h))return'record';if(n>2||/team|mannschaft|staffel/.test(h))return'team';if(/meister|champion|titel/.test(h)||String(e.medal).toLowerCase()==='gold')return'championship';if(e.placement||/silber|bronze|gold/.test(String(e.medal).toLowerCase()))return'podium';return'story'}
-function headlineClass(title){const n=String(title||'').length;return n>62?'very-long':n>38?'long':''}
-function render(e){const t=template(e),people=(e.achievement_participants||[]).map(x=>x.participant_role).filter(Boolean).join(' · '),sport=sports[String(e.sport_id??'').trim()]||sports[String(e.sport_id??'').trim().toUpperCase()]||e.sport_id||'SPORT',img=image(e),place=e.placement?String(e.placement).replace(/\. Platz$/,''):'';root.innerHTML=`<section class="scene ${t}">${img?`<img class="photo" src="${esc(img)}">`:''}<div class="scrim"></div><div class="grid"></div><div class="content"><div class="sport">${esc(sport)}</div><h1 class="headline ${headlineClass(e.title)}" data-place="${esc(place)}">${esc(e.title||'Sportlicher Erfolg')}</h1><div class="details">${people?`<div class="detail">${esc(people)}</div>`:''}${e.level?`<div class="detail">${esc(e.level)}</div>`:''}${(e.result_text||e.medal||e.placement)?`<div class="detail result">${esc(e.result_text||e.medal||(e.placement+'. Platz'))}</div>`:''}</div>${e.short_info?`<div class="desc">${esc(e.short_info)}</div>`:''}</div></section>`}
-async function api(path,params=''){
- const c=window.SLZB_CONFIG||{};
- if(!c.supabaseUrl||!c.supabaseAnonKey||c.supabaseUrl.includes('HIER_')) throw Error('config.js ist noch nicht mit Supabase URL und Anon Key ausgefüllt');
- const url=c.supabaseUrl.replace(/\/$/,'')+'/rest/v1/'+path+(params?'?'+params:'');
- const r=await fetch(url,{headers:{apikey:c.supabaseAnonKey,Authorization:'Bearer '+c.supabaseAnonKey,Accept:'application/json'}});
- if(!r.ok) throw Error('Supabase REST '+r.status+': '+await r.text());
- return r.json();
-}
-function image(e){
- const path=e.achievement_media?.[0]?.storage_path;if(!path)return'';
- const c=window.SLZB_CONFIG||{};
- return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/achievement-media/'+path.split('/').map(encodeURIComponent).join('/');
-}
+.interstitial.active{display:grid}.interstitial.active .interstitial-logo{animation:brandLogo .75s .15s cubic-bezier(.2,.9,.2,1) both}.interstitial.active h1{animation:brandTitle .8s .65s cubic-bezier(.16,1,.3,1) both}.interstitial.active p{animation:brandSub .6s 1.15s both}.interstitial.active strong{animation:brandHash .55s 1.55s both}.interstitial-flash{position:absolute;z-index:1;inset:-20%;background:linear-gradient(105deg,transparent 35%,#78d5ffcc 47%,#fff 50%,#78d5ff55 53%,transparent 66%);transform:translateX(-130%);pointer-events:none}.interstitial.active .interstitial-flash{animation:brandWipe 1.15s cubic-bezier(.76,0,.24,1) both}.interstitial-bars{position:absolute;inset:0;z-index:2;pointer-events:none}.interstitial-bars:before,.interstitial-bars:after{content:"";position:absolute;left:0;width:100%;height:8px;background:#78d5ff;transform:scaleX(0)}.interstitial-bars:before{top:17%;transform-origin:left}.interstitial-bars:after{bottom:24%;transform-origin:right}.interstitial.active .interstitial-bars:before,.interstitial.active .interstitial-bars:after{animation:brandBar .75s 1.05s ease-out forwards}@keyframes brandLogo{from{opacity:0;transform:translateY(-70px) scale(.76);filter:blur(12px)}to{opacity:1;transform:none;filter:drop-shadow(0 10px 24px #0008)}}@keyframes brandTitle{from{opacity:0;transform:translateY(75px);clip-path:inset(100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0)}}@keyframes brandSub{from{opacity:0;letter-spacing:.45em}to{opacity:1;letter-spacing:normal}}@keyframes brandHash{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:scale(1)}}@keyframes brandWipe{0%{transform:translateX(-130%) skewX(-12deg)}55%{transform:translateX(0) skewX(-12deg)}100%{transform:translateX(130%) skewX(-12deg)}}@keyframes brandBar{to{transform:scaleX(1)}}
+</style></head><body><div id="app"><header id="header"><div id="brand"><img src="slzb-logo.png" alt="SLZB" onerror="this.src='slzb-sport-erfolge-logo.png';this.onerror=null"></div><div id="datetime"><div id="clock">00:00</div><div id="date"></div></div><div id="tag">#SLZBerlin</div></header><main class="layout"><section class="panel"><iframe id="broadcast" title="Sportliche Erfolge" allow="autoplay;fullscreen"></iframe></section><div class="divider"></div><section class="panel" id="vp"><div class="tabs"><button class="tab active" data-tab="heute">HEUTE</button><button class="tab" data-tab="morgen">MORGEN</button><button class="tab" data-tab="uebersicht">ÜBERSICHT</button></div><div class="vpwrap"><iframe id="vpframe" title="Vertretungsplan"></iframe><div id="vpmsg" class="vpPlaceholder" style="display:none"><div><strong>Vertretungsplan nicht erreichbar</strong><small>Die Anzeige aktualisiert sich automatisch.</small></div></div></div></section></main></div>
+<div id="ticker" class="ticker"><div id="tickerLabel" class="ticker-label">AKTUELL</div><div id="tickerTrack" class="ticker-track"></div></div><div id="interstitial" class="interstitial"><div class="interstitial-flash"></div><div class="interstitial-bars"></div><div class="interstitial-card"><img class="interstitial-logo" src="slzb-logo.png" alt="SLZB"><h1>Schul- und Leistungssportzentrum Berlin</h1><p>Schule und Spitzensport unter einem Dach</p><strong>#SLZBerlin</strong></div></div><script src="config.js"></script><script>
+const P=new URLSearchParams(location.search);
+const tickerLabel=document.getElementById('tickerLabel');
+const tickerTrack=document.getElementById('tickerTrack');
+const interstitial=document.getElementById('interstitial');
 
-function athleteImage(a){if(a.bild_url)return a.bild_url;if(a.storage_path){const c=window.SLZB_CONFIG||{};return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/'+encodeURIComponent(a.storage_bucket||'achievement-media')+'/'+a.storage_path.split('/').map(encodeURIComponent).join('/')}return''}
-function shuffledAthletes(rows){return [...rows].sort(()=>Math.random()-.5)}
-function renderAthlete(a){
- const img=athleteImage(a),meta=[a.sportart,a.klasse,a.kader].filter(Boolean),wins=Array.isArray(a.letzte_erfolge)?a.letzte_erfolge.slice(0,3):[];
- root.innerHTML=`<section class="athlete-scene">${img?`<img class="athlete-photo" src="${esc(img)}">`:''}<div class="athlete-scrim"></div><div class="grid"></div><div class="athlete-content"><div class="athlete-kicker">Athlet im Fokus</div><h1 class="athlete-name">${esc(a.name)}</h1><div class="athlete-meta">${meta.map((x,j)=>`<span class="athlete-stat">${j===0?'<b>SPORT</b>':j===1?'<b>KLASSE</b>':'<b>VEREIN / KADER</b>'} ${esc(x)}</span>`).join('')}</div>${a.broadcast_text?`<div class="athlete-text">${esc(a.broadcast_text)}</div>`:''}${wins.length?`<div class="athlete-wins">${wins.map(w=>`<div class="athlete-win">${esc(w.title||'Erfolg')}<small>${[w.event_date,w.result_text,w.medal,w.placement?`${w.placement}. Platz`:null].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')}</div>`:''}</div></section>`;
-}
-
-function normName(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
-function achievementResult(a){return a.result_text||a.medal||(a.placement?`${a.placement}. Platz`:'')}
-function attachAthleteWins(){
- const byProfile=new Map(),byName=new Map();
- for(const a of items){
-  if(a.profil_id){if(!byProfile.has(a.profil_id))byProfile.set(a.profil_id,[]);byProfile.get(a.profil_id).push(a)}
-  for(const p of (a.achievement_participants||[])){
-   const n=normName(p.participant_role);if(!n)continue;
-   if(!byName.has(n))byName.set(n,[]);byName.get(n).push(a)
-  }
- }
- for(const at of athletes){
-  let wins=byProfile.get(at.id)||[];
-  if(!wins.length){
-   const candidates=[at.name,`${at.vorname||''} ${at.nachname||''}`].map(normName).filter(Boolean);
-   wins=candidates.flatMap(n=>byName.get(n)||[])
-  }
-  const unique=[...new Map(wins.map(x=>[x.id,x])).values()].sort((a,b)=>String(b.event_date||'').localeCompare(String(a.event_date||''))).slice(0,3);
-  at.letzte_erfolge=unique.map(a=>({id:a.id,title:a.title,event_date:a.event_date,placement:a.placement,medal:a.medal,result_text:achievementResult(a),short_info:a.short_info}))
- }
-}
-async function load(){
+const CFG=window.SLZB_CONFIG||{};
+async function rest(path,query=''){if(!CFG.supabaseUrl||!CFG.supabaseAnonKey)throw Error('config.js fehlt');const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/rest/v1/'+path+(query?'?'+query:''),{headers:{apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey}});if(!r.ok)throw Error(path+' '+r.status+': '+await r.text());return r.json()}
+let tickerItems=[],tickerIndex=0,tickerRunning=false;
+async function loadTicker(){
  try{
-  const c=window.SLZB_CONFIG||{};
-  if(!c.supabaseUrl||!c.supabaseAnonKey||c.supabaseUrl.includes('HIER_')) throw Error('config.js enthält noch keine echten Supabase-Werte');
-  const sportsRows=await api('sports','select=id,name&active=eq.true&order=name.asc');
-  try{if(!athletes.length)athletes=shuffledAthletes(await api('athleten_profile','select=id,name,vorname,nachname,sportart,klasse,kader,bild_url,storage_bucket,storage_path,broadcast_prioritaet,broadcast_text&aktiv=eq.true&broadcast_freigabe=eq.true&or=(bild_url.not.is.null,storage_path.not.is.null)'));console.info('[Athleten im Fokus]',athletes.length,'geladen')}catch(err){athletes=[];console.warn('[Athleten im Fokus]',err)}
-  sports=Object.fromEntries((sportsRows||[]).flatMap(x=>{const id=String(x.id??'').trim();return [[id,x.name],[id.toUpperCase(),x.name]];}));
-  const select=encodeURIComponent('id,title,sport_id,event_date,placement,medal,level,result_text,short_info,profil_id,achievement_participants(student_id,participant_role),achievement_media(storage_path)');
-  items=await api('achievements','select='+select+'&status=in.(Freigegeben,Veröffentlicht)&deleted_at=is.null&order=event_date.asc&limit=60');
-  if(!items.length)throw Error('Keine freigegebenen Meldungen gefunden');attachAthleteWins();
-  render(items[i%items.length]);
-  if(!window._sceneTimer)window._sceneTimer=setInterval(next,D);
- }catch(e){console.error(e);root.innerHTML=`<div class="empty"><div><strong>Sportdaten nicht erreichbar</strong><small>${esc(e.message)}</small></div></div>`}
+  let rows=[];
+  try{rows=await rest('broadcast_ticker','select=id,text,kategorie,prioritaet,gueltig_von,gueltig_bis,aktiv&aktiv=eq.true')}catch(e){rows=await rest('broadcast_ticker_aktuell','select=*')}
+  const now=Date.now();tickerItems=(rows||[]).filter(x=>(!x.gueltig_von||Date.parse(x.gueltig_von)<=now)&&(!x.gueltig_bis||Date.parse(x.gueltig_bis)>=now)).sort((a,b)=>(b.prioritaet||0)-(a.prioritaet||0));
+  console.info('[Ticker]',tickerItems.length,'Meldungen geladen');
+  if(tickerItems.length&&!tickerRunning)runTicker();
+  else if(!tickerItems.length){if(tickerLabel)tickerLabel.textContent='INFO';if(tickerTrack)tickerTrack.textContent='Aktuell liegen keine Meldungen vor.';}
+ }catch(err){console.error('[Ticker]',err);if(tickerLabel)tickerLabel.textContent='INFO';if(tickerTrack)tickerTrack.textContent='Ticker konnte nicht geladen werden';}
 }
-function next(){if(!items.length)return;wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go');setTimeout(()=>{sceneCount++;if(athletes.length&&(sceneCount===1||(sceneCount-1)%4===0)){{if(athleteIndex>0&&athleteIndex%athletes.length===0)athletes=shuffledAthletes(athletes);renderAthlete(athletes[athleteIndex++%athletes.length])}}else{i=(i+1)%items.length;render(items[i])}},480);setTimeout(()=>wipe.classList.remove('go'),1050)}load();setInterval(load,300000);
+function runTicker(){
+ if(!tickerItems.length){tickerRunning=false;return;}
+ tickerRunning=true;const x=tickerItems[tickerIndex++%tickerItems.length];
+ if(tickerLabel)tickerLabel.textContent=x.kategorie||'AKTUELL';if(tickerTrack)tickerTrack.textContent=x.text;
+ const duration=Math.max(14,(innerWidth+(tickerTrack?.scrollWidth||0))/90);
+ if(!tickerTrack){tickerRunning=false;return;}tickerTrack.style.animation='none';void tickerTrack.offsetWidth;
+ tickerTrack.style.animation=`tickerMove ${duration}s linear forwards`;
+ setTimeout(runTicker,duration*1000+700);
+}
+loadTicker();setInterval(loadTicker,60000);
+const divider=document.querySelector('.divider');let dragging=false;
+divider.addEventListener('pointerdown',e=>{dragging=true;divider.setPointerCapture(e.pointerId)});divider.addEventListener('pointermove',e=>{if(!dragging)return;const pct=Math.max(35,Math.min(70,e.clientX/innerWidth*100));document.documentElement.style.setProperty('--left',pct+'%');localStorage.setItem('slzbSplit',pct)});divider.addEventListener('pointerup',()=>dragging=false);divider.addEventListener('pointercancel',()=>dragging=false);const saved=+localStorage.getItem('slzbSplit');if(saved)document.documentElement.style.setProperty('--left',saved+'%');
+let completedVpDays=0,vpWatchdog=null,interstitialOpen=false;
+function showInterstitial(){if(interstitialOpen)return;interstitialOpen=true;clearTimeout(vpWatchdog);const el=interstitial;if(!el){console.error('[Interstitial] DOM-Element fehlt');interstitialOpen=false;return;}el.classList.remove('active');void el.offsetWidth;el.classList.add('active');setTimeout(()=>{el.classList.remove('active');interstitialOpen=false;completedVpDays=0;show('heute')},7000)}
+const owner=P.get('owner')||'pfeiffse',repo=P.get('repo')||'slzb-erfolge';const root=`https://${owner}.github.io/${repo}`;
+const URLS={heute:'/slzb-erfolge/scripts/vplan/VP%20heute.html',morgen:'/slzb-erfolge/scripts/vplan/VP%20morgen.html',uebersicht:'/slzb-erfolge/scripts/vplan/VP%20Uebersicht.html'};
+const broadcast=document.getElementById('broadcast');broadcast.src=`sports-broadcast.html?sceneDuration=${P.get('sceneDuration')||10000}&zeitraum=${P.get('zeitraum')||'31tage'}`;
+function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});document.getElementById('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});} tick();setInterval(tick,1000);
+const f=document.getElementById('vpframe'),msg=document.getElementById('vpmsg');
+let current='heute',idx=0,order=['heute','morgen'];
+let vpScrollTimer=null,vpSwitchPending=false,vpLoadToken=0;
+const VP_SCROLL_TICK=35;       // ca. 28 px/s bei 1 px pro Tick
+const VP_BOTTOM_PAUSE=1800;    // 1,8 s unten stehen lassen
+const VP_NO_SCROLL_DWELL=15000;// kurze VP: 15 s zeigen, dann Tag wechseln
+
+function injectVP(){
+  try{
+    const d=f.contentDocument||f.contentWindow.document;if(!d?.head)return;
+    let st=d.getElementById('slzb-vp-display');
+    if(!st){
+      st=d.createElement('style');st.id='slzb-vp-display';
+      st.textContent='html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:Arial,sans-serif!important;scroll-behavior:auto!important} body{font-size:18px!important;padding-bottom:28px!important} table{width:100%!important;border-collapse:collapse!important} td,th{padding:7px 8px!important;font-size:16px!important;border:1px solid #d7e0e8!important} th{background:#063a72!important;color:#fff!important} tr:nth-child(even){background:#f4f8fb!important}';
+      d.head.appendChild(st);
+    }
+  }catch(e){console.warn('[VP CSS]',e.message)}
+}
+function stopVpScroll(){if(vpScrollTimer){clearInterval(vpScrollTimer);vpScrollTimer=null;}vpSwitchPending=false;}
+function nextVpDay(){if(interstitialOpen)return;completedVpDays++;if(completedVpDays>=2){showInterstitial();return;}idx=(order.indexOf(current)+1)%order.length;show(order[idx]);}
+function vpScrollTargets(doc){
+  const all=[doc.scrollingElement,doc.documentElement,doc.body,...doc.querySelectorAll('*')].filter(Boolean);
+  const seen=new Set(), out=[];
+  for(const el of all){
+    if(seen.has(el))continue;seen.add(el);
+    const range=(el.scrollHeight||0)-(el.clientHeight||0);
+    let oy='';try{oy=doc.defaultView.getComputedStyle(el).overflowY}catch(e){}
+    if(range>4 && (/(auto|scroll)/.test(oy)||el===doc.scrollingElement||el===doc.documentElement||el===doc.body))out.push(el);
+  }
+  return out.sort((a,b)=>((b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight)));
+}
+function startVpAutoScroll(loadToken){
+  stopVpScroll();
+  let doc,win,targets=[];
+  try{win=f.contentWindow;doc=f.contentDocument||win.document;targets=vpScrollTargets(doc);}catch(e){console.warn('[VP Scroll]',e.message);return;}
+  if(!doc||!win)return;
+  // Der AccessSchule-VP kann je nach Export auf body, html oder einem inneren DIV scrollen.
+  // Deshalb alle tatsächlich scrollbaren Ziele parallel bewegen statt nur window.scrollY.
+  win.scrollTo(0,0);doc.documentElement.scrollTop=0;if(doc.body)doc.body.scrollTop=0;targets.forEach(el=>el.scrollTop=0);
+  if(!targets.length){
+    vpSwitchPending=true;
+    setTimeout(()=>{if(loadToken===vpLoadToken&&vpSwitchPending)nextVpDay();},VP_NO_SCROLL_DWELL);
+    return;
+  }
+  let stagnant=0,lastProgress=-1;
+  vpScrollTimer=setInterval(()=>{
+    if(loadToken!==vpLoadToken){stopVpScroll();return;}
+    targets=vpScrollTargets(doc);
+    let maxProgress=0, unfinished=false;
+    for(const el of targets){
+      const max=Math.max(0,el.scrollHeight-el.clientHeight), y=el.scrollTop||0;
+      if(max>4){maxProgress=Math.max(maxProgress,y);if(y<max-2){el.scrollTop=Math.min(max,y+1);unfinished=true;}}
+    }
+    // Zusätzlich Root erzwingen, falls Edge den Scrollcontainer dynamisch wechselt.
+    const rootMax=Math.max(doc.documentElement.scrollHeight,doc.body?.scrollHeight||0)-win.innerHeight;
+    const rootY=Math.max(win.scrollY||0,doc.documentElement.scrollTop||0,doc.body?.scrollTop||0);
+    if(rootMax>4&&rootY<rootMax-2){win.scrollTo(0,Math.min(rootMax,rootY+1));doc.documentElement.scrollTop=Math.min(rootMax,rootY+1);if(doc.body)doc.body.scrollTop=Math.min(rootMax,rootY+1);unfinished=true;maxProgress=Math.max(maxProgress,rootY);}
+    stagnant=(maxProgress===lastProgress)?stagnant+1:0;lastProgress=maxProgress;
+    if(!unfinished || stagnant>120){
+      clearInterval(vpScrollTimer);vpScrollTimer=null;vpSwitchPending=true;
+      setTimeout(()=>{if(loadToken===vpLoadToken&&vpSwitchPending)nextVpDay();},VP_BOTTOM_PAUSE);
+    }
+  },VP_SCROLL_TICK);
+}
+function show(tab){
+  current=tab;idx=Math.max(0,order.indexOf(tab));vpLoadToken++;const token=vpLoadToken;stopVpScroll();clearTimeout(vpWatchdog);vpWatchdog=setTimeout(()=>{if(token===vpLoadToken&&!interstitialOpen)nextVpDay()},35000);
+  msg.style.display='none';f.style.display='block';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  f.onload=()=>{
+    if(token!==vpLoadToken)return;
+    injectVP();msg.style.display='none';
+    // DOM/Layout kurz setzen lassen, dann von oben automatisch scrollen
+    setTimeout(()=>startVpAutoScroll(token),700);
+  };
+  f.onerror=()=>{if(token!==vpLoadToken)return;f.style.display='none';msg.style.display='grid';};
+  f.src=URLS[tab]+(URLS[tab].includes('?')?'&':'?')+'t='+Date.now();
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+show('heute');
+// Kein starrer Heute/Morgen-Timer mehr: Wechsel erfolgt am Scroll-Ende.
+// Nur Daten-Reload; ein Reload beginnt den aktuellen Tag wieder oben.
+setInterval(()=>show(current),Number(P.get('vpReload'))||300000);
 </script></body></html>
