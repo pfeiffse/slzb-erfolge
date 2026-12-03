@@ -205,7 +205,7 @@ function kerndatenFelder(extra='') {
   </div>
   <div class="form-row cols-2">
     <div class="form-group"><label>Platzierung</label>
-      <input type="number" id="f-platzierung" min="1" placeholder="1" oninput=\\"syncPlatzMedaille(this.value)\\"></div>
+      <input type="number" id="f-platzierung" min="1" placeholder="1" oninput="syncPlatzMedaille(this.value)"></div>
     <div class="form-group"><label>Wettbewerb / Veranstaltung</label>
       <input type="text" id="f-wettbewerb-text" placeholder="z.B. Deutsche Meisterschaften 2026" autocomplete="off"></div>
   </div>
@@ -227,7 +227,7 @@ function kerndatenFelder(extra='') {
         <div class="form-group"><label>Ebene</label>
           <select id="f-ebene"><option value="">–</option>${ebeneOptions()}</select></div>
         <div class="form-group"><label>Medaille</label>
-          <select id="f-medaille" onchange=\\"syncMedaillePlatz(this.value)\\">${['keine','Bronze','Silber','Gold'].map(m=>`<option>${m}</option>`).join('')}</select></div>
+          <select id="f-medaille" onchange="syncMedaillePlatz(this.value)">${['keine','Bronze','Silber','Gold'].map(m=>`<option>${m}</option>`).join('')}</select></div>
       </div>
       <div class="form-row cols-3">
         <div class="form-group"><label>Ergebnis (Wert)</label>
