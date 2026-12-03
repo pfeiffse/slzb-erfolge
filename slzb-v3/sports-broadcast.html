@@ -32,8 +32,8 @@ async function load(){
  try{
   const c=window.SLZB_CONFIG||{};
   if(!c.supabaseUrl||!c.supabaseAnonKey||c.supabaseUrl.includes('HIER_')) throw Error('config.js enthält noch keine echten Supabase-Werte');
-  const [sportsRows,athleteRows]=await Promise.all([api('sports','select=id,name&active=eq.true&order=name.asc'),api('broadcast_athleten','select=*')]);
-  athletes=shuffledAthletes(athleteRows||[]);
+  const sportsRows=await api('sports','select=id,name&active=eq.true&order=name.asc');
+  try{athletes=shuffledAthletes(await api('broadcast_athleten','select=*'));console.info('[Athleten im Fokus]',athletes.length,'geladen')}catch(err){athletes=[];console.warn('[Athleten im Fokus]',err)}
   sports=Object.fromEntries((sportsRows||[]).flatMap(x=>{const id=String(x.id??'').trim();return [[id,x.name],[id.toUpperCase(),x.name]];}));
   const select=encodeURIComponent('id,title,sport_id,event_date,placement,medal,level,result_text,short_info,achievement_participants(participant_role),achievement_media(storage_path)');
   items=await api('achievements','select='+select+'&status=in.(Freigegeben,Veröffentlicht)&deleted_at=is.null&order=event_date.asc&limit=60');
@@ -42,5 +42,5 @@ async function load(){
   if(!window._sceneTimer)window._sceneTimer=setInterval(next,D);
  }catch(e){console.error(e);root.innerHTML=`<div class="empty"><div><strong>Sportdaten nicht erreichbar</strong><small>${esc(e.message)}</small></div></div>`}
 }
-function next(){if(!items.length)return;wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go');setTimeout(()=>{sceneCount++;if(athletes.length&&sceneCount%4===0){renderAthlete(athletes[athleteIndex++%athletes.length])}else{i=(i+1)%items.length;render(items[i])}},480);setTimeout(()=>wipe.classList.remove('go'),1050)}load();setInterval(load,300000);
+function next(){if(!items.length)return;wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go');setTimeout(()=>{sceneCount++;if(athletes.length&&(sceneCount===1||(sceneCount-1)%4===0)){renderAthlete(athletes[athleteIndex++%athletes.length])}else{i=(i+1)%items.length;render(items[i])}},480);setTimeout(()=>wipe.classList.remove('go'),1050)}load();setInterval(load,300000);
 </script></body></html>
