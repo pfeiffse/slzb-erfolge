@@ -212,14 +212,13 @@ async function renderErgebnisErfassung() {
               </div>
             </div>
 
-            <div class="form-row cols-3">
+            <div class="form-row cols-2">
               <div class="form-group">
-                <label>Ergebniswert</label>
+                <label>Ergebnis / Spielstand</label>
                 <input
-                  id="result-value"
-                  type="number"
-                  step="any"
-                  placeholder="39.42">
+                  id="result-text"
+                  type="text"
+                  placeholder="z. B. 15:12, 10,85 oder DNF">
               </div>
 
               <div class="form-group">
@@ -227,15 +226,19 @@ async function renderErgebnisErfassung() {
                 <input
                   id="result-unit"
                   type="text"
-                  placeholder="Sekunden">
+                  placeholder="z. B. Punkte, Tore, Sekunden, Meter">
               </div>
+            </div>
 
-              <div class="form-group">
-                <label>Ergebnistext</label>
-                <input
-                  id="result-text"
-                  type="text"
-                  placeholder="z.B. 39,42 s">
+            <div class="form-group">
+              <label>Numerischer Wert <span class="text-muted">(optional)</span></label>
+              <input
+                id="result-value"
+                type="number"
+                step="any"
+                placeholder="z. B. 10.85">
+              <div class="text-muted text-xs mt-1">
+                Nur für statistische Auswertungen bei eindeutig numerischen Leistungen.
               </div>
             </div>
 
