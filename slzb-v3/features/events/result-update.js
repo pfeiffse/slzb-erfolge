@@ -415,7 +415,7 @@ async function euErstellePoster(veranstaltungsId, mitMeldung) {
   const v = liste.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
-  const athletName = document.getElementById('eu-athlet')?.value;
+  const athletName = window._euAthlet;
   const disziplin  = document.getElementById('eu-disziplin')?.value.trim();
   const platz      = parseInt(document.getElementById('eu-platz')?.value) || null;
   const ergebnis   = document.getElementById('eu-ergebnis')?.value.trim();
