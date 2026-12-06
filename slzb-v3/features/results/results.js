@@ -37,10 +37,42 @@ async function renderErgebnisErfassung() {
           value="${esc(p.id)}"
           data-sport="${esc(p.sportart || '')}">
           ${esc(p.name)}
-          ${p.sportart ? ' ? ' + esc(p.sportart) : ''}
+          ${p.sportart ? ' \u00b7 ' + esc(p.sportart) : ''}
         </option>
       `)
       .join('');
+
+    const teilnehmerOptionen = window._ergebnisProfile
+      .map(p => `
+        <label
+          class="result-participant-option"
+          data-search="${esc(
+            [p.name, p.sportart, p.klasse, p.kader]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase()
+          )}"
+          style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--slzb-border);border-radius:8px;cursor:pointer">
+
+          <input
+            type="checkbox"
+            class="result-participant-checkbox"
+            value="${esc(p.id)}"
+            onchange="ergebnisTeilnehmerGeaendert()">
+
+          <span>
+            <strong>${esc(p.name)}</strong>
+            ${p.sportart
+              ? '<span class="text-muted"> ? ' + esc(p.sportart) + '</span>'
+              : ''}
+            ${p.klasse
+              ? '<span class="text-xs text-muted"> ? ' + esc(p.klasse) + '</span>'
+              : ''}
+          </span>
+        </label>
+      `)
+      .join('');
+
 
     const veranstaltungsOptionen = window._ergebnisCompetitions
       .map(c => {
@@ -50,7 +82,7 @@ async function renderErgebnisErfassung() {
 
         return `
           <option value="${esc(c.id)}">
-            ${esc(c.name)}${datum ? ' ? ' + datum : ''}
+            ${esc(c.name)}${datum ? ' \u00b7 ' + datum : ''}
           </option>
         `;
       })
@@ -78,13 +110,13 @@ async function renderErgebnisErfassung() {
           <button
             class="btn btn-ghost"
             onclick="navigateTo('dashboard')">
-            ? Zur?ck
+            \u2190 Zur\u00fcck
           </button>
         </div>
 
         <div class="card" style="max-width:900px;margin:0 auto">
           <div class="card-header">
-            <h2>Einzelergebnis</h2>
+            <h2 id="result-form-title">Einzelergebnis</h2>
           </div>
 
           <div style="padding:20px">
@@ -92,6 +124,21 @@ async function renderErgebnisErfassung() {
             <div class="form-group">
               <label>Sportler/in <span class="required">*</span></label>
               <select
+
+            <div class="form-group" id="result-athlete-single-group">
+              <label>Ergebnisart <span class="required">*</span></label>
+              <select
+                id="result-type"
+                onchange="ergebnisTypWechseln(this.value)">
+                <option value="individual">Einzelergebnis</option>
+                <option value="relay">Staffel</option>
+                <option value="team">Mannschaftswertung</option>
+                <option value="match">Spiel / Begegnung</option>
+                <option value="ranking">Gesamtwertung</option>
+                <option value="summary">Sammelergebnis</option>
+              </select>
+            </div>
+
                 id="result-athlete"
                 onchange="ergebnisAthletWechseln(this.value)">
                 <option value="">Bitte ausw\u00e4hlen</option>
@@ -113,7 +160,42 @@ async function renderErgebnisErfassung() {
               </div>
             </div>
 
-            <div class="form-group">
+
+            <div
+              class="form-group"
+              id="result-participants-group"
+              style="display:none">
+
+              <label id="result-participants-label">
+                Beteiligte Sportler/innen
+              </label>
+
+              <input
+                id="result-participant-search"
+                type="search"
+                placeholder="Sportler suchen ..."
+                oninput="ergebnisTeilnehmerFiltern(this.value)"
+                style="margin-bottom:8px">
+
+              <div
+                id="result-participants-list"
+                style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:320px;overflow:auto;padding:2px">
+                ${teilnehmerOptionen}
+              </div>
+
+              <div
+                id="result-participants-count"
+                class="text-xs text-muted mt-1">
+                0 ausgew?hlt
+              </div>
+
+              <div
+                id="result-participants-help"
+                class="text-xs text-muted mt-1">
+              </div>
+            </div>
+
+<div class="form-group">
               <label>Veranstaltung</label>
               <select
                 id="result-competition"
@@ -140,6 +222,39 @@ async function renderErgebnisErfassung() {
               <div class="form-group">
                 <label>Datum <span class="required">*</span></label>
                 <input
+
+            <div class="form-row cols-2">
+              <div
+                class="form-group"
+                id="result-level-input-group">
+                <label>Ebene</label>
+                <select id="result-level">
+                  <option value="">Bitte ausw\u00e4hlen</option>
+                  <option value="school">Schule</option>
+                  <option value="regional">Regional-/Bezirksebene</option>
+                  <option value="state">Landesebene</option>
+                  <option value="national">Bundesebene</option>
+                  <option value="international">International</option>
+                  <option value="european">Europameisterschaft</option>
+                  <option value="world">Weltmeisterschaft</option>
+                  <option value="olympic">Olympisch/Paralympisch</option>
+                </select>
+
+                <div class="text-xs text-muted mt-1">
+                  Bei einer neuen Veranstaltung bitte die Ebene festlegen.
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Ebene der Veranstaltung</label>
+                <div
+                  id="result-level-display"
+                  style="min-height:42px;display:flex;align-items:center;padding:9px 12px;border:1px solid #dfe5ec;border-radius:8px;background:#f7f9fc">
+                  Noch nicht festgelegt
+                </div>
+              </div>
+            </div>
+
                   id="result-date"
                   type="date"
                   value="${heute}">
@@ -148,7 +263,7 @@ async function renderErgebnisErfassung() {
               <div class="form-group">
                 <label>Sportart</label>
                 <select id="result-sport">
-                  <option value="">?</option>
+                  <option value="">-</option>
                   ${sportOptionen}
                 </select>
               </div>
@@ -294,7 +409,7 @@ async function renderErgebnisErfassung() {
 
 function ergebnisNeuesProfilAnlegen() {
   if (typeof zeigeAthletProfilFormular !== 'function') {
-    ergebnisFehler('Die Profilverwaltung ist nicht verf?gbar.');
+    ergebnisFehler('Die Profilverwaltung ist nicht verf\u00fcgbar.');
     return;
   }
 
@@ -333,7 +448,7 @@ function ergebnisNeuesProfilAnlegen() {
 
       option.textContent =
         profil.name +
-        (profil.sportart ? ' ? ' + profil.sportart : '');
+        (profil.sportart ? ' \u00b7 ' + profil.sportart : '');
 
       select.value = profil.id;
 
@@ -345,6 +460,177 @@ function ergebnisNeuesProfilAnlegen() {
       );
     }
   });
+}
+
+
+
+const ERGEBNIS_LEVEL_LABELS = {
+  school: 'Schule',
+  regional: 'Regional-/Bezirksebene',
+  state: 'Landesebene',
+  national: 'Bundesebene',
+  international: 'International',
+  european: 'Europameisterschaft',
+  world: 'Weltmeisterschaft',
+  olympic: 'Olympisch/Paralympisch',
+};
+
+
+function ergebnisTypWechseln(resultType) {
+  const type = resultType || 'individual';
+
+  const singleGroup =
+    document.getElementById(
+      'result-athlete-single-group'
+    );
+
+  const participantsGroup =
+    document.getElementById(
+      'result-participants-group'
+    );
+
+  const participantsLabel =
+    document.getElementById(
+      'result-participants-label'
+    );
+
+  const participantsHelp =
+    document.getElementById(
+      'result-participants-help'
+    );
+
+  const title =
+    document.getElementById(
+      'result-form-title'
+    );
+
+  const usesSingle =
+    type === 'individual';
+
+  const usesParticipants = [
+    'relay',
+    'team',
+    'match',
+    'ranking'
+  ].includes(type);
+
+  if (singleGroup) {
+    singleGroup.style.display =
+      usesSingle ? '' : 'none';
+  }
+
+  if (participantsGroup) {
+    participantsGroup.style.display =
+      usesParticipants ? '' : 'none';
+  }
+
+  const labels = {
+    individual: 'Einzelergebnis',
+    relay: 'Staffelergebnis',
+    team: 'Mannschaftsergebnis',
+    match: 'Spiel / Begegnung',
+    ranking: 'Gesamtwertung',
+    summary: 'Sammelergebnis'
+  };
+
+  if (title) {
+    title.textContent =
+      labels[type] || 'Ergebnis erfassen';
+  }
+
+  if (participantsLabel) {
+    participantsLabel.textContent =
+      type === 'relay'
+        ? 'Staffelmitglieder *'
+        : type === 'team'
+          ? 'Teammitglieder *'
+          : type === 'ranking'
+            ? 'Beteiligte Sportler/innen *'
+            : 'Beteiligte Sportler/innen (optional)';
+  }
+
+  if (participantsHelp) {
+    const help = {
+      relay:
+        'Mindestens zwei Profile ausw\u00e4hlen. ' +
+        'Die Reihenfolge der Auswahl wird als Staffelreihenfolge verwendet.',
+
+      team:
+        'Mindestens zwei Profile ausw\u00e4hlen.',
+
+      match:
+        'Bei Spielen und Begegnungen ist die Auswahl optional.',
+
+      ranking:
+        'Mindestens ein Profil ausw\u00e4hlen.'
+    };
+
+    participantsHelp.textContent =
+      help[type] || '';
+  }
+
+  ergebnisTeilnehmerGeaendert();
+}
+
+
+function ergebnisLevelAnzeigen(level) {
+  const display =
+    document.getElementById('result-level-display');
+
+  if (!display) return;
+
+  display.textContent =
+    ERGEBNIS_LEVEL_LABELS[level] ||
+    level ||
+    'Noch nicht festgelegt';
+}
+
+
+function ergebnisTeilnehmerGeaendert() {
+  const checked = [
+    ...document.querySelectorAll(
+      '.result-participant-checkbox:checked'
+    )
+  ];
+
+  const count =
+    document.getElementById('result-participants-count');
+
+  if (count) {
+    count.textContent =
+      checked.length + ' ausgew\u00e4hlt';
+  }
+}
+
+
+function ergebnisTeilnehmerFiltern(value) {
+  const search =
+    String(value || '')
+      .trim()
+      .toLowerCase();
+
+  document
+    .querySelectorAll('.result-participant-option')
+    .forEach(item => {
+      item.style.display =
+        !search ||
+        String(item.dataset.search || '')
+          .includes(search)
+          ? 'flex'
+          : 'none';
+    });
+}
+
+
+function ergebnisAusgewaehlteTeilnehmer() {
+  return [
+    ...document.querySelectorAll(
+      '.result-participant-checkbox:checked'
+    )
+  ].map((checkbox, index) => ({
+    athlete_profile_id: checkbox.value,
+    position: index + 1
+  }));
 }
 
 
@@ -393,6 +679,23 @@ function ergebnisVeranstaltungWechseln(competitionId) {
   if (!competitionId) {
     if (freeGroup) freeGroup.style.display = '';
     if (nameInput) nameInput.value = '';
+
+    const levelGroup =
+      document.getElementById('result-level-input-group');
+
+    if (levelGroup) {
+      levelGroup.style.display = '';
+    }
+
+    const levelSelect =
+      document.getElementById('result-level');
+
+    if (levelSelect) {
+      levelSelect.value = '';
+    }
+
+    ergebnisLevelAnzeigen('');
+
     return;
   }
 
@@ -419,6 +722,24 @@ function ergebnisVeranstaltungWechseln(competitionId) {
   if (sportInput && competition.sport_id) {
     sportInput.value = competition.sport_id;
   }
+
+  const levelGroup =
+    document.getElementById('result-level-input-group');
+
+  if (levelGroup) {
+    levelGroup.style.display = 'none';
+  }
+
+  const levelSelect =
+    document.getElementById('result-level');
+
+  if (levelSelect) {
+    levelSelect.value = competition.level || '';
+  }
+
+  ergebnisLevelAnzeigen(
+    competition.level || ''
+  );
 }
 
 
