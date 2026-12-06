@@ -792,94 +792,141 @@ function ergebnisFehler(text) {
 
 
 async function speichereZentralesErgebnis() {
-  const btn = document.getElementById('result-save-btn');
+  const btn =
+    document.getElementById('result-save-btn');
 
   try {
     ergebnisFehler('');
 
-    const athleteId =
-      document.getElementById('result-athlete')?.value || '';
+    const resultType =
+      document.getElementById('result-type')
+        ?.value || 'individual';
 
-    const competitionId =
-      document.getElementById('result-competition')?.value || '';
+    const athleteId =
+      document.getElementById('result-athlete')
+        ?.value || '';
+
+    let competitionId =
+      document.getElementById('result-competition')
+        ?.value || '';
 
     const competitionName =
-      document.getElementById('result-competition-name')?.value.trim() || '';
+      document.getElementById(
+        'result-competition-name'
+      )?.value.trim() || '';
 
     const eventDate =
-      document.getElementById('result-date')?.value || '';
+      document.getElementById('result-date')
+        ?.value || '';
 
-    if (!athleteId) {
-      ergebnisFehler('Bitte einen Sportler oder eine Sportlerin ausw\u00e4hlen.');
+    const sportId =
+      document.getElementById('result-sport')
+        ?.value || null;
+
+    const location =
+      document.getElementById('result-location')
+        ?.value.trim() || null;
+
+    let participants = [];
+
+    if (resultType === 'individual') {
+      if (!athleteId) {
+        ergebnisFehler(
+          'Bitte einen Sportler oder eine ' +
+          'Sportlerin ausw\u00e4hlen.'
+        );
+        return;
+      }
+
+      participants = [{
+        athlete_profile_id: athleteId,
+        position: 1
+      }];
+
+    } else if (
+      ['relay', 'team', 'match', 'ranking']
+        .includes(resultType)
+    ) {
+      participants =
+        ergebnisAusgewaehlteTeilnehmer();
+    }
+
+    if (
+      ['relay', 'team'].includes(resultType) &&
+      participants.length < 2
+    ) {
+      ergebnisFehler(
+        'Bitte mindestens zwei beteiligte ' +
+        'Sportler/innen ausw\u00e4hlen.'
+      );
+      return;
+    }
+
+    if (
+      resultType === 'ranking' &&
+      participants.length < 1
+    ) {
+      ergebnisFehler(
+        'Bitte mindestens ein beteiligtes ' +
+        'Profil ausw\u00e4hlen.'
+      );
       return;
     }
 
     if (!competitionId && !competitionName) {
       ergebnisFehler(
-        'Bitte eine Veranstaltung ausw\u00e4hlen oder einen Veranstaltungsnamen eintragen.'
+        'Bitte eine Veranstaltung ausw\u00e4hlen ' +
+        'oder einen Veranstaltungsnamen eintragen.'
       );
       return;
     }
 
     if (!eventDate) {
-      ergebnisFehler('Bitte ein Datum angeben.');
+      ergebnisFehler(
+        'Bitte ein Datum angeben.'
+      );
       return;
     }
 
     const placementRaw =
-      document.getElementById('result-placement')?.value || '';
+      document.getElementById('result-placement')
+        ?.value || '';
 
     const valueRaw =
-      document.getElementById('result-value')?.value || '';
+      document.getElementById('result-value')
+        ?.value || '';
 
-    const daten = {
-      result_type: 'individual',
-      competition_id: competitionId || null,
-      competition_name: competitionId
-        ? null
-        : competitionName,
+    const placement =
+      placementRaw
+        ? Number(placementRaw)
+        : null;
 
-      athlete_profile_id: athleteId,
+    if (
+      placement !== null &&
+      (
+        !Number.isInteger(placement) ||
+        placement < 1
+      )
+    ) {
+      ergebnisFehler(
+        'Die Platzierung muss eine ganze Zahl ' +
+        'ab 1 sein.'
+      );
+      return;
+    }
 
-      event_date: eventDate,
-      location:
-        document.getElementById('result-location')?.value.trim() || null,
+    const numericValue =
+      valueRaw
+        ? Number(valueRaw)
+        : null;
 
-      sport_id:
-        document.getElementById('result-sport')?.value || null,
-
-      discipline:
-        document.getElementById('result-discipline')?.value.trim() || null,
-
-      round:
-        document.getElementById('result-round')?.value.trim() || null,
-
-      placement:
-        placementRaw ? Number(placementRaw) : null,
-
-      medal:
-        document.getElementById('result-medal')?.value || 'keine',
-
-      result_value:
-        valueRaw ? Number(valueRaw) : null,
-
-      result_unit:
-        document.getElementById('result-unit')?.value.trim() || null,
-
-      result_text:
-        document.getElementById('result-text')?.value.trim() || null,
-
-      short_info:
-        document.getElementById('result-short-info')?.value.trim() || null,
-
-      status:
-        document.getElementById('result-status')?.value || 'vorlaeufig',
-
-      created_by: Auth.id()
-    };
-
-    if (daten.placement !== null && daten.placement < 1) {
-      ergebnisFehler('Die Platzierung muss mindestens 1 sein.');
+    if (
+      numericValue !== null &&
+      !Number.isFinite(numericValue)
+    ) {
+      ergebnisFehler(
+        'Der numerische Wert ist ung\u00fcltig.'
+      );
       return;
     }
 
@@ -888,25 +935,161 @@ async function speichereZentralesErgebnis() {
       btn.textContent = 'Speichere...';
     }
 
-    const { data, error } = await Backend.client
-      .from('competition_results')
-      .insert([daten])
-      .select()
-      .single();
+    /*
+     * Bei einer freien Eingabe wird zun?chst eine
+     * echte Veranstaltung angelegt.
+     */
+    if (!competitionId) {
+      const level =
+        document.getElementById('result-level')
+          ?.value || '';
+
+      if (!level) {
+        ergebnisFehler(
+          'Bitte f\u00fcr die neue Veranstaltung ' +
+          'eine Ebene ausw\u00e4hlen.'
+        );
+        return;
+      }
+
+      const { data: competition, error } =
+        await Backend.client
+          .from('competitions')
+          .insert([{
+            name: competitionName,
+            location,
+            starts_on: eventDate,
+            ends_on: eventDate,
+            level,
+            sport_id: sportId,
+            created_by: Auth.id()
+          }])
+          .select()
+          .single();
+
+      if (error) {
+        throw new Error(
+          'Veranstaltung konnte nicht angelegt ' +
+          'werden: ' +
+          error.message
+        );
+      }
+
+      competitionId = competition.id;
+    }
+
+    const roleByType = {
+      individual: 'athlete',
+      relay: 'relay_member',
+      team: 'team_member',
+      match: 'player',
+      ranking: 'athlete'
+    };
+
+    const participantRows =
+      participants.map((participant, index) => ({
+        athlete_profile_id:
+          participant.athlete_profile_id,
+
+        participant_role:
+          roleByType[resultType] || 'athlete',
+
+        position:
+          participant.position || index + 1,
+
+        is_reserve: false
+      }));
+
+    const resultData = {
+      result_type: resultType,
+      competition_id: competitionId,
+      competition_name: null,
+
+      athlete_profile_id:
+        resultType === 'individual'
+          ? athleteId
+          : null,
+
+      event_date: eventDate,
+      location,
+      sport_id: sportId,
+
+      discipline:
+        document.getElementById(
+          'result-discipline'
+        )?.value.trim() || null,
+
+      round:
+        document.getElementById(
+          'result-round'
+        )?.value.trim() || null,
+
+      placement,
+      medal:
+        document.getElementById(
+          'result-medal'
+        )?.value || 'keine',
+
+      result_value: numericValue,
+
+      result_unit:
+        document.getElementById(
+          'result-unit'
+        )?.value.trim() || null,
+
+      result_text:
+        document.getElementById(
+          'result-text'
+        )?.value.trim() || null,
+
+      short_info:
+        document.getElementById(
+          'result-short-info'
+        )?.value.trim() || null,
+
+      status:
+        document.getElementById(
+          'result-status'
+        )?.value || 'vorlaeufig'
+    };
+
+    const { data, error } =
+      await Backend.client.rpc(
+        'create_competition_result_with_participants',
+        {
+          p_result: resultData,
+          p_participants: participantRows
+        }
+      );
 
     if (error) {
       throw new Error(error.message);
     }
 
-    toast('Ergebnis gespeichert', 'success');
+    toast(
+      'Ergebnis gespeichert',
+      'success'
+    );
 
-    console.info('[Ergebnisse] Gespeichert:', data?.id);
+    console.info(
+      '[Ergebnisse] Gespeichert:',
+      data?.id,
+      resultType,
+      participantRows.length
+    );
 
     navigateTo('dashboard');
 
   } catch (e) {
-    console.error('[Ergebnisse] Speichern fehlgeschlagen:', e);
-    ergebnisFehler(e.message || 'Ergebnis konnte nicht gespeichert werden.');
+    console.error(
+      '[Ergebnisse] Speichern fehlgeschlagen:',
+      e
+    );
+
+    ergebnisFehler(
+      e.message ||
+      'Ergebnis konnte nicht gespeichert werden.'
+    );
 
   } finally {
     if (btn) {
