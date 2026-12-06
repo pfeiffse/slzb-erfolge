@@ -202,6 +202,244 @@ function resultImportStatus(text, type = 'info') {
 }
 
 
+function resultImportLenexVorschau(lenex) {
+  if (!lenex) return '';
+
+  const s = lenex.statistics;
+  const meet = lenex.meet;
+
+  const statusRows =
+    s.statuses
+      .map(item => `
+        <tr>
+          <td>${esc(item.status)}</td>
+          <td style="text-align:right">
+            ${item.count}
+          </td>
+        </tr>
+      `)
+      .join('');
+
+  const individualExamples =
+    lenex.individualResults
+      .slice(0, 5)
+      .map(result => `
+        <div
+          style="padding:10px 0;border-bottom:1px solid var(--slzb-border)">
+
+          <div style="font-weight:700">
+            ${esc(result.discipline)}
+          </div>
+
+          <div class="text-sm text-muted">
+            ${esc(
+              [
+                result.eventDate,
+                result.roundLabel,
+                result.swimTime,
+                result.place
+                  ? result.place + '. Platz'
+                  : null,
+                result.status !== 'OK'
+                  ? result.status
+                  : null
+              ]
+                .filter(Boolean)
+                .join(' ? ')
+            )}
+          </div>
+        </div>
+      `)
+      .join('');
+
+  const relayExamples =
+    lenex.relayResults
+      .slice(0, 3)
+      .map(result => `
+        <div
+          style="padding:10px 0;border-bottom:1px solid var(--slzb-border)">
+
+          <div style="font-weight:700">
+            ${esc(result.discipline)}
+          </div>
+
+          <div class="text-sm text-muted">
+            ${esc(
+              [
+                result.eventDate,
+                result.swimTime,
+                result.place
+                  ? result.place + '. Platz'
+                  : null,
+                result.relay.participants.length +
+                  ' Staffelpositionen'
+              ]
+                .filter(Boolean)
+                .join(' ? ')
+            )}
+          </div>
+        </div>
+      `)
+      .join('');
+
+  return `
+    <div
+      class="card"
+      style="padding:16px;margin-top:14px">
+
+      <div
+        style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+
+        <div>
+          <div class="text-xs text-muted">
+            Erkannte Veranstaltung
+          </div>
+
+          <h3 style="margin:3px 0 0">
+            ${esc(
+              meet.name ||
+              'Veranstaltung ohne Namen'
+            )}
+          </h3>
+
+          <div class="text-sm text-muted">
+            ${esc(
+              [
+                meet.startsOn &&
+                meet.endsOn &&
+                meet.startsOn !== meet.endsOn
+                  ? meet.startsOn +
+                    ' bis ' +
+                    meet.endsOn
+                  : meet.startsOn,
+
+                meet.city,
+                meet.courseLabel
+              ]
+                .filter(Boolean)
+                .join(' ? ')
+            )}
+          </div>
+        </div>
+
+        <span class="badge">
+          LENEX ${esc(lenex.version)}
+        </span>
+      </div>
+
+      <div
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px">
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${s.athletes}
+          </div>
+          <div class="stat-label">
+            Athleten
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${s.events}
+          </div>
+          <div class="stat-label">
+            Wettk?mpfe
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${s.individualResults}
+          </div>
+          <div class="stat-label">
+            Einzelresultate
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${s.relayResults}
+          </div>
+          <div class="stat-label">
+            Staffelresultate
+          </div>
+        </div>
+      </div>
+
+      <div
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px">
+
+        <div>
+          <h4>Statusverteilung</h4>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th style="text-align:right">
+                  Anzahl
+                </th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${statusRows}
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h4>Erkannte Verkn?pfungen</h4>
+
+          <div class="text-sm">
+            <p>
+              <strong>
+                ${s.rankings}
+              </strong>
+              Platzierungen ?ber
+              RANKING.resultid
+            </p>
+
+            <p>
+              <strong>
+                ${s.relayPositions}
+              </strong>
+              Staffelpositionen ?ber
+              RELAYPOSITION.athleteid
+            </p>
+
+            <p>
+              <strong>
+                ${s.splits}
+              </strong>
+              Zwischenzeiten
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px">
+        <h4>Beispiele Einzelergebnisse</h4>
+        ${individualExamples}
+      </div>
+
+      <div style="margin-top:18px">
+        <h4>Beispiele Staffelergebnisse</h4>
+        ${relayExamples}
+      </div>
+
+      <div
+        class="alert alert-info"
+        style="margin-top:16px">
+        Noch wurden keine Profile zugeordnet und keine
+        Ergebnisse gespeichert.
+      </div>
+    </div>
+  `;
+}
+
+
 function resultImportVorschauRendern() {
   const state = window._resultImportState;
 
@@ -280,6 +518,7 @@ function resultImportVorschauRendern() {
       </div>
 
       ${analyse}
+      ${resultImportLenexVorschau(state.lenex)}
     </div>
   `;
 }
@@ -318,6 +557,18 @@ async function resultImportDateiWaehlen(file) {
         entryName: lenexFile.entryName,
         entries: lenexFile.entries
       };
+
+      if (
+        window._resultImportState
+          .parsed.likelyLenex &&
+        typeof lenexParse === 'function'
+      ) {
+        window._resultImportState.lenex =
+          lenexParse(
+            window._resultImportState
+              .parsed.xml
+          );
+      }
 
       resultImportStatus(
         'Datei analysiert. Es wurden keine Daten gespeichert.',
