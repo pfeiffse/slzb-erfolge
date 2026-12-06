@@ -29,7 +29,19 @@ async function renderErgebnisErfassung() {
     window._ergebnisCompetitions = competitionsResult.data || [];
     window._ergebnisSports = sportsResult.data || [];
 
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute =
+      new Date().toISOString().slice(0, 10);
+
+    const initialCompetitionId =
+      APP.competitionId || '';
+
+    const initialCompetition =
+      initialCompetitionId
+        ? window._ergebnisCompetitions.find(
+            c => c.id === initialCompetitionId
+          )
+        : null;
+
 
     const profilOptionen = window._ergebnisProfile
       .map(p => `
@@ -81,7 +93,7 @@ async function renderErgebnisErfassung() {
           : '';
 
         return `
-          <option value="${esc(c.id)}">
+          <option value="${esc(c.id)}" ${c.id === initialCompetitionId ? 'selected' : ''}>
             ${esc(c.name)}${datum ? ' \u00b7 ' + datum : ''}
           </option>
         `;
@@ -90,7 +102,7 @@ async function renderErgebnisErfassung() {
 
     const sportOptionen = window._ergebnisSports
       .map(s => `
-        <option value="${esc(s.id)}">
+        <option value="${esc(s.id)}" ${s.id === initialCompetition?.sport_id ? 'selected' : ''}>
           ${esc(s.name)}
         </option>
       `)
@@ -220,7 +232,7 @@ async function renderErgebnisErfassung() {
 
             <div
               class="form-group"
-              id="result-competition-free-group">
+              id="result-competition-free-group" style="${initialCompetition ? 'display:none' : ''}">
 
               <label>
                 Veranstaltungsname
@@ -241,7 +253,7 @@ async function renderErgebnisErfassung() {
             <div class="form-row cols-2">
               <div
                 class="form-group"
-                id="result-level-input-group">
+                id="result-level-input-group" style="${initialCompetition ? 'display:none' : ''}">
 
                 <label>Ebene</label>
 
@@ -279,7 +291,7 @@ async function renderErgebnisErfassung() {
                 <div
                   id="result-level-display"
                   style="min-height:42px;display:flex;align-items:center;padding:9px 12px;border:1px solid #dfe5ec;border-radius:8px;background:#f7f9fc">
-                  Noch nicht festgelegt
+                  ${esc(competitionLevelLabelForResult(initialCompetition?.level))}
                 </div>
               </div>
             </div>
@@ -294,7 +306,7 @@ async function renderErgebnisErfassung() {
                 <input
                   id="result-date"
                   type="date"
-                  value="${heute}">
+                  value="${initialCompetition?.starts_on || heute}">
               </div>
 
               <div class="form-group">
@@ -312,6 +324,7 @@ async function renderErgebnisErfassung() {
                 <input
                   id="result-location"
                   type="text"
+                  value="${esc(initialCompetition?.location || '')}"
                   placeholder="z. B. Berlin">
               </div>
             </div>
@@ -513,6 +526,14 @@ const ERGEBNIS_LEVEL_LABELS = {
   world: 'Weltmeisterschaft',
   olympic: 'Olympisch/Paralympisch',
 };
+
+
+function competitionLevelLabelForResult(level) {
+  return ERGEBNIS_LEVEL_LABELS[level] ||
+    level ||
+    'Noch nicht festgelegt';
+}
+
 
 
 function ergebnisTypWechseln(resultType) {
