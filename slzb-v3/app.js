@@ -480,6 +480,7 @@ function navigateTo(page, params={}) {
     'nachwuchswahl':   renderNachwuchswahlSeite,
     'countdown':       renderCountdownSeite,
     kalender:          renderKalender,
+    'veranstaltungen': renderVeranstaltungen,
     'jubilaeum':       renderJubilaeumSeite,
     'schulnachrichten':renderSchulnachrichtenSeite,
     archiv:            renderArchiv,
@@ -564,6 +565,7 @@ function renderSidebar() {
     {page:'rueckfragen',icon:'💬',label:'Rückfragen',badge:'rueckfragen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'import',icon:'📥',label:'Excel-Import',roles:['trainer','mitarbeiter','redaktion','admin']},
     {page:'kalender',icon:'📅',label:'Veranstaltungskalender',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
+    {page:'veranstaltungen',icon:'??',label:'Veranstaltungen',roles:['trainer','mitarbeiter','redaktion','oea','admin']},
     {section:'Redaktion',roles:['redaktion','oea','admin']},
     {page:'redaktion',icon:'✏️',label:'Redaktionsübersicht',badge:'redaktion',roles:['redaktion','admin']},
     {page:'ausgaben',icon:'✅',label:'Freigaben & Ausgaben',badge:'freigabe',roles:['redaktion','oea','admin']},
@@ -811,7 +813,7 @@ async function renderDashboard() {
             <span style="font-size:.8rem">Wochenvorschau</span>
           </button>
           ${Auth.canDo('erfassen') ? `<button class=\"btn btn-ghost\" onclick=\"kalenderZeigeAktuell()\" style=\"height:64px;flex-direction:column;gap:4px\" title=\"Bevorstehende Wettkämpfe\"><span style=\"font-size:1.4rem\">&#128205;</span><span style=\"font-size:.8rem\">Bald & Aktuell</span></button>` : ''}
-          ${Auth.canDo('redaktion') ? `<button class=\"btn btn-ghost\" onclick=\"zeigeVeranstaltungsWorkspace()\" style=\"height:64px;flex-direction:column;gap:4px\" title=\"Gespeicherte Veranstaltungen\"><span style=\"font-size:1.4rem\">&#127942;</span><span style=\"font-size:.8rem\">Veranstaltungen</span></button>` : ''}
+          ${Auth.canDo('redaktion') ? `<button class=\"btn btn-ghost\" onclick=\"navigateTo(\'veranstaltungen\')\" style=\"height:64px;flex-direction:column;gap:4px\" title=\"Gespeicherte Veranstaltungen\"><span style=\"font-size:1.4rem\">&#127942;</span><span style=\"font-size:.8rem\">Veranstaltungen</span></button>` : ''}
           ${Auth.canDo('redaktion') ? `<button class=\"btn btn-ghost\" onclick=\"zeigeAthletenVorstellung()\" style=\"height:64px;flex-direction:column;gap:4px\" title=\"WK-Vorschau erstellen\"><span style=\"font-size:1.4rem\">&#127939;</span><span style=\"font-size:.8rem\">WK-Vorschau</span></button>` : ''}
         </div>
       </div>
