@@ -1,0 +1,392 @@
+// ============================================================
+// SLZB-Erfolge v4 - Ergebnisprotokoll-Import
+// Stufe 1: lokale Dateianalyse, keine Speicherung
+// ============================================================
+
+window._resultImportState = {
+  competitionId: null,
+  file: null,
+  format: null,
+  parsed: null
+};
+
+
+function resultImportReset() {
+  window._resultImportState = {
+    competitionId: null,
+    file: null,
+    format: null,
+    parsed: null
+  };
+}
+
+
+function resultImportFormatErkennen(file) {
+  const name = String(file?.name || '').toLowerCase();
+
+  const extension = name.includes('.')
+    ? name.split('.').pop()
+    : '';
+
+  const labels = {
+    lef: 'LENEX',
+    lxf: 'LENEX',
+    xml: 'XML / m?gliches LENEX',
+    dsv: 'DSV',
+    dsv8: 'DSV8',
+    csv: 'CSV',
+    xlsx: 'Excel',
+    xls: 'Excel',
+    pdf: 'PDF'
+  };
+
+  return {
+    extension,
+    label: labels[extension] || 'Unbekanntes Format'
+  };
+}
+
+
+function resultImportXmlAnalysieren(text) {
+  const parser = new DOMParser();
+  const xml = parser.parseFromString(text, 'application/xml');
+
+  const parseError = xml.querySelector('parsererror');
+
+  if (parseError) {
+    throw new Error(
+      'XML konnte nicht gelesen werden: ' +
+      parseError.textContent
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 250)
+    );
+  }
+
+  const root = xml.documentElement;
+
+  if (!root) {
+    throw new Error('Kein XML-Wurzelelement gefunden.');
+  }
+
+  const counts = new Map();
+
+  for (const el of xml.getElementsByTagName('*')) {
+    const name = String(el.tagName || '').toUpperCase();
+
+    counts.set(
+      name,
+      (counts.get(name) || 0) + 1
+    );
+  }
+
+  const overview = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1]);
+
+  const rootName =
+    String(root.tagName || '');
+
+  const likelyLenex =
+    rootName.toUpperCase() === 'LENEX' ||
+    counts.has('LENEX') ||
+    (
+      counts.has('MEETS') &&
+      (
+        counts.has('ATHLETES') ||
+        counts.has('CLUBS') ||
+        counts.has('RESULTS')
+      )
+    );
+
+  return {
+    xml,
+    overview,
+    rootName,
+    likelyLenex,
+    totalElements:
+      overview.reduce((sum, x) => sum + x[1], 0)
+  };
+}
+
+
+function resultImportStatus(text, type = 'info') {
+  const el =
+    document.getElementById('result-import-status');
+
+  if (!el) return;
+
+  el.className =
+    'alert alert-' +
+    (
+      type === 'error'
+        ? 'danger'
+        : type === 'success'
+          ? 'success'
+          : 'info'
+    );
+
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
+}
+
+
+function resultImportVorschauRendern() {
+  const state = window._resultImportState;
+
+  const host =
+    document.getElementById('result-import-preview');
+
+  if (!host || !state.file) return;
+
+  let analyse = '';
+
+  if (state.parsed) {
+    const rows = state.parsed.overview
+      .slice(0, 25)
+      .map(([name, count]) => `
+        <tr>
+          <td>${esc(name)}</td>
+          <td style="text-align:right">${count}</td>
+        </tr>
+      `)
+      .join('');
+
+    analyse = `
+      <div
+        class="alert ${state.parsed.likelyLenex
+          ? 'alert-success'
+          : 'alert-info'
+        }"
+        style="margin-top:14px">
+
+        ${state.parsed.likelyLenex
+          ? 'LENEX-Struktur erkannt.'
+          : 'G?ltiges XML erkannt. LENEX noch nicht eindeutig.'
+        }
+      </div>
+
+      <div
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px">
+
+        <div class="card" style="padding:12px">
+          <div class="text-xs text-muted">Wurzelelement</div>
+          <strong>${esc(state.parsed.rootName)}</strong>
+        </div>
+
+        <div class="card" style="padding:12px">
+          <div class="text-xs text-muted">XML-Elemente</div>
+          <strong>${state.parsed.totalElements}</strong>
+        </div>
+      </div>
+
+      <div style="max-height:320px;overflow:auto;margin-top:14px">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Element</th>
+              <th style="text-align:right">Anzahl</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  host.innerHTML = `
+    <div class="card" style="padding:16px">
+      <div style="font-weight:800">
+        ${esc(state.file.name)}
+      </div>
+
+      <div class="text-sm text-muted">
+        ${esc(state.format?.label || '')}
+        ?
+        ${Math.max(1, Math.round(state.file.size / 1024))} KB
+      </div>
+
+      ${analyse}
+    </div>
+  `;
+}
+
+
+async function resultImportDateiWaehlen(file) {
+  if (!file) return;
+
+  const competitionId =
+    window._resultImportState.competitionId;
+
+  resultImportReset();
+  window._resultImportState.competitionId = competitionId;
+
+  window._resultImportState.file = file;
+  window._resultImportState.format =
+    resultImportFormatErkennen(file);
+
+  try {
+    const extension =
+      window._resultImportState.format.extension;
+
+    if (['lef', 'lxf', 'xml'].includes(extension)) {
+      resultImportStatus(
+        'XML/LENEX wird lokal analysiert ...'
+      );
+
+      const text = await file.text();
+
+      window._resultImportState.parsed =
+        resultImportXmlAnalysieren(text);
+
+      resultImportStatus(
+        'Datei analysiert. Es wurden keine Daten gespeichert.',
+        'success'
+      );
+
+    } else {
+      resultImportStatus(
+        window._resultImportState.format.label +
+        ' erkannt. Der Parser f?r dieses Format folgt sp?ter.'
+      );
+    }
+
+    resultImportVorschauRendern();
+
+  } catch (e) {
+    console.error('[Ergebnisimport]', e);
+
+    resultImportStatus(
+      e.message || 'Datei konnte nicht analysiert werden.',
+      'error'
+    );
+  }
+}
+
+
+function resultImportDrop(event) {
+  event.preventDefault();
+
+  resultImportDateiWaehlen(
+    event.dataTransfer?.files?.[0]
+  );
+}
+
+
+function zeigeErgebnisImport(competitionId) {
+  const competition =
+    (window._competitionsVerwaltung || [])
+      .find(c => c.id === competitionId);
+
+  if (!competition) {
+    toast('Veranstaltung nicht gefunden', 'warning');
+    return;
+  }
+
+  resultImportReset();
+  window._resultImportState.competitionId = competitionId;
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(el => el.remove());
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.style.maxWidth = '820px';
+  modal.style.maxHeight = '92vh';
+  modal.style.overflow = 'auto';
+
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <h3 style="margin:0">
+          Ergebnisprotokoll importieren
+        </h3>
+        <div class="text-sm text-muted">
+          ${esc(competition.name)}
+        </div>
+      </div>
+
+      <button
+        class="btn btn-ghost btn-sm"
+        onclick="this.closest('.modal-overlay').remove()">
+        Schlie?en
+      </button>
+    </div>
+
+    <div class="modal-body">
+
+      <div class="alert alert-info">
+        Die Datei wird ausschlie?lich lokal im Browser analysiert.
+        In dieser Stufe werden keine Ergebnisse gespeichert.
+      </div>
+
+      <label
+        for="result-import-file"
+        ondragover="event.preventDefault()"
+        ondrop="resultImportDrop(event)"
+        style="display:block;border:2px dashed var(--slzb-border);border-radius:12px;padding:34px 20px;text-align:center;cursor:pointer">
+
+        <div style="font-size:2rem;margin-bottom:8px">
+          \u{1F4C4}
+        </div>
+
+        <div style="font-weight:800">
+          Ergebnisdatei ausw?hlen
+        </div>
+
+        <div class="text-sm text-muted">
+          oder hierher ziehen
+        </div>
+
+        <div class="text-xs text-muted" style="margin-top:10px">
+          LENEX (.lef, .lxf, .xml) ? DSV8 ? Excel/CSV ? PDF
+        </div>
+      </label>
+
+      <input
+        id="result-import-file"
+        type="file"
+        accept=".lef,.lxf,.xml,.dsv,.dsv8,.csv,.xlsx,.xls,.pdf"
+        style="display:none"
+        onchange="resultImportDateiWaehlen(this.files[0])">
+
+      <div
+        id="result-import-status"
+        style="display:none;margin-top:14px">
+      </div>
+
+      <div
+        id="result-import-preview"
+        style="margin-top:14px">
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+      <button
+        class="btn btn-ghost"
+        onclick="this.closest('.modal-overlay').remove()">
+        Schlie?en
+      </button>
+
+      <button
+        class="btn btn-primary"
+        disabled
+        title="Speichern wird nach dem fachlichen Parser freigeschaltet">
+        Import pr?fen
+      </button>
+    </div>
+  `;
+
+  overlay.appendChild(modal);
+
+  if (typeof schutzeModalVorAussenklick === 'function') {
+    schutzeModalVorAussenklick(overlay, modal);
+  }
+
+  document.body.appendChild(overlay);
+}

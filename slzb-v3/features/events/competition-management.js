@@ -850,8 +850,7 @@ function zeigeCompetitionDetail(id) {
         <button
           class="btn btn-outline"
           type="button"
-          disabled
-          title="Import-Assistent folgt im n?chsten Entwicklungsschritt">
+          onclick="zeigeErgebnisImport('${esc(c.id)}')">
           Datei ausw?hlen
         </button>
       </div>
