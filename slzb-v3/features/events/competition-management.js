@@ -165,7 +165,7 @@ async function ladeCompetitionVerwaltung() {
       participantsByResult.get(result.id) || [];
 
     /*
-     * Kompatibilit?ts-Fallback f?r ?ltere Einzelergebnisse,
+     * Kompatibilit\u00e4ts-Fallback f\u00fcr \u00e4ltere Einzelergebnisse,
      * falls noch kein Datensatz in der n:m-Tabelle existiert.
      */
     if (
@@ -709,7 +709,7 @@ function zeigeCompetitionDetail(id) {
       : `
           <p class="text-muted">
             Noch keine Sportlerprofile mit Ergebnissen
-            dieser Veranstaltung verkn?pft.
+            dieser Veranstaltung verkn\u00fcpft.
           </p>
         `;
 
@@ -843,15 +843,15 @@ function zeigeCompetitionDetail(id) {
         </h3>
 
         <p class="text-muted">
-          Unterst?tzte Formate werden schrittweise
-          erg?nzt: LENEX, DSV8, Excel/CSV und PDF.
+          Unterst\u00fctzte Formate werden schrittweise
+          erg\u00e4nzt: LENEX, DSV8, Excel/CSV und PDF.
         </p>
 
         <button
           class="btn btn-outline"
           type="button"
           onclick="zeigeErgebnisImport('${esc(c.id)}')">
-          Datei ausw?hlen
+          Datei ausw\u00e4hlen
         </button>
       </div>
     </div>

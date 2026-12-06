@@ -31,7 +31,7 @@ function resultImportFormatErkennen(file) {
   const labels = {
     lef: 'LENEX',
     lxf: 'LENEX',
-    xml: 'XML / m?gliches LENEX',
+    xml: 'XML / m\u00f6gliches LENEX',
     dsv: 'DSV',
     dsv8: 'DSV8',
     csv: 'CSV',
@@ -161,7 +161,7 @@ function resultImportVorschauRendern() {
 
         ${state.parsed.likelyLenex
           ? 'LENEX-Struktur erkannt.'
-          : 'G?ltiges XML erkannt. LENEX noch nicht eindeutig.'
+          : 'G\u00fcltiges XML erkannt. LENEX noch nicht eindeutig.'
         }
       </div>
 
@@ -248,7 +248,7 @@ async function resultImportDateiWaehlen(file) {
     } else {
       resultImportStatus(
         window._resultImportState.format.label +
-        ' erkannt. Der Parser f?r dieses Format folgt sp?ter.'
+        ' erkannt. Der Parser f\u00fcr dieses Format folgt sp\u00e4ter.'
       );
     }
 
@@ -313,14 +313,14 @@ function zeigeErgebnisImport(competitionId) {
       <button
         class="btn btn-ghost btn-sm"
         onclick="this.closest('.modal-overlay').remove()">
-        Schlie?en
+        Schlie\u00dfen
       </button>
     </div>
 
     <div class="modal-body">
 
       <div class="alert alert-info">
-        Die Datei wird ausschlie?lich lokal im Browser analysiert.
+        Die Datei wird ausschlie\u00dflich lokal im Browser analysiert.
         In dieser Stufe werden keine Ergebnisse gespeichert.
       </div>
 
@@ -335,7 +335,7 @@ function zeigeErgebnisImport(competitionId) {
         </div>
 
         <div style="font-weight:800">
-          Ergebnisdatei ausw?hlen
+          Ergebnisdatei ausw\u00e4hlen
         </div>
 
         <div class="text-sm text-muted">
@@ -343,7 +343,7 @@ function zeigeErgebnisImport(competitionId) {
         </div>
 
         <div class="text-xs text-muted" style="margin-top:10px">
-          LENEX (.lef, .lxf, .xml) ? DSV8 ? Excel/CSV ? PDF
+          LENEX (.lef, .lxf, .xml) \u00b7 DSV8 \u00b7 Excel/CSV \u00b7 PDF
         </div>
       </label>
 
@@ -370,14 +370,14 @@ function zeigeErgebnisImport(competitionId) {
       <button
         class="btn btn-ghost"
         onclick="this.closest('.modal-overlay').remove()">
-        Schlie?en
+        Schlie\u00dfen
       </button>
 
       <button
         class="btn btn-primary"
         disabled
         title="Speichern wird nach dem fachlichen Parser freigeschaltet">
-        Import pr?fen
+        Import pr\u00fcfen
       </button>
     </div>
   `;
