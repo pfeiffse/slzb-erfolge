@@ -499,6 +499,13 @@ function navigateTo(page, params={}) {
     if (result && typeof result.then === 'function') {
       result.then(html => {
         main.innerHTML = html || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
+        if (
+          page === 'ergebnis-erfassen' &&
+          typeof ergebnisProfileFiltern === 'function'
+        ) {
+          ergebnisProfileFiltern();
+        }
+
         updateBadges();
       }).catch(e => {
         main.innerHTML = `<div class="page"><div class="alert alert-danger"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div></div>`;
