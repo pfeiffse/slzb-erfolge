@@ -47,6 +47,78 @@ function resultImportFormatErkennen(file) {
 }
 
 
+async function resultImportLenexTextLesen(file) {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+
+  const isZip =
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4B &&
+    (
+      bytes[2] === 0x03 ||
+      bytes[2] === 0x05 ||
+      bytes[2] === 0x07
+    );
+
+  if (!isZip) {
+    const text =
+      new TextDecoder('utf-8')
+        .decode(bytes)
+        .replace(/^\uFEFF/, '');
+
+    return {
+      text,
+      container: 'xml',
+      entryName: file.name,
+      entries: []
+    };
+  }
+
+  if (typeof JSZip === 'undefined') {
+    throw new Error(
+      'Die LXF-Datei ist komprimiert, aber JSZip wurde nicht geladen.'
+    );
+  }
+
+  const zip = await JSZip.loadAsync(buffer);
+
+  const entries =
+    Object.values(zip.files)
+      .filter(entry => !entry.dir);
+
+  if (!entries.length) {
+    throw new Error(
+      'Der LXF-Container enth?lt keine Datei.'
+    );
+  }
+
+  const lenexEntry =
+    entries.find(entry =>
+      /\.lef$/i.test(entry.name)
+    ) ||
+    entries.find(entry =>
+      /\.(xml|lxf)$/i.test(entry.name)
+    );
+
+  if (!lenexEntry) {
+    throw new Error(
+      'Im LXF-Container wurde keine LEF- oder XML-Datei gefunden.'
+    );
+  }
+
+  const text =
+    await lenexEntry.async('string');
+
+  return {
+    text: text.replace(/^\uFEFF/, ''),
+    container: 'zip',
+    entryName: lenexEntry.name,
+    entries: entries.map(entry => entry.name)
+  };
+}
+
+
 function resultImportXmlAnalysieren(text) {
   const parser = new DOMParser();
   const xml = parser.parseFromString(text, 'application/xml');
@@ -235,10 +307,17 @@ async function resultImportDateiWaehlen(file) {
         'XML/LENEX wird lokal analysiert ...'
       );
 
-      const text = await file.text();
+      const lenexFile =
+        await resultImportLenexTextLesen(file);
 
-      window._resultImportState.parsed =
-        resultImportXmlAnalysieren(text);
+      window._resultImportState.parsed = {
+        ...resultImportXmlAnalysieren(
+          lenexFile.text
+        ),
+        container: lenexFile.container,
+        entryName: lenexFile.entryName,
+        entries: lenexFile.entries
+      };
 
       resultImportStatus(
         'Datei analysiert. Es wurden keine Daten gespeichert.',
