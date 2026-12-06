@@ -560,12 +560,12 @@ function renderSidebar() {
     {page:'dashboard',icon:'🏠',label:'Dashboard',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
     {section:'Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'neue-meldung',icon:'➕',label:'Neue Meldung',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
-    {page:'ergebnis-erfassen',icon:'??',label:'Ergebnis erfassen',roles:['trainer','mitarbeiter','schueler','redaktion','oea','admin']},
+    {page:'ergebnis-erfassen',icon:'\u{1F3C5}',label:'Ergebnis erfassen',roles:['trainer','mitarbeiter','schueler','redaktion','oea','admin']},
     {page:'meine-meldungen',icon:'📋',label:'Meine Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'rueckfragen',icon:'💬',label:'Rückfragen',badge:'rueckfragen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
     {page:'import',icon:'📥',label:'Excel-Import',roles:['trainer','mitarbeiter','redaktion','admin']},
     {page:'kalender',icon:'📅',label:'Veranstaltungskalender',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
-    {page:'veranstaltungen',icon:'??',label:'Veranstaltungen',roles:['trainer','mitarbeiter','redaktion','oea','admin']},
+    {page:'veranstaltungen',icon:'\u{1F3C6}',label:'Veranstaltungen',roles:['trainer','mitarbeiter','redaktion','oea','admin']},
     {section:'Redaktion',roles:['redaktion','oea','admin']},
     {page:'redaktion',icon:'✏️',label:'Redaktionsübersicht',badge:'redaktion',roles:['redaktion','admin']},
     {page:'ausgaben',icon:'✅',label:'Freigaben & Ausgaben',badge:'freigabe',roles:['redaktion','oea','admin']},
@@ -779,7 +779,7 @@ async function renderDashboard() {
               onclick="navigateTo('ergebnis-erfassen')"
               style="height:64px;flex-direction:column;gap:4px"
               title="Ergebnis schnell erfassen">
-              <span style="font-size:1.4rem">??</span>
+              <span style="font-size:1.4rem">\u{1F3C5}</span>
               <span style="font-size:.8rem">Ergebnis erfassen</span>
             </button>
             <button class="btn btn-outline" onclick="navigateTo('kalender')" style="height:64px;flex-direction:column;gap:4px">

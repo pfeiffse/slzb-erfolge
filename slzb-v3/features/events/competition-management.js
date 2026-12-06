@@ -159,7 +159,7 @@ function competitionCard(c) {
             ${esc(
               [sport, c.location]
                 .filter(Boolean)
-                .join(' ? ')
+                .join(' \u00b7 ')
             )}
           </div>
 
@@ -172,7 +172,7 @@ function competitionCard(c) {
 
             ${!c.level ? `
               <span class="badge" style="color:#a65b00">
-                Ebene erg?nzen
+                Ebene erg\u00e4nzen
               </span>
             ` : ''}
 
@@ -189,7 +189,7 @@ function competitionCard(c) {
         <button
           class="btn btn-ghost btn-sm"
           onclick="event.stopPropagation();zeigeCompetitionDetail('${esc(c.id)}')">
-          ?ffnen
+          \u00d6ffnen
         </button>
       </div>
     </div>
@@ -366,7 +366,7 @@ function zeigeCompetitionDetail(id) {
       <button
         class="btn btn-ghost btn-sm"
         onclick="this.closest('.modal-overlay').remove()">
-        Schlie?en
+        Schlie\u00dfen
       </button>
     </div>
 
@@ -400,7 +400,7 @@ function zeigeCompetitionDetail(id) {
       <div class="card" style="padding:16px;margin-bottom:12px">
         <h3 style="margin-top:0">Teilnehmer</h3>
         <p class="text-muted">
-          Die Teilnehmerverwaltung wird im n?chsten Schritt
+          Die Teilnehmerverwaltung wird im n\u00e4chsten Schritt
           mit den Athletenprofilen verbunden.
         </p>
       </div>
@@ -418,7 +418,7 @@ function zeigeCompetitionDetail(id) {
       <div class="card" style="padding:16px">
         <h3 style="margin-top:0">Ergebnisprotokoll</h3>
         <p class="text-muted">
-          LENEX, DSV8, Excel/CSV und sp?ter PDF werden hier
+          LENEX, DSV8, Excel/CSV und sp\u00e4ter PDF werden hier
           angebunden.
         </p>
       </div>
@@ -497,7 +497,7 @@ function zeigeCompetitionFormular(id = null) {
       <button
         class="btn btn-ghost btn-sm"
         onclick="this.closest('.modal-overlay').remove()">
-        Schlie?en
+        Schlie\u00dfen
       </button>
     </div>
 
@@ -514,7 +514,7 @@ function zeigeCompetitionFormular(id = null) {
         <div class="form-group">
           <label>Sportart</label>
           <select id="competition-sport">
-            <option value="">Bitte ausw?hlen</option>
+            <option value="">Bitte ausw\u00e4hlen</option>
             ${sportsOptions}
           </select>
         </div>
@@ -522,7 +522,7 @@ function zeigeCompetitionFormular(id = null) {
         <div class="form-group">
           <label>Ebene</label>
           <select id="competition-level">
-            <option value="">Bitte ausw?hlen</option>
+            <option value="">Bitte ausw\u00e4hlen</option>
             ${levelOptions}
           </select>
         </div>

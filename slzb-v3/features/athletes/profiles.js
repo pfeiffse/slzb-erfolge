@@ -233,10 +233,10 @@ function formatiereProfilErgebnis(ergebnis) {
     : '';
 
   const medalIcon =
-    ergebnis.medal === 'Gold' ? '??' :
-    ergebnis.medal === 'Silber' ? '??' :
-    ergebnis.medal === 'Bronze' ? '??' :
-    '??';
+    ergebnis.medal === 'Gold' ? '\u{1F947}' :
+    ergebnis.medal === 'Silber' ? '\u{1F948}' :
+    ergebnis.medal === 'Bronze' ? '\u{1F949}' :
+    '\u{1F3C1}';
 
   const platz =
     ergebnis.placement
@@ -345,9 +345,9 @@ async function ladeUndZeigeZentraleProfilErgebnisse(profilId, containerId) {
         ${ergebnisse.length} Ergebnisse
       </span>
 
-      ${gold ? `<span class="badge">?? ${gold}</span>` : ''}
-      ${silber ? `<span class="badge">?? ${silber}</span>` : ''}
-      ${bronze ? `<span class="badge">?? ${bronze}</span>` : ''}
+      ${gold ? `<span class="badge">\u{1F947} ${gold}</span>` : ''}
+      ${silber ? `<span class="badge">\u{1F948} ${silber}</span>` : ''}
+      ${bronze ? `<span class="badge">\u{1F949} ${bronze}</span>` : ''}
     </div>
 
     ${ergebnisse.map(formatiereProfilErgebnis).join('')}
@@ -438,7 +438,7 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
     ${profil?.id ? `
     <div class="card mb-3" style="margin:0 0 12px">
       <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
-        <h3 style="font-size:.88rem;margin:0">?? Ergebnisse</h3>
+        <h3 style="font-size:.88rem;margin:0">\u{1F3C6} Ergebnisse</h3>
         <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeZentraleProfilErgebnisse(\'${profil.id}\',\'ap-zentrale-ergebnisse\')">Laden</button>
       </div>
       <div id="ap-zentrale-ergebnisse" style="padding:8px 16px">
