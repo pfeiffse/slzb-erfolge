@@ -121,12 +121,12 @@ async function renderErgebnisErfassung() {
 
           <div style="padding:20px">
 
-            <div class="form-group">
-              <label>Sportler/in <span class="required">*</span></label>
-              <select
+                        <div class="form-group">
+              <label>
+                Ergebnisart
+                <span class="required">*</span>
+              </label>
 
-            <div class="form-group" id="result-athlete-single-group">
-              <label>Ergebnisart <span class="required">*</span></label>
               <select
                 id="result-type"
                 onchange="ergebnisTypWechseln(this.value)">
@@ -139,6 +139,16 @@ async function renderErgebnisErfassung() {
               </select>
             </div>
 
+            <div
+              class="form-group"
+              id="result-athlete-single-group">
+
+              <label>
+                Sportler/in
+                <span class="required">*</span>
+              </label>
+
+              <select
                 id="result-athlete"
                 onchange="ergebnisAthletWechseln(this.value)">
                 <option value="">Bitte ausw\u00e4hlen</option>
@@ -147,6 +157,7 @@ async function renderErgebnisErfassung() {
 
               <div
                 style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
@@ -159,7 +170,6 @@ async function renderErgebnisErfassung() {
                 </span>
               </div>
             </div>
-
 
             <div
               class="form-group"
@@ -186,7 +196,7 @@ async function renderErgebnisErfassung() {
               <div
                 id="result-participants-count"
                 class="text-xs text-muted mt-1">
-                0 ausgew?hlt
+                0 ausgew\u00e4hlt
               </div>
 
               <div
@@ -195,12 +205,15 @@ async function renderErgebnisErfassung() {
               </div>
             </div>
 
-<div class="form-group">
+            <div class="form-group">
               <label>Veranstaltung</label>
+
               <select
                 id="result-competition"
                 onchange="ergebnisVeranstaltungWechseln(this.value)">
-                <option value="">Keine / noch nicht angelegt</option>
+                <option value="">
+                  Keine / noch nicht angelegt
+                </option>
                 ${veranstaltungsOptionen}
               </select>
             </div>
@@ -208,45 +221,61 @@ async function renderErgebnisErfassung() {
             <div
               class="form-group"
               id="result-competition-free-group">
-              <label>Veranstaltungsname <span class="required">*</span></label>
+
+              <label>
+                Veranstaltungsname
+                <span class="required">*</span>
+              </label>
+
               <input
                 id="result-competition-name"
                 type="text"
-                placeholder="z.B. Junioren-Weltcup Innsbruck">
+                placeholder="z. B. Junioren-Weltcup Innsbruck">
+
               <div class="text-xs text-muted mt-1">
-                Wird verwendet, solange keine Veranstaltung in der Plattform angelegt ist.
+                Wird verwendet, solange keine Veranstaltung
+                in der Plattform angelegt ist.
               </div>
             </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label>Datum <span class="required">*</span></label>
-                <input
 
             <div class="form-row cols-2">
               <div
                 class="form-group"
                 id="result-level-input-group">
+
                 <label>Ebene</label>
+
                 <select id="result-level">
                   <option value="">Bitte ausw\u00e4hlen</option>
                   <option value="school">Schule</option>
-                  <option value="regional">Regional-/Bezirksebene</option>
+                  <option value="regional">
+                    Regional-/Bezirksebene
+                  </option>
                   <option value="state">Landesebene</option>
                   <option value="national">Bundesebene</option>
-                  <option value="international">International</option>
-                  <option value="european">Europameisterschaft</option>
-                  <option value="world">Weltmeisterschaft</option>
-                  <option value="olympic">Olympisch/Paralympisch</option>
+                  <option value="international">
+                    International
+                  </option>
+                  <option value="european">
+                    Europameisterschaft
+                  </option>
+                  <option value="world">
+                    Weltmeisterschaft
+                  </option>
+                  <option value="olympic">
+                    Olympisch/Paralympisch
+                  </option>
                 </select>
 
                 <div class="text-xs text-muted mt-1">
-                  Bei einer neuen Veranstaltung bitte die Ebene festlegen.
+                  Bei einer neuen Veranstaltung bitte die
+                  Ebene festlegen.
                 </div>
               </div>
 
               <div class="form-group">
                 <label>Ebene der Veranstaltung</label>
+
                 <div
                   id="result-level-display"
                   style="min-height:42px;display:flex;align-items:center;padding:9px 12px;border:1px solid #dfe5ec;border-radius:8px;background:#f7f9fc">
@@ -255,6 +284,14 @@ async function renderErgebnisErfassung() {
               </div>
             </div>
 
+            <div class="form-row cols-3">
+              <div class="form-group">
+                <label>
+                  Datum
+                  <span class="required">*</span>
+                </label>
+
+                <input
                   id="result-date"
                   type="date"
                   value="${heute}">
@@ -262,6 +299,7 @@ async function renderErgebnisErfassung() {
 
               <div class="form-group">
                 <label>Sportart</label>
+
                 <select id="result-sport">
                   <option value="">-</option>
                   ${sportOptionen}
@@ -270,14 +308,15 @@ async function renderErgebnisErfassung() {
 
               <div class="form-group">
                 <label>Ort</label>
+
                 <input
                   id="result-location"
                   type="text"
-                  placeholder="z.B. Berlin">
+                  placeholder="z. B. Berlin">
               </div>
             </div>
 
-            <div class="form-row cols-2">
+<div class="form-row cols-2">
               <div class="form-group">
                 <label>Disziplin</label>
                 <input
