@@ -43,11 +43,30 @@ async function renderErgebnisErfassung() {
         : null;
 
 
+    const profilSportId = profil => {
+      const profilSport =
+        String(profil?.sportart || '')
+          .trim()
+          .toLowerCase();
+
+      if (!profilSport) return '';
+
+      const sport = window._ergebnisSports.find(
+        item =>
+          String(item.name || '')
+            .trim()
+            .toLowerCase() === profilSport
+      );
+
+      return sport?.id || '';
+    };
+
+
     const profilOptionen = window._ergebnisProfile
       .map(p => `
         <option
           value="${esc(p.id)}"
-          data-sport="${esc(p.sportart || '')}">
+          data-sport="${esc(p.sportart || '')}" data-sport-id="${esc(profilSportId(p))}">
           ${esc(p.name)}
           ${p.sportart ? ' \u00b7 ' + esc(p.sportart) : ''}
         </option>
@@ -58,6 +77,7 @@ async function renderErgebnisErfassung() {
       .map(p => `
         <label
           class="result-participant-option"
+          data-sport-id="${esc(profilSportId(p))}"
           data-search="${esc(
             [p.name, p.sportart, p.klasse, p.kader]
               .filter(Boolean)
@@ -211,6 +231,19 @@ async function renderErgebnisErfassung() {
                 0 ausgew\u00e4hlt
               </div>
 
+              <label
+                id="result-other-sports-label"
+                class="text-xs text-muted"
+                style="display:flex;align-items:center;gap:7px;margin-top:8px;cursor:pointer">
+
+                <input
+                  id="result-show-other-sports"
+                  type="checkbox"
+                  onchange="ergebnisProfileFiltern()">
+
+                Profile anderer Sportarten anzeigen
+              </label>
+
               <div
                 id="result-participants-help"
                 class="text-xs text-muted mt-1">
@@ -312,7 +345,7 @@ async function renderErgebnisErfassung() {
               <div class="form-group">
                 <label>Sportart</label>
 
-                <select id="result-sport">
+                <select id="result-sport" onchange="ergebnisSportWechseln(this.value)">
                   <option value="">-</option>
                   ${sportOptionen}
                 </select>
@@ -630,6 +663,7 @@ function ergebnisTypWechseln(resultType) {
   }
 
   ergebnisTeilnehmerGeaendert();
+  ergebnisProfileFiltern();
 }
 
 
@@ -643,6 +677,109 @@ function ergebnisLevelAnzeigen(level) {
     ERGEBNIS_LEVEL_LABELS[level] ||
     level ||
     'Noch nicht festgelegt';
+}
+
+
+function ergebnisAktuelleSportId() {
+  return document.getElementById('result-sport')
+    ?.value || '';
+}
+
+
+function ergebnisProfileFiltern() {
+  const sportId =
+    ergebnisAktuelleSportId();
+
+  const showOtherSports =
+    document.getElementById(
+      'result-show-other-sports'
+    )?.checked || false;
+
+  const search =
+    String(
+      document.getElementById(
+        'result-participant-search'
+      )?.value || ''
+    )
+      .trim()
+      .toLowerCase();
+
+  /*
+   * Mehrfachauswahl
+   */
+  document
+    .querySelectorAll(
+      '.result-participant-option'
+    )
+    .forEach(item => {
+      const itemSportId =
+        item.dataset.sportId || '';
+
+      const matchesSport =
+        !sportId ||
+        showOtherSports ||
+        itemSportId === sportId;
+
+      const matchesSearch =
+        !search ||
+        String(item.dataset.search || '')
+          .includes(search);
+
+      item.style.display =
+        matchesSport && matchesSearch
+          ? 'flex'
+          : 'none';
+    });
+
+  /*
+   * Einzelprofil-Dropdown
+   */
+  const athleteSelect =
+    document.getElementById(
+      'result-athlete'
+    );
+
+  if (athleteSelect) {
+    [...athleteSelect.options]
+      .forEach(option => {
+        if (!option.value) {
+          option.hidden = false;
+          return;
+        }
+
+        const optionSportId =
+          option.dataset.sportId || '';
+
+        option.hidden =
+          Boolean(
+            sportId &&
+            !showOtherSports &&
+            optionSportId !== sportId
+          );
+      });
+
+    const selectedOption =
+      athleteSelect.options[
+        athleteSelect.selectedIndex
+      ];
+
+    if (
+      selectedOption?.value &&
+      selectedOption.hidden
+    ) {
+      athleteSelect.value = '';
+    }
+  }
+
+  const label =
+    document.getElementById(
+      'result-other-sports-label'
+    );
+
+  if (label) {
+    label.style.display =
+      sportId ? 'flex' : 'none';
+  }
 }
 
 
@@ -664,21 +801,7 @@ function ergebnisTeilnehmerGeaendert() {
 
 
 function ergebnisTeilnehmerFiltern(value) {
-  const search =
-    String(value || '')
-      .trim()
-      .toLowerCase();
-
-  document
-    .querySelectorAll('.result-participant-option')
-    .forEach(item => {
-      item.style.display =
-        !search ||
-        String(item.dataset.search || '')
-          .includes(search)
-          ? 'flex'
-          : 'none';
-    });
+  ergebnisProfileFiltern();
 }
 
 
@@ -705,6 +828,20 @@ function ergebnisPlatzSynchronisieren(value) {
     platz === 2 ? 'Silber' :
     platz === 3 ? 'Bronze' :
     'keine';
+}
+
+
+function ergebnisSportWechseln(sportId) {
+  const checkbox =
+    document.getElementById(
+      'result-show-other-sports'
+    );
+
+  if (checkbox) {
+    checkbox.checked = false;
+  }
+
+  ergebnisProfileFiltern();
 }
 
 
@@ -782,6 +919,17 @@ function ergebnisVeranstaltungWechseln(competitionId) {
   if (sportInput && competition.sport_id) {
     sportInput.value = competition.sport_id;
   }
+
+  const otherSports =
+    document.getElementById(
+      'result-show-other-sports'
+    );
+
+  if (otherSports) {
+    otherSports.checked = false;
+  }
+
+  ergebnisProfileFiltern();
 
   const levelGroup =
     document.getElementById('result-level-input-group');
