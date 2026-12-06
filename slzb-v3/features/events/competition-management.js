@@ -52,7 +52,9 @@ async function ladeCompetitionVerwaltung() {
     competitionsResult,
     sportsResult,
     achievementsResult,
-    resultsResult
+    resultsResult,
+    participantsResult,
+    profilesResult
   ] = await Promise.all([
     Backend.client
       .from('competitions')
@@ -72,54 +74,186 @@ async function ladeCompetitionVerwaltung() {
 
     Backend.client
       .from('competition_results')
-      .select('id,competition_id')
+      .select(
+        'id,competition_id,athlete_profile_id,' +
+        'result_type,event_date,discipline,round,' +
+        'placement,medal,result_text,result_value,' +
+        'result_unit,short_info,status,created_at'
+      )
+      .order('created_at', { ascending: false }),
+
+    Backend.client
+      .from('competition_result_participants')
+      .select(
+        'result_id,athlete_profile_id,' +
+        'participant_role,position,is_reserve'
+      )
+      .order('position'),
+
+    Backend.client
+      .from('athleten_profile')
+      .select(
+        'id,name,sportart,klasse,kader,aktiv'
+      )
+      .order('name')
   ]);
 
-  if (competitionsResult.error) {
-    throw new Error(competitionsResult.error.message);
+  const queryResults = [
+    ['Veranstaltungen', competitionsResult],
+    ['Sportarten', sportsResult],
+    ['Meldungen', achievementsResult],
+    ['Ergebnisse', resultsResult],
+    ['Ergebnisteilnehmer', participantsResult],
+    ['Athletenprofile', profilesResult]
+  ];
+
+  for (const [label, result] of queryResults) {
+    if (result.error) {
+      throw new Error(
+        label + ' konnten nicht geladen werden: ' +
+        result.error.message
+      );
+    }
   }
 
-  if (sportsResult.error) {
-    throw new Error(sportsResult.error.message);
+  window._competitionSports =
+    sportsResult.data || [];
+
+  const profileById = new Map(
+    (profilesResult.data || []).map(profile => [
+      profile.id,
+      profile
+    ])
+  );
+
+  const participantsByResult = new Map();
+
+  for (const participant of participantsResult.data || []) {
+    if (!participant.result_id) continue;
+
+    if (!participantsByResult.has(participant.result_id)) {
+      participantsByResult.set(
+        participant.result_id,
+        []
+      );
+    }
+
+    participantsByResult
+      .get(participant.result_id)
+      .push({
+        ...participant,
+        profile:
+          profileById.get(
+            participant.athlete_profile_id
+          ) || null
+      });
   }
 
-  if (achievementsResult.error) {
-    throw new Error(achievementsResult.error.message);
+  const resultsByCompetition = new Map();
+
+  for (const result of resultsResult.data || []) {
+    if (!result.competition_id) continue;
+
+    if (!resultsByCompetition.has(result.competition_id)) {
+      resultsByCompetition.set(
+        result.competition_id,
+        []
+      );
+    }
+
+    let participants =
+      participantsByResult.get(result.id) || [];
+
+    /*
+     * Kompatibilit?ts-Fallback f?r ?ltere Einzelergebnisse,
+     * falls noch kein Datensatz in der n:m-Tabelle existiert.
+     */
+    if (
+      participants.length === 0 &&
+      result.athlete_profile_id
+    ) {
+      participants = [{
+        result_id: result.id,
+        athlete_profile_id:
+          result.athlete_profile_id,
+        participant_role: 'athlete',
+        position: 1,
+        is_reserve: false,
+        profile:
+          profileById.get(
+            result.athlete_profile_id
+          ) || null
+      }];
+    }
+
+    resultsByCompetition
+      .get(result.competition_id)
+      .push({
+        ...result,
+        participants
+      });
   }
 
-  if (resultsResult.error) {
-    throw new Error(resultsResult.error.message);
-  }
+  const achievementsByCompetition = new Map();
 
-  window._competitionSports = sportsResult.data || [];
+  for (const achievement of achievementsResult.data || []) {
+    if (!achievement.competition_id) continue;
 
-  const meldungen = new Map();
-  const ergebnisse = new Map();
-
-  for (const item of achievementsResult.data || []) {
-    if (!item.competition_id) continue;
-
-    meldungen.set(
-      item.competition_id,
-      (meldungen.get(item.competition_id) || 0) + 1
-    );
-  }
-
-  for (const item of resultsResult.data || []) {
-    if (!item.competition_id) continue;
-
-    ergebnisse.set(
-      item.competition_id,
-      (ergebnisse.get(item.competition_id) || 0) + 1
+    achievementsByCompetition.set(
+      achievement.competition_id,
+      (
+        achievementsByCompetition.get(
+          achievement.competition_id
+        ) || 0
+      ) + 1
     );
   }
 
   window._competitionsVerwaltung =
-    (competitionsResult.data || []).map(c => ({
-      ...c,
-      meldungen_count: meldungen.get(c.id) || 0,
-      ergebnisse_count: ergebnisse.get(c.id) || 0,
-    }));
+    (competitionsResult.data || []).map(competition => {
+      const results =
+        resultsByCompetition.get(competition.id) || [];
+
+      const uniqueParticipants = new Map();
+
+      for (const result of results) {
+        for (const participant of result.participants || []) {
+          const profile = participant.profile;
+
+          if (!profile?.id) continue;
+
+          if (!uniqueParticipants.has(profile.id)) {
+            uniqueParticipants.set(
+              profile.id,
+              profile
+            );
+          }
+        }
+      }
+
+      return {
+        ...competition,
+
+        results,
+
+        participants:
+          [...uniqueParticipants.values()]
+            .sort((a, b) =>
+              String(a.name || '').localeCompare(
+                String(b.name || ''),
+                'de'
+              )
+            ),
+
+        meldungen_count:
+          achievementsByCompetition.get(
+            competition.id
+          ) || 0,
+
+        ergebnisse_count:
+          results.length
+      };
+    });
 
   return window._competitionsVerwaltung;
 }
@@ -336,28 +470,267 @@ function filterCompetitions(value) {
 }
 
 
+function competitionResultTypeLabel(type) {
+  const labels = {
+    individual: 'Einzelergebnis',
+    relay: 'Staffel',
+    team: 'Mannschaft',
+    match: 'Spiel / Begegnung',
+    ranking: 'Gesamtwertung',
+    summary: 'Sammelergebnis'
+  };
+
+  return labels[type] || 'Ergebnis';
+}
+
+
+function competitionResultIcon(result) {
+  if (result.medal === 'Gold') {
+    return '\u{1F947}';
+  }
+
+  if (result.medal === 'Silber') {
+    return '\u{1F948}';
+  }
+
+  if (result.medal === 'Bronze') {
+    return '\u{1F949}';
+  }
+
+  if (result.result_type === 'relay') {
+    return '\u{1F3C3}';
+  }
+
+  if (
+    result.result_type === 'team' ||
+    result.result_type === 'match'
+  ) {
+    return '\u{1F465}';
+  }
+
+  if (result.result_type === 'ranking') {
+    return '\u{1F4CA}';
+  }
+
+  if (result.result_type === 'summary') {
+    return '\u{1F4CB}';
+  }
+
+  return '\u{1F3C5}';
+}
+
+
+function competitionResultText(result) {
+  if (result.result_text) {
+    return [
+      result.result_text,
+      result.result_unit
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  if (
+    result.result_value !== null &&
+    result.result_value !== undefined
+  ) {
+    return [
+      result.result_value,
+      result.result_unit
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  return '';
+}
+
+
+function competitionResultMeta(result) {
+  const details = [];
+
+  if (result.placement) {
+    details.push(
+      result.placement + '. Platz'
+    );
+  }
+
+  const resultText =
+    competitionResultText(result);
+
+  if (resultText) {
+    details.push(resultText);
+  }
+
+  if (result.round) {
+    details.push(result.round);
+  }
+
+  if (
+    result.medal &&
+    result.medal !== 'keine'
+  ) {
+    details.push(result.medal);
+  }
+
+  return details.join(' \u00b7 ');
+}
+
+
+function competitionResultParticipants(result) {
+  return (result.participants || [])
+    .map(item => item.profile?.name)
+    .filter(Boolean)
+    .join(' \u00b7 ');
+}
+
+
+function competitionResultCard(result) {
+  const participantNames =
+    competitionResultParticipants(result);
+
+  const title =
+    result.discipline ||
+    result.short_info ||
+    competitionResultTypeLabel(
+      result.result_type
+    );
+
+  const meta =
+    competitionResultMeta(result);
+
+  return `
+    <div
+      style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--slzb-border)">
+
+      <div
+        style="font-size:1.55rem;line-height:1.2;flex:0 0 auto">
+        ${competitionResultIcon(result)}
+      </div>
+
+      <div style="min-width:0;flex:1">
+        <div
+          style="font-weight:800;margin-bottom:3px">
+          ${esc(title)}
+        </div>
+
+        <div class="text-xs text-muted">
+          ${esc(
+            competitionResultTypeLabel(
+              result.result_type
+            )
+          )}
+        </div>
+
+        ${meta
+          ? `
+            <div style="margin-top:5px">
+              ${esc(meta)}
+            </div>
+          `
+          : ''
+        }
+
+        ${participantNames
+          ? `
+            <div
+              class="text-sm text-muted"
+              style="margin-top:5px">
+              ${esc(participantNames)}
+            </div>
+          `
+          : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
+
 function zeigeCompetitionDetail(id) {
   const c = (window._competitionsVerwaltung || [])
     .find(item => item.id === id);
 
   if (!c) {
-    toast('Veranstaltung nicht gefunden', 'warning');
+    toast(
+      'Veranstaltung nicht gefunden',
+      'warning'
+    );
     return;
   }
 
-  const overlay = document.createElement('div');
+  const overlay =
+    document.createElement('div');
+
   overlay.className = 'modal-overlay';
 
-  const modal = document.createElement('div');
-  modal.className = 'modal';
-  modal.style.maxWidth = '760px';
+  const modal =
+    document.createElement('div');
 
-  const sport = competitionSportName(c.sport_id);
+  modal.className = 'modal';
+  modal.style.maxWidth = '880px';
+  modal.style.maxHeight = '92vh';
+  modal.style.overflow = 'auto';
+
+  const sport =
+    competitionSportName(c.sport_id);
+
+  const participants =
+    c.participants || [];
+
+  const results =
+    c.results || [];
+
+  const participantHtml =
+    participants.length
+      ? participants.map(profile => `
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--slzb-border)">
+
+            <div>
+              <div style="font-weight:700">
+                ${esc(profile.name)}
+              </div>
+
+              <div class="text-xs text-muted">
+                ${esc(
+                  [
+                    profile.sportart,
+                    profile.klasse,
+                    profile.kader
+                  ]
+                    .filter(Boolean)
+                    .join(' \u00b7 ')
+                )}
+              </div>
+            </div>
+          </div>
+        `).join('')
+      : `
+          <p class="text-muted">
+            Noch keine Sportlerprofile mit Ergebnissen
+            dieser Veranstaltung verkn?pft.
+          </p>
+        `;
+
+  const resultHtml =
+    results.length
+      ? results
+          .map(competitionResultCard)
+          .join('')
+      : `
+          <p class="text-muted">
+            Noch keine strukturierten Ergebnisse vorhanden.
+          </p>
+        `;
 
   modal.innerHTML = `
     <div class="modal-header">
       <div>
-        <h3 style="margin:0">${esc(c.name)}</h3>
+        <h3 style="margin:0">
+          ${esc(c.name)}
+        </h3>
+
         <div class="text-sm text-muted">
           ${esc(competitionDatum(c))}
         </div>
@@ -375,52 +748,112 @@ function zeigeCompetitionDetail(id) {
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px">
 
         <div class="card" style="padding:14px">
-          <div class="text-xs text-muted">Sportart</div>
-          <strong>${esc(sport || 'Nicht festgelegt')}</strong>
-        </div>
+          <div class="text-xs text-muted">
+            Sportart
+          </div>
 
-        <div class="card" style="padding:14px">
-          <div class="text-xs text-muted">Ort</div>
-          <strong>${esc(c.location || 'Nicht festgelegt')}</strong>
-        </div>
-
-        <div class="card" style="padding:14px">
-          <div class="text-xs text-muted">Ebene</div>
-          <strong>${esc(competitionLevelLabel(c.level))}</strong>
-        </div>
-
-        <div class="card" style="padding:14px">
-          <div class="text-xs text-muted">Meldungen / Ergebnisse</div>
           <strong>
-            ${c.meldungen_count} / ${c.ergebnisse_count}
+            ${esc(sport || 'Nicht festgelegt')}
+          </strong>
+        </div>
+
+        <div class="card" style="padding:14px">
+          <div class="text-xs text-muted">
+            Ort
+          </div>
+
+          <strong>
+            ${esc(c.location || 'Nicht festgelegt')}
+          </strong>
+        </div>
+
+        <div class="card" style="padding:14px">
+          <div class="text-xs text-muted">
+            Ebene
+          </div>
+
+          <strong>
+            ${esc(
+              competitionLevelLabel(c.level)
+            )}
+          </strong>
+        </div>
+
+        <div class="card" style="padding:14px">
+          <div class="text-xs text-muted">
+            Meldungen / Ergebnisse
+          </div>
+
+          <strong>
+            ${c.meldungen_count} /
+            ${c.ergebnisse_count}
           </strong>
         </div>
       </div>
 
-      <div class="card" style="padding:16px;margin-bottom:12px">
-        <h3 style="margin-top:0">Teilnehmer</h3>
-        <p class="text-muted">
-          Die Teilnehmerverwaltung wird im n\u00e4chsten Schritt
-          mit den Athletenprofilen verbunden.
-        </p>
+      <div
+        class="card"
+        style="padding:16px;margin-bottom:12px">
+
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px">
+
+          <h3 style="margin:0">
+            Teilnehmer
+          </h3>
+
+          <span class="badge">
+            ${participants.length}
+          </span>
+        </div>
+
+        ${participantHtml}
       </div>
 
-      <div class="card" style="padding:16px;margin-bottom:12px">
-        <h3 style="margin-top:0">Ergebnisse</h3>
-        <p class="text-muted">
-          ${c.ergebnisse_count
-            ? c.ergebnisse_count + ' strukturierte Ergebnisse vorhanden.'
-            : 'Noch keine strukturierten Ergebnisse vorhanden.'
-          }
-        </p>
+      <div
+        class="card"
+        style="padding:16px;margin-bottom:12px">
+
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px">
+
+          <h3 style="margin:0">
+            Ergebnisse
+          </h3>
+
+          <span class="badge">
+            ${results.length}
+          </span>
+        </div>
+
+        ${resultHtml}
+
+        <div style="margin-top:14px">
+          <button
+            class="btn btn-outline btn-sm"
+            onclick="this.closest('.modal-overlay').remove();navigateTo('ergebnis-erfassen',{competitionId:'${esc(c.id)}'})">
+            + Ergebnis erfassen
+          </button>
+        </div>
       </div>
 
       <div class="card" style="padding:16px">
-        <h3 style="margin-top:0">Ergebnisprotokoll</h3>
+        <h3 style="margin-top:0">
+          Ergebnisprotokoll importieren
+        </h3>
+
         <p class="text-muted">
-          LENEX, DSV8, Excel/CSV und sp\u00e4ter PDF werden hier
-          angebunden.
+          Unterst?tzte Formate werden schrittweise
+          erg?nzt: LENEX, DSV8, Excel/CSV und PDF.
         </p>
+
+        <button
+          class="btn btn-outline"
+          type="button"
+          disabled
+          title="Import-Assistent folgt im n?chsten Entwicklungsschritt">
+          Datei ausw?hlen
+        </button>
       </div>
     </div>
 
@@ -441,8 +874,14 @@ function zeigeCompetitionDetail(id) {
 
   overlay.appendChild(modal);
 
-  if (typeof schutzeModalVorAussenklick === 'function') {
-    schutzeModalVorAussenklick(overlay, modal);
+  if (
+    typeof schutzeModalVorAussenklick ===
+    'function'
+  ) {
+    schutzeModalVorAussenklick(
+      overlay,
+      modal
+    );
   }
 
   document.body.appendChild(overlay);
