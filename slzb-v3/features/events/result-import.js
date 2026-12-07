@@ -202,6 +202,327 @@ function resultImportStatus(text, type = 'info') {
 }
 
 
+function resultImportMatchByAthleteId(
+  athleteId
+) {
+  return window._resultImportState
+    ?.matching
+    ?.matches
+    ?.find(match =>
+      String(match.athlete?.athleteId) ===
+      String(athleteId)
+    ) || null;
+}
+
+
+function resultImportAliasErgaenzen(
+  aliases,
+  alias
+) {
+  const values =
+    Array.isArray(aliases)
+      ? [...aliases]
+      : [];
+
+  const normalizedAlias =
+    String(alias || '').trim();
+
+  if (!normalizedAlias) {
+    return values;
+  }
+
+  const exists =
+    values.some(value =>
+      String(value || '')
+        .trim()
+        .toLowerCase() ===
+      normalizedAlias.toLowerCase()
+    );
+
+  if (!exists) {
+    values.push(normalizedAlias);
+  }
+
+  return values;
+}
+
+
+async function resultImportMatchingNeuBerechnen() {
+  const lenex =
+    window._resultImportState?.lenex;
+
+  if (
+    !lenex ||
+    typeof lenexMatchProfiles !== 'function'
+  ) {
+    return;
+  }
+
+  window._resultImportState.matching =
+    await lenexMatchProfiles(lenex);
+
+  resultImportVorschauRendern();
+}
+
+
+async function resultImportLenexZuordnungSpeichern(
+  athleteId
+) {
+  const match =
+    resultImportMatchByAthleteId(
+      athleteId
+    );
+
+  const athlete =
+    match?.athlete;
+
+  const profile =
+    match?.best?.profile;
+
+  if (!athlete || !profile?.id) {
+    resultImportStatus(
+      'Die Profilzuordnung konnte nicht gefunden werden.',
+      'error'
+    );
+    return;
+  }
+
+  const lenexName = [
+    athlete.firstname,
+    athlete.lastname
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+
+  const birthYearMatch =
+    String(athlete.birthdate || '')
+      .match(/^(\d{4})/);
+
+  const birthYear =
+    birthYearMatch
+      ? Number(birthYearMatch[1])
+      : null;
+
+  const existingIds =
+    profile.external_ids &&
+    typeof profile.external_ids === 'object'
+      ? profile.external_ids
+      : {};
+
+  const externalIds = {
+    ...existingIds,
+    lenex_athlete_id:
+      String(athlete.athleteId || '')
+  };
+
+  if (athlete.license) {
+    externalIds.lenex_license =
+      String(athlete.license);
+  }
+
+  const updateData = {
+    external_ids: externalIds,
+
+    name_aliases:
+      resultImportAliasErgaenzen(
+        profile.name_aliases,
+        lenexName
+      ),
+
+    aktualisiert_am:
+      new Date().toISOString()
+  };
+
+  /*
+   * Vorhandene Profildaten werden nicht ?berschrieben.
+   */
+  if (
+    !profile.birth_year &&
+    birthYear
+  ) {
+    updateData.birth_year =
+      birthYear;
+  }
+
+  if (
+    !String(profile.club || '').trim() &&
+    String(athlete.clubName || '').trim()
+  ) {
+    updateData.club =
+      String(athlete.clubName).trim();
+  }
+
+  resultImportStatus(
+    'Profilzuordnung wird gespeichert ...'
+  );
+
+  try {
+    const { error } =
+      await Backend.client
+        .from('athleten_profile')
+        .update(updateData)
+        .eq('id', profile.id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    resultImportStatus(
+      'Profilzuordnung gespeichert. Der Abgleich wird aktualisiert.',
+      'success'
+    );
+
+    await resultImportMatchingNeuBerechnen();
+
+  } catch (error) {
+    console.error(
+      '[LENEX Profilzuordnung]',
+      error
+    );
+
+    resultImportStatus(
+      'Profilzuordnung konnte nicht gespeichert werden: ' +
+      (
+        error.message ||
+        'Unbekannter Fehler'
+      ),
+      'error'
+    );
+  }
+}
+
+
+async function resultImportEindeutigeZuordnungenSpeichern() {
+  const matching =
+    window._resultImportState?.matching;
+
+  if (!matching) return;
+
+  const matches =
+    matching.matches.filter(match =>
+      match.status === 'probable' &&
+      match.best?.profile?.id
+    );
+
+  if (!matches.length) {
+    resultImportStatus(
+      'Es gibt keine ungespeicherten eindeutigen Namenstreffer.'
+    );
+    return;
+  }
+
+  resultImportStatus(
+    matches.length +
+    ' eindeutige Profilzuordnungen werden gespeichert ...'
+  );
+
+  try {
+    for (const match of matches) {
+      const athlete =
+        match.athlete;
+
+      const profile =
+        match.best.profile;
+
+      const lenexName = [
+        athlete.firstname,
+        athlete.lastname
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      const birthYearMatch =
+        String(athlete.birthdate || '')
+          .match(/^(\d{4})/);
+
+      const externalIds = {
+        ...(
+          profile.external_ids &&
+          typeof profile.external_ids === 'object'
+            ? profile.external_ids
+            : {}
+        ),
+
+        lenex_athlete_id:
+          String(athlete.athleteId || '')
+      };
+
+      if (athlete.license) {
+        externalIds.lenex_license =
+          String(athlete.license);
+      }
+
+      const updateData = {
+        external_ids: externalIds,
+
+        name_aliases:
+          resultImportAliasErgaenzen(
+            profile.name_aliases,
+            lenexName
+          ),
+
+        aktualisiert_am:
+          new Date().toISOString()
+      };
+
+      if (
+        !profile.birth_year &&
+        birthYearMatch
+      ) {
+        updateData.birth_year =
+          Number(birthYearMatch[1]);
+      }
+
+      if (
+        !String(profile.club || '').trim() &&
+        String(athlete.clubName || '').trim()
+      ) {
+        updateData.club =
+          String(athlete.clubName).trim();
+      }
+
+      const { error } =
+        await Backend.client
+          .from('athleten_profile')
+          .update(updateData)
+          .eq('id', profile.id);
+
+      if (error) {
+        throw new Error(
+          profile.name + ': ' +
+          error.message
+        );
+      }
+    }
+
+    resultImportStatus(
+      matches.length +
+      ' eindeutige Profilzuordnungen wurden gespeichert.',
+      'success'
+    );
+
+    await resultImportMatchingNeuBerechnen();
+
+  } catch (error) {
+    console.error(
+      '[LENEX Sammelzuordnung]',
+      error
+    );
+
+    resultImportStatus(
+      'Die Profilzuordnungen konnten nicht vollst?ndig gespeichert werden: ' +
+      (
+        error.message ||
+        'Unbekannter Fehler'
+      ),
+      'error'
+    );
+  }
+}
+
+
 function resultImportMatchingVorschau(matching) {
   if (!matching) return '';
 
@@ -352,6 +673,22 @@ function resultImportMatchingVorschau(matching) {
                   'kein Kriterium'
                 )}
               </div>
+
+              ${[
+                'probable',
+                'possible'
+              ].includes(match.status)
+                ? `
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    style="margin-top:10px"
+                    onclick="resultImportLenexZuordnungSpeichern('${esc(athlete.athleteId)}')">
+                    Zuordnung best\u00e4tigen
+                  </button>
+                `
+                : ''
+              }
             </div>
           `;
         }).join('')
@@ -420,6 +757,21 @@ function resultImportMatchingVorschau(matching) {
         LENEX-Athleten abgeglichen.
         Es wurden noch keine Zuordnungen gespeichert.
       </div>
+
+      ${matching.counts.probable > 0
+        ? `
+          <div style="margin:12px 0">
+            <button
+              type="button"
+              class="btn btn-primary"
+              onclick="resultImportEindeutigeZuordnungenSpeichern()">
+              ${matching.counts.probable}
+              eindeutige Namenstreffer best\u00e4tigen
+            </button>
+          </div>
+        `
+        : ''
+      }
 
       <div
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px">
