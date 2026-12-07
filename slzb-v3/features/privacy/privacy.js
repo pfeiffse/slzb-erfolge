@@ -338,18 +338,485 @@ async function zeigeDatenschutzWarnung(athletenNamen, onWeiter) {
 }
 
 // Datenschutz-Badge für Ausgaben
+function datenschutzNormalisiereName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\u00df/g, 'ss')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+
+function datenschutzNameTeile(value) {
+  const parts =
+    datenschutzNormalisiereName(value)
+      .split(' ')
+      .filter(Boolean);
+
+  if (parts.length < 2) {
+    return {
+      firstname: '',
+      lastname: ''
+    };
+  }
+
+  return {
+    firstname:
+      parts.slice(0, -1).join(' '),
+
+    lastname:
+      parts[parts.length - 1]
+  };
+}
+
+
+function datenschutzNamenPassen(
+  athleteName,
+  privacyEntry
+) {
+  const athlete =
+    datenschutzNameTeile(athleteName);
+
+  const entryFirstname =
+    datenschutzNormalisiereName(
+      privacyEntry?.vorname
+    );
+
+  const entryLastname =
+    datenschutzNormalisiereName(
+      privacyEntry?.nachname
+    );
+
+  if (
+    !athlete.firstname ||
+    !athlete.lastname ||
+    !entryFirstname ||
+    !entryLastname
+  ) {
+    return false;
+  }
+
+  if (
+    athlete.lastname !== entryLastname
+  ) {
+    return false;
+  }
+
+  /*
+   * Zus?tzliche Vornamen d?rfen vorhanden sein.
+   *
+   * Beispiele:
+   * Mia Junga <-> Mia Marie Junga
+   * Ben David Preuss <-> Ben David Preuss
+   */
+  const athleteFirst =
+    athlete.firstname
+      .split(' ')
+      .filter(Boolean);
+
+  const entryFirst =
+    entryFirstname
+      .split(' ')
+      .filter(Boolean);
+
+  return (
+    athleteFirst[0] &&
+    entryFirst[0] &&
+    athleteFirst[0] === entryFirst[0]
+  );
+}
+
+
+function datenschutzKanalFelder(channel) {
+  const fields = {
+    print: {
+      name: 'name_print',
+      photo: 'foto_print',
+      label: 'Print'
+    },
+
+    presse: {
+      name: 'name_presse',
+      photo: 'foto_presse',
+      label: 'Presse'
+    },
+
+    homepage: {
+      name: 'name_homepage',
+      photo: 'foto_homepage',
+      label: 'Homepage'
+    },
+
+    events: {
+      name: 'name_events',
+      photo: 'foto_events',
+      label: 'Veranstaltung / Bildschirm'
+    },
+
+    digital_signage: {
+      name: 'name_events',
+      photo: 'foto_events',
+      label: 'Bildschirm'
+    },
+
+    social: {
+      name: 'name_social',
+      photo: 'foto_social',
+      label: 'Social Media'
+    },
+
+    social_media: {
+      name: 'name_social',
+      photo: 'foto_social',
+      label: 'Social Media'
+    }
+  };
+
+  return fields[channel] || null;
+}
+
+
+async function pruefeDatenschutzKanal(
+  athleteNames,
+  channel,
+  options = {}
+) {
+  const channelFields =
+    datenschutzKanalFelder(channel);
+
+  if (!channelFields) {
+    throw new Error(
+      'Unbekannter Datenschutzkanal: ' +
+      channel
+    );
+  }
+
+  const names =
+    [...new Set(
+      (Array.isArray(athleteNames)
+        ? athleteNames
+        : [athleteNames]
+      )
+        .map(value =>
+          String(value || '').trim()
+        )
+        .filter(Boolean)
+    )];
+
+  const list =
+    await ladeDatenschutzListe();
+
+  const requiresPhoto =
+    options.requiresPhoto !== false;
+
+  const decisions =
+    names.map(name => {
+      const entry =
+        list.find(item =>
+          datenschutzNamenPassen(
+            name,
+            item
+          )
+        ) || null;
+
+      if (!entry) {
+        return {
+          name,
+          entry: null,
+          channel,
+          channelLabel:
+            channelFields.label,
+          nameBlocked: false,
+          photoBlocked: false,
+          blocked: false,
+          reasons: []
+        };
+      }
+
+      const nameBlocked =
+        entry[channelFields.name] === true;
+
+      const photoBlocked =
+        requiresPhoto &&
+        entry[channelFields.photo] === true;
+
+      const reasons = [];
+
+      if (nameBlocked) {
+        reasons.push(
+          'Name f?r ' +
+          channelFields.label +
+          ' gesperrt'
+        );
+      }
+
+      if (photoBlocked) {
+        reasons.push(
+          'Foto f?r ' +
+          channelFields.label +
+          ' gesperrt'
+        );
+      }
+
+      return {
+        name,
+        entry,
+        channel,
+        channelLabel:
+          channelFields.label,
+        nameBlocked,
+        photoBlocked,
+        blocked:
+          nameBlocked || photoBlocked,
+        reasons
+      };
+    });
+
+  return {
+    channel,
+    channelLabel:
+      channelFields.label,
+    requiresPhoto,
+    allowed:
+      decisions.every(item =>
+        !item.blocked
+      ),
+    blocked:
+      decisions.some(item =>
+        item.blocked
+      ),
+    decisions,
+    blockedDecisions:
+      decisions.filter(item =>
+        item.blocked
+      )
+  };
+}
+
+
+async function datenschutzAusgabeErlaubt(
+  athleteNames,
+  channel,
+  options = {}
+) {
+  const result =
+    await pruefeDatenschutzKanal(
+      athleteNames,
+      channel,
+      options
+    );
+
+  return result.allowed;
+}
+
+
+function datenschutzGateMeldung(result) {
+  if (!result?.blocked) {
+    return '';
+  }
+
+  const people =
+    (result.blockedDecisions || [])
+      .map(item =>
+        item.name +
+        ': ' +
+        item.reasons.join(', ')
+      )
+      .join(' | ');
+
+  return (
+    'Ausgabe f?r ' +
+    result.channelLabel +
+    ' gesperrt. ' +
+    people
+  );
+}
+
+
+async function zeigeDatenschutzAusgabeSperre(
+  athleteNames,
+  channel,
+  options = {}
+) {
+  const result =
+    await pruefeDatenschutzKanal(
+      athleteNames,
+      channel,
+      options
+    );
+
+  if (result.allowed) {
+    return true;
+  }
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.className =
+    'modal-overlay';
+
+  const modal =
+    document.createElement('div');
+
+  modal.className =
+    'modal';
+
+  modal.style.maxWidth =
+    '560px';
+
+  const cards =
+    result.blockedDecisions
+      .map(item => `
+        <div
+          style="background:#fff3f3;border:1px solid #e5a5a5;border-radius:8px;padding:12px;margin-bottom:9px">
+
+          <div style="font-weight:800">
+            ${esc(item.name)}
+          </div>
+
+          <div
+            class="text-sm"
+            style="margin-top:5px">
+            ${item.reasons
+              .map(reason =>
+                '<div>\u2715 ' +
+                esc(reason) +
+                '</div>'
+              )
+              .join('')
+            }
+          </div>
+        </div>
+      `)
+      .join('');
+
+  modal.innerHTML = `
+    <div
+      class="modal-header"
+      style="background:#E2001A;color:#fff">
+
+      <h3
+        style="color:#fff;margin:0">
+        Datenschutz: Ausgabe gesperrt
+      </h3>
+    </div>
+
+    <div class="modal-body">
+      <div class="alert alert-danger">
+        Die gew?nschte ?ffentliche Ausgabe
+        darf nicht erzeugt werden.
+      </div>
+
+      <p>
+        Ausgabekanal:
+        <strong>
+          ${esc(result.channelLabel)}
+        </strong>
+      </p>
+
+      ${cards}
+
+      <div class="alert alert-info">
+        Die intern gespeicherten Ergebnisse
+        bleiben erhalten. Die Sperre betrifft
+        ausschlie?lich diese ?ffentliche Ausgabe.
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button
+        type="button"
+        class="btn btn-primary"
+        onclick="this.closest('.modal-overlay').remove()">
+        Schlie?en
+      </button>
+    </div>
+  `;
+
+  overlay.appendChild(modal);
+
+  if (
+    typeof schutzeModalVorAussenklick ===
+    'function'
+  ) {
+    schutzeModalVorAussenklick(
+      overlay,
+      modal
+    );
+  }
+
+  document.body.appendChild(overlay);
+
+  return false;
+}
+
+
 function datenschutzBadgeHTML(warnungen) {
   if (!warnungen?.length) return '';
-  const hatSocial = warnungen.some(w => w.keinSocial);
-  const hatPrint = warnungen.some(w => w.keinPrint);
-  return `<div class="alert alert-danger" style="margin-bottom:8px">
-    <span class="alert-icon">🔒</span>
-    <span><strong>Datenschutz:</strong>
-    ${hatSocial ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">✗ Social Media</span>' : ''}
-    ${hatPrint ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">✗ Print</span>' : ''}
-    </span>
-  </div>`;
+
+  const hatSocial =
+    warnungen.some(w =>
+      w.keinSocial
+    );
+
+  const hatPrint =
+    warnungen.some(w =>
+      w.keinPrint
+    );
+
+  const hatHomepage =
+    warnungen.some(w =>
+      w.keinHomepage
+    );
+
+  const hatEvents =
+    warnungen.some(w =>
+      (
+        w.einschraenkungen || []
+      ).some(item =>
+        item.includes('bei Events')
+      )
+    );
+
+  return `
+    <div
+      class="alert alert-danger"
+      style="margin-bottom:8px">
+
+      <span class="alert-icon">
+        \u{1F512}
+      </span>
+
+      <span>
+        <strong>Datenschutz:</strong>
+
+        ${hatSocial
+          ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">\u2715 Social Media</span>'
+          : ''
+        }
+
+        ${hatPrint
+          ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">\u2715 Print</span>'
+          : ''
+        }
+
+        ${hatHomepage
+          ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">\u2715 Homepage</span>'
+          : ''
+        }
+
+        ${hatEvents
+          ? '<span style="background:#E2001A;color:#fff;padding:1px 8px;border-radius:10px;margin:0 4px">\u2715 Events</span>'
+          : ''
+        }
+      </span>
+    </div>
+  `;
 }
+
 
 // ══════════════════════════════════════════════════════════════
 // BILD-POSITION ANPASSEN (Crop/Pan)
