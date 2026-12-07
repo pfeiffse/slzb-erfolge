@@ -481,6 +481,7 @@ function navigateTo(page, params={}) {
     'countdown':       renderCountdownSeite,
     kalender:          renderKalender,
     'veranstaltungen': renderVeranstaltungen,
+    athletenprofile:   zeigeAthletenProfileVerwaltung,
     'jubilaeum':       renderJubilaeumSeite,
     'schulnachrichten':renderSchulnachrichtenSeite,
     archiv:            renderArchiv,
@@ -564,35 +565,376 @@ function renderSidebar() {
   const r = Auth.rolle(); const name = Auth.name();
   const initials = name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase();
   const navDef = [
-    {page:'dashboard',icon:'🏠',label:'Dashboard',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
-    {section:'Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
-    {page:'neue-meldung',icon:'➕',label:'Neue Meldung',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
-    {page:'ergebnis-erfassen',icon:'\u{1F3C5}',label:'Ergebnis erfassen',roles:['trainer','mitarbeiter','schueler','redaktion','oea','admin']},
-    {page:'meine-meldungen',icon:'📋',label:'Meine Meldungen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
-    {page:'rueckfragen',icon:'💬',label:'Rückfragen',badge:'rueckfragen',roles:['trainer','mitarbeiter','schueler','redaktion','admin']},
-    {page:'import',icon:'📥',label:'Excel-Import',roles:['trainer','mitarbeiter','redaktion','admin']},
-    {page:'kalender',icon:'📅',label:'Veranstaltungskalender',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
-    {page:'veranstaltungen',icon:'\u{1F3C6}',label:'Veranstaltungen',roles:['trainer','mitarbeiter','redaktion','oea','admin']},
-    {section:'Redaktion',roles:['redaktion','oea','admin']},
-    {page:'redaktion',icon:'✏️',label:'Redaktionsübersicht',badge:'redaktion',roles:['redaktion','admin']},
-    {page:'ausgaben',icon:'✅',label:'Freigaben & Ausgaben',badge:'freigabe',roles:['redaktion','oea','admin']},
-    {page:'archiv',icon:'🗄️',label:'Archiv & Suche',roles:['redaktion','oea','admin']},
-    {page:'jahreschronik',icon:'📊',label:'Chronik & Diashow',roles:['redaktion','oea','admin']},
-    {section:'Poster & Social Media',roles:['mitarbeiter','redaktion','oea','admin']},
-    {page:'highlights',icon:'🎠',label:'Highlights-Karussell',roles:['mitarbeiter','redaktion','oea','admin']},
-    {page:'schulnachrichten',icon:'📸',label:'Foto-Karussell & Poster',roles:['mitarbeiter','redaktion','oea','admin']},
-    {page:'countdown',icon:'⏳',label:'Countdown & Events',roles:['mitarbeiter','redaktion','oea','admin']},
-    {page:'voting',icon:'🏆',label:'Sportler des Monats',roles:['schueler','mitarbeiter','redaktion','oea','admin']},
-    {section:'Datenschutz',roles:['datenschutz','admin']},
-    {page:'einwilligungen',icon:'🔒',label:'Einwilligungen',roles:['datenschutz','admin']},
-    {page:'datenschutz_import',icon:'📋',label:'Negativliste',roles:['datenschutz','admin']},
-    {section:'Administration',roles:['admin']},
-    {page:'stammdaten',icon:'⚙️',label:'Stammdaten',roles:['admin']},
-    {page:'nutzerverwaltung',icon:'👥',label:'Nutzerverwaltung',roles:['admin']},
-    {page:'diagnose',icon:'🔍',label:'Diagnose',roles:['admin']},
-    {page:'papierkorb',icon:'🗑️',label:'Papierkorb',roles:['admin']},
-    {section:'Mein Konto',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
-    {page:'mein-profil',icon:'👤',label:'Mein Profil',roles:['trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin']},
+
+    /*
+     * ?BERSICHT
+     */
+    {
+      section: '?bersicht',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'datenschutz',
+        'admin'
+      ]
+    },
+    {
+      page: 'dashboard',
+      icon: '\u2302',
+      label: 'Dashboard',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'datenschutz',
+        'admin'
+      ]
+    },
+
+    /*
+     * SPORT & ERGEBNISSE
+     */
+    {
+      section: 'Sport & Ergebnisse',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'veranstaltungen',
+      icon: '\u{1F3C6}',
+      label: 'Veranstaltungen',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'athletenprofile',
+      icon: '\u{1F464}',
+      label: 'Athletenprofile',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'kalender',
+      icon: '\u{1F4C5}',
+      label: 'Veranstaltungskalender',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'datenschutz',
+        'admin'
+      ]
+    },
+    {
+      page: 'ergebnis-erfassen',
+      icon: '\u{1F3C5}',
+      label: 'Ergebnis erfassen',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+
+    /*
+     * MELDUNGEN
+     */
+    {
+      section: 'Meldungen',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'admin'
+      ]
+    },
+    {
+      page: 'neue-meldung',
+      icon: '+',
+      label: 'Neue Meldung',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'admin'
+      ]
+    },
+    {
+      page: 'meine-meldungen',
+      icon: '\u{1F4CB}',
+      label: 'Meine Meldungen',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'admin'
+      ]
+    },
+    {
+      page: 'rueckfragen',
+      icon: '\u{1F4AC}',
+      label: 'R?ckfragen',
+      badge: 'rueckfragen',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'admin'
+      ]
+    },
+    {
+      page: 'import',
+      icon: '\u{1F4E5}',
+      label: 'Excel-Import',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'redaktion',
+        'admin'
+      ]
+    },
+
+    /*
+     * REDAKTION
+     */
+    {
+      section: 'Redaktion',
+      roles: [
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'redaktion',
+      icon: '\u270E',
+      label: 'Redaktions?bersicht',
+      badge: 'redaktion',
+      roles: [
+        'redaktion',
+        'admin'
+      ]
+    },
+    {
+      page: 'ausgaben',
+      icon: '\u2713',
+      label: 'Freigaben & Ausgaben',
+      badge: 'freigabe',
+      roles: [
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'archiv',
+      icon: '\u{1F5C3}',
+      label: 'Archiv & Suche',
+      roles: [
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+
+    /*
+     * AUSGABEN
+     */
+    {
+      section: 'Ausgaben',
+      roles: [
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'highlights',
+      icon: '\u2605',
+      label: 'Highlights',
+      roles: [
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'schulnachrichten',
+      icon: '\u{1F4F7}',
+      label: 'Foto-Karussell & Poster',
+      roles: [
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'countdown',
+      icon: '\u23F3',
+      label: 'Countdown & Events',
+      roles: [
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'voting',
+      icon: '\u{1F3C6}',
+      label: 'Sportler des Monats',
+      roles: [
+        'schueler',
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'jahreschronik',
+      icon: '\u{1F4DA}',
+      label: 'Chronik & Diashow',
+      roles: [
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+
+    /*
+     * DATENSCHUTZ
+     */
+    {
+      section: 'Datenschutz',
+      roles: [
+        'datenschutz',
+        'admin'
+      ]
+    },
+    {
+      page: 'einwilligungen',
+      icon: '\u{1F512}',
+      label: 'Einwilligungen',
+      roles: [
+        'datenschutz',
+        'admin'
+      ]
+    },
+    {
+      page: 'datenschutz_import',
+      icon: '\u26D4',
+      label: 'Negativliste',
+      roles: [
+        'datenschutz',
+        'admin'
+      ]
+    },
+
+    /*
+     * VERWALTUNG
+     */
+    {
+      section: 'Verwaltung',
+      roles: [
+        'admin'
+      ]
+    },
+    {
+      page: 'stammdaten',
+      icon: '\u2699',
+      label: 'Stammdaten',
+      roles: [
+        'admin'
+      ]
+    },
+    {
+      page: 'nutzerverwaltung',
+      icon: '\u{1F465}',
+      label: 'Nutzerverwaltung',
+      roles: [
+        'admin'
+      ]
+    },
+    {
+      page: 'diagnose',
+      icon: '\u{1FA7A}',
+      label: 'Diagnose',
+      roles: [
+        'admin'
+      ]
+    },
+    {
+      page: 'papierkorb',
+      icon: '\u{1F5D1}',
+      label: 'Papierkorb',
+      roles: [
+        'admin'
+      ]
+    },
+
+    /*
+     * MEIN KONTO
+     */
+    {
+      section: 'Mein Konto',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'datenschutz',
+        'admin'
+      ]
+    },
+    {
+      page: 'mein-profil',
+      icon: '\u{1F464}',
+      label: 'Mein Profil',
+      roles: [
+        'trainer',
+        'mitarbeiter',
+        'schueler',
+        'redaktion',
+        'oea',
+        'datenschutz',
+        'admin'
+      ]
+    }
   ];
   let navHtml = '';
   navDef.forEach(item=>{
