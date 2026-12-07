@@ -13,78 +13,107 @@ function htmlZuBlobUrl(html) {
 
 
 // ── Datenschutz-Prüfung für Poster ───────────────────────────
-async function pruefeAthletDatenschutz(athletenName, sportart) {
-  if (!athletenName) return { gesperrt: false, einschraenkungen: [] };
-  try {
-    // Suche nach Vor- und Nachname (flexibel)
-    const teile = athletenName.trim().split(/\s+/);
-    const ersterTeil = teile[0] || '';
-    const letzterTeil = teile[teile.length - 1] || '';
+function jtfoAthletenNamen(e) {
+  const values = [];
 
-    let query = Backend.client
-      .from('datenschutz_widerspruch')
-      .select('*')
-      .or(`nachname.ilike.%${ersterTeil}%,vorname.ilike.%${ersterTeil}%,nachname.ilike.%${letzterTeil}%,vorname.ilike.%${letzterTeil}%`)
-      .limit(10);
+  for (
+    const participant of
+    e?.beteiligte || []
+  ) {
+    const name =
+      String(
+        participant?.anzeigename ||
+        participant?.name ||
+        ''
+      ).trim();
 
-    // Sportart-Filter wenn angegeben
-    if (sportart) {
-      query = query.or(`sportart.ilike.%${sportart}%,sportart.is.null`);
+    if (
+      name &&
+      name !== 'Athlet' &&
+      name !== '\u2013'
+    ) {
+      values.push(name);
     }
-
-    const { data } = await query;
-    if (!data?.length) return { gesperrt: false, einschraenkungen: [] };
-
-    const einschraenkungen = [];
-    for (const e of data) {
-      const name = `${e.vorname} ${e.nachname}`.trim();
-      const details = [];
-      if (e.foto_print)    details.push('Foto-Print');
-      if (e.foto_presse)   details.push('Foto-Presse');
-      if (e.foto_homepage) details.push('Foto-Homepage');
-      if (e.foto_events)   details.push('Foto-Events');
-      if (e.foto_social)   details.push('Foto-Social');
-      if (e.name_print)    details.push('Name-Print');
-      if (e.name_presse)   details.push('Name-Presse');
-      if (e.name_homepage) details.push('Name-Homepage');
-      if (e.name_events)   details.push('Name-Events');
-      if (e.name_social)   details.push('Name-Social');
-      if (details.length) {
-        einschraenkungen.push(`${name}: ${details.join(', ')} gesperrt`);
-      }
-    }
-    return { gesperrt: einschraenkungen.length > 0, einschraenkungen, eintraege: data };
-  } catch(e) {
-    return { gesperrt: false, einschraenkungen: [] };
   }
+
+  const fallback =
+    String(
+      e?.athletenName ||
+      ''
+    ).trim();
+
+  if (
+    !values.length &&
+    fallback &&
+    fallback !== 'Athlet' &&
+    fallback !== '\u2013'
+  ) {
+    values.push(fallback);
+  }
+
+  return [
+    ...new Set(values)
+  ];
 }
 
-function zeichneDatenschutzWarnung(canvas, ctx) {
-  const w = canvas.width, h = canvas.height;
-  // Rotes Kreuz über das Poster
-  ctx.save();
-  ctx.globalAlpha = 0.75;
-  ctx.strokeStyle = '#E2001A';
-  ctx.lineWidth = Math.min(w, h) * 0.04;
-  ctx.lineCap = 'round';
-  const pad = Math.min(w, h) * 0.08;
-  ctx.beginPath();
-  ctx.moveTo(pad, pad); ctx.lineTo(w - pad, h - pad);
-  ctx.moveTo(w - pad, pad); ctx.lineTo(pad, h - pad);
-  ctx.stroke();
-  // Warnung-Box
-  ctx.globalAlpha = 0.92;
-  ctx.fillStyle = '#E2001A';
-  const bh = h * 0.12, by = h * 0.44;
-  ctx.fillRect(0, by, w, bh);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold ${Math.round(bh * 0.45)}px Montserrat, Arial`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('⚠ DATENSCHUTZ – NICHT VERÖFFENTLICHEN', w/2, by + bh/2);
-  ctx.restore();
+
+function jtfoVerwendetPersonenbild(e) {
+  return Boolean(
+    (e?.bilder || []).some(item =>
+      item?.signedUrl ||
+      item?.url
+    ) ||
+    e?.bild_url ||
+    e?.bildUrl ||
+    e?.foto_url
+  );
 }
+
+
+async function jtfoDatenschutzPruefen(
+  e,
+  channel
+) {
+  const names =
+    jtfoAthletenNamen(e);
+
+  if (!names.length) {
+    return true;
+  }
+
+  /*
+   * Fail closed:
+   * Ohne zentrale Datenschutzpr?fung wird keine
+   * personenbezogene Ausgabe erzeugt.
+   */
+  if (
+    typeof zeigeDatenschutzAusgabeSperre !==
+    'function'
+  ) {
+    console.error(
+      '[JTFO Datenschutz] Zentrales Gate nicht geladen.'
+    );
+
+    if (typeof toast === 'function') {
+      toast(
+        'Datenschutzpr?fung nicht verf?gbar. Ausgabe abgebrochen.',
+        'danger'
+      );
+    }
+
+    return false;
+  }
+
+  return await zeigeDatenschutzAusgabeSperre(
+    names,
+    channel,
+    {
+      requiresPhoto:
+        jtfoVerwendetPersonenbild(e)
+    }
+  );
+}
+
 
 async function zeigeA3Vorschau(erfolgId) {
   toast('A3-Ausgabe wird vorbereitet...','info');
@@ -93,14 +122,14 @@ async function zeigeA3Vorschau(erfolgId) {
     if (!e) { toast('Erfolg nicht gefunden','danger'); return; }
 
     // Datenschutz-Prüfung
-    const athletenName = e.athletenName || e.result_text || '';
-    const dsCheck = await pruefeAthletDatenschutz(athletenName);
-    if (dsCheck.gesperrt) {
-      window._posterDsGesperrt = true;
-      window._posterDsHinweise = dsCheck.einschraenkungen;
-    } else {
-      window._posterDsGesperrt = false;
-      window._posterDsHinweise = [];
+    const privacyAllowed =
+      await jtfoDatenschutzPruefen(
+        e,
+        'print'
+      );
+
+    if (!privacyAllowed) {
+      return;
     }
 
     // Poster-Canvas erstellen (1080×1350 → A3 Querformat via CSS)
@@ -141,9 +170,7 @@ async function zeigeA3Vorschau(erfolgId) {
           </div>
         </div>
       </div>
-      ${window._posterDsGesperrt ? `<div style="background:#E2001A;color:#fff;padding:10px 16px;font-weight:700;font-size:.85rem;text-align:center;border-radius:6px;margin:8px 16px">
-        ⚠️ DATENSCHUTZ: ${(window._posterDsHinweise||[]).join(' · ')||'Einschränkungen vorhanden'} – Nicht veröffentlichen!
-      </div>` : ''}
+
       <div class="modal-footer">
         <button class="btn btn-ghost close-btn">Schließen</button>
         <button class="btn btn-outline dl-png">🖼️ PNG herunterladen</button>\n        <button class=\"btn btn-primary ig-share\" style=\"background:#E1306C;border-color:#E1306C\">\xf0\x9f\x93\xb1 Instagram teilen</button>
@@ -189,10 +216,15 @@ async function zeigeBildschirmModal(erfolgId) {
     if (!e) { toast('Erfolg nicht gefunden','danger'); return; }
 
     // Datenschutz-Prüfung
-    const athletenName = e.athletenName || e.result_text || '';
-    const dsCheck = await pruefeAthletDatenschutz(athletenName);
-    window._posterDsGesperrt = dsCheck.gesperrt;
-    window._posterDsHinweise = dsCheck.einschraenkungen;
+    const privacyAllowed =
+      await jtfoDatenschutzPruefen(
+        e,
+        'events'
+      );
+
+    if (!privacyAllowed) {
+      return;
+    }
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     const modal = document.createElement('div');
@@ -260,10 +292,15 @@ async function zeigeSocialModal(erfolgId) {
     if (!e) { toast('Erfolg nicht gefunden','danger'); return; }
 
     // Datenschutz-Prüfung
-    const athletenName = e.athletenName || e.result_text || '';
-    const dsCheck = await pruefeAthletDatenschutz(athletenName);
-    window._posterDsGesperrt = dsCheck.gesperrt;
-    window._posterDsHinweise = dsCheck.einschraenkungen;
+    const privacyAllowed =
+      await jtfoDatenschutzPruefen(
+        e,
+        'social'
+      );
+
+    if (!privacyAllowed) {
+      return;
+    }
 
     const anzBilder = (e.bilder||[]).filter(b=>b.signedUrl).length;
     const tab2 = anzBilder>=2 ? `<button class="tab-btn" onclick="wechsleSocialFormat('2bilder','${e.id}')">🖼️ 2 Bilder</button>` : '';
@@ -349,6 +386,16 @@ async function wechsleBildschirmFormat(format) {
   const _eBaseBS = window._screenErfolg;
   if (!_eBaseBS) return;
   const e = document.getElementById('pe-titel') ? posterEditorWerte(_eBaseBS) : _eBaseBS;
+  const privacyAllowed =
+    await jtfoDatenschutzPruefen(
+      e,
+      'events'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
+
   if (format==='querformat') {
     if (canvas) { canvas.width=1920; canvas.height=1080; canvas.style.maxHeight='50vh'; }
     if (info) info.textContent='1920×1080 px · Querformat (16:9)';
@@ -378,11 +425,7 @@ async function wechsleBildschirmFormat(format) {
     if (info) info.textContent='1080×1350 px · Hochformat';
     await zeichneSLZBPoster('screen-canvas', e);
   }
-  // Datenschutz-Warnung auf Canvas zeichnen wenn gesperrt
-  if (window._posterDsGesperrt) {
-    const dsCanvas = document.getElementById('screen-canvas');
-    if (dsCanvas) zeigeDatenschutzWarnung(dsCanvas, dsCanvas.getContext('2d'));
-  }
+
 }
 
 async function wechsleSocialFormat(format, erfolgId) {
@@ -405,6 +448,16 @@ async function wechsleSocialFormat(format, erfolgId) {
   if (!_eBase) return;
   // Editor-Werte verwenden wenn Poster-Editor geöffnet ist
   const e = document.getElementById('pe-titel') ? posterEditorWerte(_eBase) : _eBase;
+
+  const privacyAllowed =
+    await jtfoDatenschutzPruefen(
+      e,
+      'social'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
 
   if (format==='story') {
     canvas.width=1080; canvas.height=1920;
@@ -438,11 +491,7 @@ async function wechsleSocialFormat(format, erfolgId) {
     if(info) info.textContent='1080×1080 px · Beitrag';
     await zeichneSocialFormat('social-canvas', e, 'beitrag');
   }
-  // Datenschutz-Warnung auf Canvas zeichnen wenn gesperrt
-  if (window._posterDsGesperrt) {
-    const dsCanvas = document.getElementById('social-canvas');
-    if (dsCanvas) zeigeDatenschutzWarnung(dsCanvas, dsCanvas.getContext('2d'));
-  }
+
 }
 
 
@@ -470,6 +519,17 @@ async function wechsleA3Variante(nr) {
 }
 
 async function zeichneA3Variante(canvasId, e, nr) {
+
+  const privacyAllowed =
+    await jtfoDatenschutzPruefen(
+      e,
+      'print'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
+
   // Kein QR-Code – Instagram-Hinweis direkt im Poster
   const eQR = {...e, _qrUrl: null};
   if (nr===1) await zeichneA3Druckfreundlich(canvasId, eQR);
@@ -479,19 +539,30 @@ async function zeichneA3Variante(canvasId, e, nr) {
   else if (nr===5) await zeichnePoster4Bilder(canvasId, eQR);
   else if (nr===6) await zeichneTabellenLayout(canvasId, eQR);
   else if (nr===7) await zeichnePortraitLayout(canvasId, eQR);
-  // Datenschutz-Warnung auf Canvas zeichnen wenn gesperrt
-  if (window._posterDsGesperrt) {
-    const canvas = document.getElementById(canvasId);
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      zeichneDatenschutzWarnung(canvas, ctx);
-    }
-  }
+
 }
 
 
 async function downloadJTFO(erfolgId, typ) {
   const e = await DB.getErfolgById(erfolgId); if(!e) return;
+
+  const privacyChannel =
+    typ === 'social'
+      ? 'social'
+      : typ === 'screen'
+        ? 'events'
+        : 'print';
+
+  const privacyAllowed =
+    await jtfoDatenschutzPruefen(
+      e,
+      privacyChannel
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
+
   const html = erzeugeJTFOHtml(e, typ);
   const blob = new Blob([html],{type:'text/html;charset=utf-8'});
   const url  = URL.createObjectURL(blob);
@@ -503,6 +574,17 @@ async function downloadJTFO(erfolgId, typ) {
 
 async function druckeJTFO(erfolgId) {
   const e = await DB.getErfolgById(erfolgId); if(!e) return;
+
+  const privacyAllowed =
+    await jtfoDatenschutzPruefen(
+      e,
+      'print'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
+
   const html = erzeugeJTFOHtml(e, 'a3');
   const win = window.open('','_blank');
   if (win) { win.document.write(html); win.document.close(); setTimeout(()=>win.print(),800); }
@@ -650,7 +732,7 @@ function erzeugeJTFOHtml(e, typ) {
     font-size:${typ==='a3'?'7pt':'10px'};
     opacity:.6;
   }
-  
+
 </style>
 </head>
 <body>
