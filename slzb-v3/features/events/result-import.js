@@ -202,6 +202,249 @@ function resultImportStatus(text, type = 'info') {
 }
 
 
+function resultImportMatchingVorschau(matching) {
+  if (!matching) return '';
+
+  const relevantMatches =
+    matching.matches
+      .filter(match =>
+        match.status !== 'none'
+      );
+
+  const matchHtml =
+    relevantMatches.length
+      ? relevantMatches.map(match => {
+          const athlete =
+            match.athlete || {};
+
+          const best =
+            match.best || null;
+
+          const statusInfo = {
+            secure: {
+              icon: '\u2713',
+              label: 'Sicher',
+              color: '#22863a'
+            },
+
+            probable: {
+              icon: '\u25cf',
+              label: 'Eindeutiger Namenstreffer',
+              color: '#b77900'
+            },
+
+            possible: {
+              icon: '?',
+              label: 'M?glicher Treffer',
+              color: '#b45309'
+            }
+          };
+
+          const info =
+            statusInfo[match.status] ||
+            statusInfo.possible;
+
+          const lenexName = [
+            athlete.firstname,
+            athlete.lastname
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          const resultCount =
+            matching.relevantIndividualResults
+              .filter(result =>
+                result.athlete?.athleteId ===
+                athlete.athleteId
+              )
+              .length;
+
+          const relayCount =
+            matching.relevantRelayResults
+              .filter(result =>
+                (
+                  result.relay?.participants ||
+                  []
+                ).some(participant =>
+                  participant.athleteId ===
+                  athlete.athleteId
+                )
+              )
+              .length;
+
+          return `
+            <div
+              class="card"
+              style="padding:12px;margin-top:8px">
+
+              <div
+                style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+
+                <div>
+                  <div style="font-weight:800">
+                    ${esc(
+                      best?.profile?.name ||
+                      'Kein Profil'
+                    )}
+                  </div>
+
+                  <div
+                    class="text-xs text-muted"
+                    style="margin-top:2px">
+                    LENEX:
+                    ${esc(lenexName)}
+                  </div>
+
+                  ${athlete.birthdate
+                    ? `
+                      <div
+                        class="text-xs text-muted">
+                        Geburtsdatum LENEX:
+                        ${esc(athlete.birthdate)}
+                      </div>
+                    `
+                    : ''
+                  }
+
+                  ${athlete.clubName
+                    ? `
+                      <div
+                        class="text-xs text-muted">
+                        Verein:
+                        ${esc(athlete.clubName)}
+                      </div>
+                    `
+                    : ''
+                  }
+                </div>
+
+                <span
+                  class="badge"
+                  style="color:${info.color}">
+                  ${info.icon}
+                  ${info.label}
+                </span>
+              </div>
+
+              <div
+                class="text-sm"
+                style="margin-top:9px">
+
+                ${resultCount}
+                Einzelergebnis${resultCount === 1 ? '' : 'se'}
+
+                ${relayCount
+                  ? ' ? ' +
+                    relayCount +
+                    ' Staffelbeteiligung' +
+                    (relayCount === 1 ? '' : 'en')
+                  : ''
+                }
+              </div>
+
+              <div
+                class="text-xs text-muted"
+                style="margin-top:5px">
+                Abgleich:
+                ${esc(
+                  (best?.reasons || [])
+                    .join(' + ') ||
+                  'kein Kriterium'
+                )}
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `
+          <div class="alert alert-warning">
+            Kein vorhandenes Schwimmprofil konnte
+            der LENEX-Datei zugeordnet werden.
+          </div>
+        `;
+
+  return `
+    <div
+      class="card"
+      style="padding:16px;margin-top:14px">
+
+      <h3 style="margin-top:0">
+        SLZB-Profilabgleich
+      </h3>
+
+      <div
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${matching.counts.secure}
+          </div>
+          <div class="stat-label">
+            Sicher
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${matching.counts.probable}
+          </div>
+          <div class="stat-label">
+            Namenstreffer
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${matching.counts.possible}
+          </div>
+          <div class="stat-label">
+            M?glich
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-value">
+            ${matching.counts.none}
+          </div>
+          <div class="stat-label">
+            Nicht zugeordnet
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="alert alert-info"
+        style="margin-top:14px">
+        ${matching.profiles.length}
+        aktive Schwimmprofile wurden mit
+        ${matching.athletes.length}
+        LENEX-Athleten abgeglichen.
+        Es wurden noch keine Zuordnungen gespeichert.
+      </div>
+
+      <div
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px">
+        ${matchHtml}
+      </div>
+
+      <div
+        style="margin-top:16px;padding-top:12px;border-top:1px solid var(--slzb-border)">
+
+        <strong>
+          Relevante Ergebnisse nach aktuellem Matching
+        </strong>
+
+        <div class="text-sm text-muted">
+          ${matching.relevantIndividualResults.length}
+          Einzelergebnisse ?
+          ${matching.relevantRelayResults.length}
+          Staffelergebnisse
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
 function resultImportLenexVorschau(lenex) {
   if (!lenex) return '';
 
@@ -519,6 +762,7 @@ function resultImportVorschauRendern() {
 
       ${analyse}
       ${resultImportLenexVorschau(state.lenex)}
+      ${resultImportMatchingVorschau(state.matching)}
     </div>
   `;
 }
