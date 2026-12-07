@@ -647,6 +647,49 @@ function competitionResultCard(result) {
 }
 
 
+function competitionProfilOeffnen(
+  profileId
+) {
+  const profile =
+    (
+      window._competitionsVerwaltung || []
+    )
+      .flatMap(competition =>
+        competition.participants || []
+      )
+      .find(item =>
+        String(item.id) ===
+        String(profileId)
+      );
+
+  if (!profile) {
+    toast(
+      'Athletenprofil konnte nicht gefunden werden.',
+      'warning'
+    );
+    return;
+  }
+
+  document
+    .querySelectorAll('.modal-overlay')
+    .forEach(element =>
+      element.remove()
+    );
+
+  if (
+    typeof zeigeAthletProfilFormular ===
+    'function'
+  ) {
+    zeigeAthletProfilFormular(
+      profile,
+      {
+        focusResults: true
+      }
+    );
+  }
+}
+
+
 function competitionResultProfile(result) {
   if (result?.athleten_profile) {
     return result.athleten_profile;
@@ -755,7 +798,8 @@ function competitionResultGroupId(value) {
 function competitionResultGroupHTML(
   name,
   results,
-  index
+  index,
+  profile = null
 ) {
   const groupId =
     competitionResultGroupId(name) +
@@ -779,8 +823,24 @@ function competitionResultGroupHTML(
           ${esc(name)}
         </span>
 
-        <span class="badge">
-          ${results.length}
+        <span
+          style="display:flex;align-items:center;gap:8px">
+
+          ${profile?.id
+            ? `
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                onclick="event.preventDefault();event.stopPropagation();competitionProfilOeffnen('${esc(profile.id)}')">
+                Profil ?ffnen
+              </button>
+            `
+            : ''
+          }
+
+          <span class="badge">
+            ${results.length}
+          </span>
         </span>
       </summary>
 
@@ -829,22 +889,39 @@ function competitionGroupedResultsHTML(results) {
   const groups = new Map();
 
   for (const result of individual) {
+    const profile =
+      competitionResultProfile(result);
+
     const name =
       competitionResultProfileName(result);
 
-    if (!groups.has(name)) {
-      groups.set(name, []);
+    const key =
+      profile?.id ||
+      'name:' + name;
+
+    if (!groups.has(key)) {
+      groups.set(
+        key,
+        {
+          profile,
+          name,
+          results: []
+        }
+      );
     }
 
-    groups.get(name).push(result);
+    groups.get(key)
+      .results
+      .push(result);
   }
 
   const sortedGroups =
-    [...groups.entries()]
+    [...groups.values()]
       .sort((a, b) =>
-        b[1].length - a[1].length ||
-        a[0].localeCompare(
-          b[0],
+        b.results.length -
+          a.results.length ||
+        a.name.localeCompare(
+          b.name,
           'de'
         )
       );
@@ -852,11 +929,12 @@ function competitionGroupedResultsHTML(results) {
   const individualHtml =
     sortedGroups.length
       ? sortedGroups
-          .map(([name, groupResults], index) =>
+          .map((group, index) =>
             competitionResultGroupHTML(
-              name,
-              groupResults,
-              index
+              group.name,
+              group.results,
+              index,
+              group.profile
             )
           )
           .join('')
@@ -1059,6 +1137,13 @@ function zeigeCompetitionDetail(id) {
                 )}
               </div>
             </div>
+
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              onclick="competitionProfilOeffnen('${esc(profile.id)}')">
+              Profil ?ffnen
+            </button>
           </div>
         `).join('')
       : `
