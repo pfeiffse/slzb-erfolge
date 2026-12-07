@@ -568,6 +568,16 @@ async function resultImportDateiWaehlen(file) {
             window._resultImportState
               .parsed.xml
           );
+
+        if (
+          typeof lenexMatchProfiles ===
+          'function'
+        ) {
+          window._resultImportState.matching =
+            await lenexMatchProfiles(
+              window._resultImportState.lenex
+            );
+        }
       }
 
       resultImportStatus(

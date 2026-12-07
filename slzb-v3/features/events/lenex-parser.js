@@ -41,7 +41,7 @@ function lenexRoundLabel(round) {
 function lenexStrokeLabel(stroke) {
   const values = {
     FREE: 'Freistil',
-    BACK: 'R?cken',
+    BACK: 'R\u00fccken',
     BREAST: 'Brust',
     FLY: 'Schmetterling',
     MEDLEY: 'Lagen'
