@@ -523,6 +523,104 @@ async function resultImportEindeutigeZuordnungenSpeichern() {
 }
 
 
+function resultImportDatenschutzVorschau(
+  warnings
+) {
+  const values =
+    Array.isArray(warnings)
+      ? warnings
+      : [];
+
+  if (!values.length) {
+    return `
+      <div
+        class="alert alert-success"
+        style="margin-top:14px">
+
+        <strong>Datenschutzpr?fung:</strong>
+        F?r die aktuell zugeordneten Profile wurden
+        keine Eintr?ge in der Negativliste gefunden.
+      </div>
+    `;
+  }
+
+  const cards =
+    values.map(warning => `
+      <div
+        style="background:#fff3f3;border:1px solid #e5a5a5;border-radius:8px;padding:12px;margin-top:8px">
+
+        <div style="font-weight:800">
+          ${esc(warning.name)}
+          ${warning.klasse
+            ? ' ? Klasse ' +
+              esc(warning.klasse)
+            : ''
+          }
+        </div>
+
+        <div
+          style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+
+          ${(
+            warning.einschraenkungen || []
+          ).map(item => `
+            <span
+              style="background:#E2001A;color:#fff;padding:3px 8px;border-radius:12px;font-size:.75rem">
+              ${esc(item)}
+            </span>
+          `).join('')}
+        </div>
+
+        <div
+          class="text-sm"
+          style="margin-top:9px">
+          Das Ergebnis darf intern gespeichert werden.
+          Die genannten ?ffentlichen Ausgaben bleiben
+          gesperrt.
+        </div>
+      </div>
+    `).join('');
+
+  return `
+    <div
+      class="alert alert-danger"
+      style="margin-top:14px">
+
+      <strong>
+        Datenschutz-Widerspruch erkannt
+      </strong>
+
+      <div style="margin-top:5px">
+        Mindestens ein zugeordnetes Profil steht auf
+        der Datenschutz-Negativliste.
+      </div>
+
+      ${cards}
+    </div>
+  `;
+}
+
+
+function resultImportDatenschutzFuerProfil(
+  profileName
+) {
+  const warnings =
+    window._resultImportState
+      ?.privacyWarnings || [];
+
+  const normalized =
+    String(profileName || '')
+      .trim()
+      .toLowerCase();
+
+  return warnings.find(warning =>
+    String(warning.name || '')
+      .trim()
+      .toLowerCase() === normalized
+  ) || null;
+}
+
+
 function resultImportMatchingVorschau(matching) {
   if (!matching) return '';
 
@@ -1058,6 +1156,11 @@ function resultImportEinzelResultCard(
       matching
     );
 
+  const privacyWarning =
+    resultImportDatenschutzFuerProfil(
+      profile?.name
+    );
+
   const key =
     resultImportResultKey(
       'individual',
@@ -1117,6 +1220,18 @@ function resultImportEinzelResultCard(
           LENEX-Result-ID:
           ${esc(result.resultId)}
         </div>
+
+        ${privacyWarning
+          ? `
+            <div
+              class="alert alert-danger"
+              style="margin-top:8px;padding:8px">
+              Datenschutz-Widerspruch:
+              nur interne Speicherung.
+            </div>
+          `
+          : ''
+        }
       </div>
     </label>
   `;
@@ -1139,6 +1254,13 @@ function resultImportStaffelResultCard(
         'secure',
         'probable'
       ].includes(item.match?.status)
+    );
+
+  const privacyProfiles =
+    relevantProfiles.filter(item =>
+      resultImportDatenschutzFuerProfil(
+        item.profile?.name
+      )
     );
 
   const memberText =
@@ -1221,6 +1343,20 @@ function resultImportStaffelResultCard(
           LENEX-Result-ID:
           ${esc(result.resultId)}
         </div>
+
+        ${privacyProfiles.length
+          ? `
+            <div
+              class="alert alert-danger"
+              style="margin-top:8px;padding:8px">
+              Datenschutz-Widerspruch bei
+              ${privacyProfiles.length}
+              beteiligtem SLZB-Profil.
+              Nur interne Speicherung.
+            </div>
+          `
+          : ''
+        }
       </div>
     </label>
   `;
@@ -2220,6 +2356,7 @@ function resultImportVorschauRendern() {
       ${analyse}
       ${resultImportLenexVorschau(state.lenex)}
       ${resultImportMatchingVorschau(state.matching)}
+      ${resultImportDatenschutzVorschau(state.privacyWarnings)}
       ${resultImportErgebnisVorschau(state.matching)}
     </div>
   `;
@@ -2282,6 +2419,36 @@ async function resultImportDateiWaehlen(file) {
             await lenexMatchProfiles(
               window._resultImportState.lenex
             );
+
+          if (
+            typeof pruefeDatenschutz ===
+            'function'
+          ) {
+            const matchedNames = [
+              ...new Set(
+                window._resultImportState
+                  .matching.matches
+                  .filter(match =>
+                    ['secure', 'probable'].includes(
+                      match.status
+                    ) &&
+                    match.best?.profile?.name
+                  )
+                  .map(match =>
+                    match.best.profile.name
+                  )
+              )
+            ];
+
+            window._resultImportState
+              .privacyWarnings =
+                await pruefeDatenschutz(
+                  matchedNames
+                );
+          } else {
+            window._resultImportState
+              .privacyWarnings = [];
+          }
         }
       }
 
