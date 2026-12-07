@@ -6,9 +6,126 @@
 // Klassische globale Funktionen bleiben erhalten.
 // ============================================================
 // ── SOCIAL MEDIA MULTI-FORMAT ─────────────────────────────────
+function outputAthletenNamen(e) {
+  return [
+    ...new Set(
+      (e?.beteiligte || [])
+        .map(item =>
+          String(
+            item?.anzeigename ||
+            item?.name ||
+            ''
+          ).trim()
+        )
+        .filter(name =>
+          name &&
+          name !== 'Athlet' &&
+          name !== '\u2013'
+        )
+    )
+  ];
+}
+
+
+function outputVerwendetPersonenbild(e) {
+  return Boolean(
+    (e?.bilder || []).some(item =>
+      item?.signedUrl ||
+      item?.url
+    ) ||
+    e?.bild_url ||
+    e?.bildUrl ||
+    e?.foto_url
+  );
+}
+
+
+function outputCanvasLeeren(canvas) {
+  if (!canvas) return;
+
+  const ctx =
+    canvas.getContext('2d');
+
+  if (!ctx) return;
+
+  ctx.clearRect(
+    0,
+    0,
+    canvas.width || 1,
+    canvas.height || 1
+  );
+}
+
+
+async function outputDatenschutzPruefen(
+  canvas,
+  e,
+  channel
+) {
+  const names =
+    outputAthletenNamen(e);
+
+  if (!names.length) {
+    return true;
+  }
+
+  /*
+   * Fail closed:
+   * Wenn die zentrale Datenschutzpr?fung fehlt,
+   * wird keine personenbezogene Ausgabe erzeugt.
+   */
+  if (
+    typeof zeigeDatenschutzAusgabeSperre !==
+    'function'
+  ) {
+    console.error(
+      '[Datenschutz] Ausgabe-Gate nicht geladen.'
+    );
+
+    outputCanvasLeeren(canvas);
+
+    if (typeof toast === 'function') {
+      toast(
+        'Datenschutzpr?fung nicht verf?gbar. Ausgabe abgebrochen.',
+        'danger'
+      );
+    }
+
+    return false;
+  }
+
+  const allowed =
+    await zeigeDatenschutzAusgabeSperre(
+      names,
+      channel,
+      {
+        requiresPhoto:
+          outputVerwendetPersonenbild(e)
+      }
+    );
+
+  if (!allowed) {
+    outputCanvasLeeren(canvas);
+  }
+
+  return allowed;
+}
+
+
 async function zeichneSocialFormat(canvasId, e, format) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
+
+  const privacyAllowed =
+    await outputDatenschutzPruefen(
+      canvas,
+      e,
+      'social'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
   await ladeMontserrat(); await ladeLogo();
   const hauptbild = (e.bilder||[]).find(b=>b.signedUrl) || null;
   const bild = hauptbild ? await ladeBild(hauptbild.signedUrl) : null;
@@ -33,10 +150,6 @@ async function zeichneSocialFormat(canvasId, e, format) {
     else await zeichneSocialBeitragLandscape(ctx, e, bild, hauptbild, W, H);
   }
 
-  // Datenschutz-Warnung
-  if (window._posterDsGesperrt) {
-    if (typeof zeigeDatenschutzWarnung === 'function') zeigeDatenschutzWarnung(canvas, ctx);
-  }
 }
 
 // Social Beitrag: Querformat-Bild
@@ -71,6 +184,17 @@ async function zeichneSocialBeitragLandscape(ctx, e, bild, meta, W, H) {
 async function zeichneSlzbBildschirmFormat(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
+
+  const privacyAllowed =
+    await outputDatenschutzPruefen(
+      canvas,
+      e,
+      'events'
+    );
+
+  if (!privacyAllowed) {
+    return;
+  }
   const W = 975, H = 1065;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -105,10 +229,6 @@ async function zeichneSlzbBildschirmFormat(canvasId, e) {
   });
   zeichneSlzbFooterNeu(ctx, W, H);
 
-  // Datenschutz-Warnung
-  if (window._posterDsGesperrt) {
-    if (typeof zeigeDatenschutzWarnung === 'function') zeigeDatenschutzWarnung(canvas, ctx);
-  }
 }
 
 // Social Beitrag: Hochformat-Bild (Vollhintergrund)
