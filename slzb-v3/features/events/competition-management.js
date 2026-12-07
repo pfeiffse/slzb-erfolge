@@ -647,6 +647,361 @@ function competitionResultCard(result) {
 }
 
 
+function competitionResultProfile(result) {
+  if (result?.athleten_profile) {
+    return result.athleten_profile;
+  }
+
+  if (result?.athlete_profile) {
+    return result.athlete_profile;
+  }
+
+  const participants =
+    result?.competition_result_participants ||
+    result?.result_participants ||
+    result?.participants ||
+    [];
+
+  const first =
+    participants.find(item =>
+      item?.athleten_profile ||
+      item?.athlete_profile ||
+      item?.profile
+    );
+
+  return (
+    first?.athleten_profile ||
+    first?.athlete_profile ||
+    first?.profile ||
+    null
+  );
+}
+
+
+function competitionResultProfileName(result) {
+  const profile =
+    competitionResultProfile(result);
+
+  return (
+    profile?.name ||
+    result?.athlete_name ||
+    result?.athlete ||
+    'Ohne Profil'
+  );
+}
+
+
+function competitionIsRelayResult(result) {
+  return (
+    result?.result_type === 'relay' ||
+    result?.result_type === 'team'
+  );
+}
+
+
+function competitionIsFinalResult(result) {
+  const round =
+    String(result?.round || '')
+      .toLowerCase();
+
+  return (
+    round.includes('final') ||
+    round === 'fin'
+  );
+}
+
+
+function competitionIsMedalResult(result) {
+  return (
+    ['Gold', 'Silber', 'Bronze']
+      .includes(result?.medal) ||
+    [1, 2, 3]
+      .includes(Number(result?.placement))
+  );
+}
+
+
+function competitionResultMatchesFilter(
+  result,
+  filter
+) {
+  switch (filter) {
+    case 'medal':
+      return competitionIsMedalResult(result);
+
+    case 'final':
+      return competitionIsFinalResult(result);
+
+    case 'relay':
+      return competitionIsRelayResult(result);
+
+    default:
+      return true;
+  }
+}
+
+
+function competitionResultGroupId(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') ||
+    'ohne-profil';
+}
+
+
+function competitionResultGroupHTML(
+  name,
+  results,
+  index
+) {
+  const groupId =
+    competitionResultGroupId(name) +
+    '-' +
+    index;
+
+  const opened =
+    index === 0;
+
+  return `
+    <details
+      class="competition-result-group"
+      data-result-group
+      ${opened ? 'open' : ''}
+      style="border:1px solid var(--slzb-border);border-radius:10px;margin-bottom:9px;overflow:hidden">
+
+      <summary
+        style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;cursor:pointer;background:var(--slzb-bg-secondary);font-weight:700">
+
+        <span>
+          ${esc(name)}
+        </span>
+
+        <span class="badge">
+          ${results.length}
+        </span>
+      </summary>
+
+      <div
+        id="competition-result-group-${esc(groupId)}"
+        style="padding:8px 10px">
+
+        ${results
+          .map(result => `
+            <div
+              class="competition-filterable-result"
+              data-result-medal="${competitionIsMedalResult(result) ? '1' : '0'}"
+              data-result-final="${competitionIsFinalResult(result) ? '1' : '0'}"
+              data-result-relay="${competitionIsRelayResult(result) ? '1' : '0'}">
+
+              ${competitionResultCard(result)}
+            </div>
+          `)
+          .join('')
+        }
+      </div>
+    </details>
+  `;
+}
+
+
+function competitionGroupedResultsHTML(results) {
+  if (!results?.length) {
+    return `
+      <p class="text-muted">
+        Noch keine strukturierten Ergebnisse vorhanden.
+      </p>
+    `;
+  }
+
+  const individual =
+    results.filter(result =>
+      !competitionIsRelayResult(result)
+    );
+
+  const relays =
+    results.filter(result =>
+      competitionIsRelayResult(result)
+    );
+
+  const groups = new Map();
+
+  for (const result of individual) {
+    const name =
+      competitionResultProfileName(result);
+
+    if (!groups.has(name)) {
+      groups.set(name, []);
+    }
+
+    groups.get(name).push(result);
+  }
+
+  const sortedGroups =
+    [...groups.entries()]
+      .sort((a, b) =>
+        b[1].length - a[1].length ||
+        a[0].localeCompare(
+          b[0],
+          'de'
+        )
+      );
+
+  const individualHtml =
+    sortedGroups.length
+      ? sortedGroups
+          .map(([name, groupResults], index) =>
+            competitionResultGroupHTML(
+              name,
+              groupResults,
+              index
+            )
+          )
+          .join('')
+      : '';
+
+  const relayHtml =
+    relays.length
+      ? `
+          <div
+            class="competition-relay-section"
+            style="margin-top:14px">
+
+            <div
+              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+
+              <strong>Staffeln</strong>
+
+              <span class="badge">
+                ${relays.length}
+              </span>
+            </div>
+
+            ${relays
+              .map(result => `
+                <div
+                  class="competition-filterable-result"
+                  data-result-medal="${competitionIsMedalResult(result) ? '1' : '0'}"
+                  data-result-final="${competitionIsFinalResult(result) ? '1' : '0'}"
+                  data-result-relay="1">
+
+                  ${competitionResultCard(result)}
+                </div>
+              `)
+              .join('')
+            }
+          </div>
+        `
+      : '';
+
+  return `
+    <div
+      id="competition-result-list">
+
+      ${individualHtml}
+      ${relayHtml}
+    </div>
+  `;
+}
+
+
+function competitionResultFilter(
+  button,
+  filter
+) {
+  const root =
+    document.getElementById(
+      'competition-result-list'
+    );
+
+  if (!root) return;
+
+  document
+    .querySelectorAll(
+      '[data-competition-result-filter]'
+    )
+    .forEach(item => {
+      item.classList.toggle(
+        'btn-primary',
+        item === button
+      );
+
+      item.classList.toggle(
+        'btn-ghost',
+        item !== button
+      );
+    });
+
+  root
+    .querySelectorAll(
+      '.competition-filterable-result'
+    )
+    .forEach(item => {
+      const show =
+        filter === 'all' ||
+        (
+          filter === 'medal' &&
+          item.dataset.resultMedal === '1'
+        ) ||
+        (
+          filter === 'final' &&
+          item.dataset.resultFinal === '1'
+        ) ||
+        (
+          filter === 'relay' &&
+          item.dataset.resultRelay === '1'
+        );
+
+      item.style.display =
+        show ? '' : 'none';
+    });
+
+  root
+    .querySelectorAll(
+      '[data-result-group]'
+    )
+    .forEach(group => {
+      const visible =
+        [...group.querySelectorAll(
+          '.competition-filterable-result'
+        )]
+          .some(item =>
+            item.style.display !== 'none'
+          );
+
+      group.style.display =
+        visible ? '' : 'none';
+
+      if (
+        filter !== 'all' &&
+        visible
+      ) {
+        group.open = true;
+      }
+    });
+
+  const relaySection =
+    root.querySelector(
+      '.competition-relay-section'
+    );
+
+  if (relaySection) {
+    const visibleRelay =
+      [...relaySection.querySelectorAll(
+        '.competition-filterable-result'
+      )]
+        .some(item =>
+          item.style.display !== 'none'
+        );
+
+    relaySection.style.display =
+      visibleRelay ? '' : 'none';
+  }
+}
+
+
 function zeigeCompetitionDetail(id) {
   const c = (window._competitionsVerwaltung || [])
     .find(item => item.id === id);
@@ -714,15 +1069,9 @@ function zeigeCompetitionDetail(id) {
         `;
 
   const resultHtml =
-    results.length
-      ? results
-          .map(competitionResultCard)
-          .join('')
-      : `
-          <p class="text-muted">
-            Noch keine strukturierten Ergebnisse vorhanden.
-          </p>
-        `;
+    competitionGroupedResultsHTML(
+      results
+    );
 
   modal.innerHTML = `
     <div class="modal-header">
@@ -825,6 +1174,48 @@ function zeigeCompetitionDetail(id) {
             ${results.length}
           </span>
         </div>
+
+        ${results.length
+          ? `
+            <div
+              style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-competition-result-filter
+                onclick="competitionResultFilter(this,'all')">
+                Alle
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                data-competition-result-filter
+                onclick="competitionResultFilter(this,'medal')">
+                Medaillen
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                data-competition-result-filter
+                onclick="competitionResultFilter(this,'final')">
+                Finals
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                data-competition-result-filter
+                onclick="competitionResultFilter(this,'relay')">
+                Staffeln
+              </button>
+
+            </div>
+          `
+          : ''
+        }
 
         ${resultHtml}
 
