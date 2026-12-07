@@ -93,7 +93,7 @@ async function ladeCompetitionVerwaltung() {
     Backend.client
       .from('athleten_profile')
       .select(
-        'id,name,sportart,klasse,kader,aktiv'
+        'id,name,sportart,klasse,kader,aktiv,bild_url'
       )
       .order('name')
   ]);
