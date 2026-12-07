@@ -9,6 +9,88 @@
 async function zeichneSLZBPoster(canvasId, e) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
+
+  const athleteNames =
+    typeof outputAthletenNamen === 'function'
+      ? outputAthletenNamen(e)
+      : [
+          ...new Set(
+            (e?.beteiligte || [])
+              .map(item =>
+                String(
+                  item?.anzeigename ||
+                  item?.name ||
+                  ''
+                ).trim()
+              )
+              .filter(name =>
+                name &&
+                name !== 'Athlet' &&
+                name !== '\u2013'
+              )
+          )
+        ];
+
+  if (athleteNames.length) {
+    if (
+      typeof zeigeDatenschutzAusgabeSperre !==
+      'function'
+    ) {
+      if (
+        typeof outputCanvasLeeren ===
+        'function'
+      ) {
+        outputCanvasLeeren(canvas);
+      }
+
+      console.error(
+        '[Datenschutz] Print-Gate nicht geladen.'
+      );
+
+      if (typeof toast === 'function') {
+        toast(
+          'Datenschutzpr?fung nicht verf?gbar. Printausgabe abgebrochen.',
+          'danger'
+        );
+      }
+
+      return;
+    }
+
+    const usesPhoto =
+      typeof outputVerwendetPersonenbild ===
+      'function'
+        ? outputVerwendetPersonenbild(e)
+        : Boolean(
+            (e?.bilder || []).some(item =>
+              item?.signedUrl ||
+              item?.url
+            ) ||
+            e?.bild_url ||
+            e?.bildUrl ||
+            e?.foto_url
+          );
+
+    const privacyAllowed =
+      await zeigeDatenschutzAusgabeSperre(
+        athleteNames,
+        'print',
+        {
+          requiresPhoto: usesPhoto
+        }
+      );
+
+    if (!privacyAllowed) {
+      if (
+        typeof outputCanvasLeeren ===
+        'function'
+      ) {
+        outputCanvasLeeren(canvas);
+      }
+
+      return;
+    }
+  }
   canvas.width = 1080; canvas.height = 1350;
   const ctx = canvas.getContext('2d');
   await ladeMontserrat(); await ladeLogo();
@@ -26,10 +108,6 @@ async function zeichneSLZBPoster(canvasId, e) {
   else if (bild) await zeichnePosterPortrait(ctx, e, bild, hauptbild); // square → portrait-layout
   else await zeichnePosterKeinBild(ctx, e);
 
-  // Datenschutz-Warnung
-  if (window._posterDsGesperrt) {
-    if (typeof zeigeDatenschutzWarnung === 'function') zeigeDatenschutzWarnung(canvas, ctx);
-  }
 }
 
 // Layout 1: Querformat-Bild → Bild oben, Text unten
