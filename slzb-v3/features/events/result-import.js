@@ -842,6 +842,10 @@ function resultImportErgebnisseInitialAuswaehlen(
     const result of
     matching?.relevantIndividualResults || []
   ) {
+    if (!resultImportIstImportierbar(result)) {
+      continue;
+    }
+
     selected.add(
       resultImportResultKey(
         'individual',
@@ -854,6 +858,10 @@ function resultImportErgebnisseInitialAuswaehlen(
     const result of
     matching?.relevantRelayResults || []
   ) {
+    if (!resultImportIstImportierbar(result)) {
+      continue;
+    }
+
     selected.add(
       resultImportResultKey(
         'relay',
@@ -898,6 +906,10 @@ function resultImportAlleErgebnisseWaehlen(
       const result of
       matching?.relevantIndividualResults || []
     ) {
+      if (!resultImportIstImportierbar(result)) {
+        continue;
+      }
+
       selected.add(
         resultImportResultKey(
           'individual',
@@ -910,6 +922,10 @@ function resultImportAlleErgebnisseWaehlen(
       const result of
       matching?.relevantRelayResults || []
     ) {
+      if (!resultImportIstImportierbar(result)) {
+        continue;
+      }
+
       selected.add(
         resultImportResultKey(
           'relay',
@@ -924,7 +940,9 @@ function resultImportAlleErgebnisseWaehlen(
       '.lenex-result-checkbox'
     )
     .forEach(input => {
-      input.checked = checked;
+      if (!input.disabled) {
+        input.checked = checked;
+      }
     });
 
   resultImportSelectionAnzeige();
@@ -956,7 +974,8 @@ function resultImportSelectionAnzeige() {
     );
 
   if (button) {
-    button.disabled = true;
+    button.disabled =
+      selected.size === 0;
 
     button.textContent =
       selected.size
@@ -1208,6 +1227,452 @@ function resultImportStaffelResultCard(
 }
 
 
+function resultImportIstImportierbar(result) {
+  return String(result?.status || 'OK') === 'OK';
+}
+
+
+function resultImportMedaille(place) {
+  const value = Number(place || 0);
+
+  return (
+    value === 1 ? 'Gold' :
+    value === 2 ? 'Silber' :
+    value === 3 ? 'Bronze' :
+    'keine'
+  );
+}
+
+
+function resultImportAktuelleCompetition() {
+  const competitionId =
+    window._resultImportState?.competitionId;
+
+  return (
+    window._competitionsVerwaltung || []
+  ).find(item =>
+    String(item.id) ===
+    String(competitionId)
+  ) || null;
+}
+
+
+function resultImportEinzelItem(result, matching) {
+  const match =
+    matching.matchByAthleteId.get(
+      result.athlete?.athleteId
+    );
+
+  const profile =
+    match?.best?.profile;
+
+  if (
+    !profile?.id ||
+    !['secure', 'probable'].includes(
+      match?.status
+    )
+  ) {
+    return null;
+  }
+
+  const competition =
+    resultImportAktuelleCompetition();
+
+  return {
+    result: {
+      result_type: 'individual',
+      athlete_profile_id: profile.id,
+      event_date: result.eventDate || null,
+      location:
+        competition?.location || null,
+      sport_id:
+        competition?.sport_id || null,
+      discipline:
+        result.discipline || null,
+      round:
+        result.roundLabel ||
+        result.round ||
+        null,
+      placement:
+        result.place || null,
+      medal:
+        resultImportMedaille(
+          result.place
+        ),
+      result_value: null,
+      result_unit: 'Zeit',
+      result_text:
+        result.swimTime || null,
+      title: null,
+      short_info: null,
+      source_url: null,
+      status: 'bestaetigt',
+      source_status:
+        result.status || 'OK',
+      source_external_id:
+        String(result.resultId || ''),
+      source_data: {
+        format: 'LENEX',
+        result_id:
+          result.resultId || null,
+        event_id:
+          result.eventId || null,
+        event_number:
+          result.eventNumber || null,
+        athlete_id:
+          result.athlete?.athleteId ||
+          null,
+        license:
+          result.athlete?.license ||
+          null,
+        swim_time:
+          result.swimTime || null,
+        points:
+          result.points || null,
+        source_status:
+          result.status || 'OK',
+        round_code:
+          result.round || null,
+        gender:
+          result.gender || null,
+        distance:
+          result.distance || null,
+        stroke:
+          result.stroke || null,
+        splits:
+          result.splits || []
+      }
+    },
+
+    participants: [{
+      athlete_profile_id: profile.id,
+      participant_role: 'athlete',
+      position: 1,
+      is_reserve: false
+    }]
+  };
+}
+
+
+function resultImportStaffelItem(result, matching) {
+  const competition =
+    resultImportAktuelleCompetition();
+
+  const participantRows =
+    (result.relay?.participants || [])
+      .map(participant => {
+        const match =
+          matching.matchByAthleteId.get(
+            participant.athleteId
+          );
+
+        if (
+          !match?.best?.profile?.id ||
+          !['secure', 'probable'].includes(
+            match.status
+          )
+        ) {
+          return null;
+        }
+
+        return {
+          athlete_profile_id:
+            match.best.profile.id,
+
+          participant_role:
+            'relay_member',
+
+          position:
+            participant.position || null,
+
+          is_reserve: false
+        };
+      })
+      .filter(Boolean);
+
+  /*
+   * Eine Staffel wird nur importiert, wenn mindestens
+   * ein best?tigtes SLZB-Profil beteiligt ist.
+   */
+  if (!participantRows.length) {
+    return null;
+  }
+
+  return {
+    result: {
+      result_type: 'relay',
+      athlete_profile_id: null,
+      event_date: result.eventDate || null,
+      location:
+        competition?.location || null,
+      sport_id:
+        competition?.sport_id || null,
+      discipline:
+        result.discipline || null,
+      round:
+        result.roundLabel ||
+        result.round ||
+        null,
+      placement:
+        result.place || null,
+      medal:
+        resultImportMedaille(
+          result.place
+        ),
+      result_value: null,
+      result_unit: 'Zeit',
+      result_text:
+        result.swimTime || null,
+      title:
+        result.relay?.name || null,
+      short_info: null,
+      source_url: null,
+      status: 'bestaetigt',
+      source_status:
+        result.status || 'OK',
+      source_external_id:
+        String(result.resultId || ''),
+      source_data: {
+        format: 'LENEX',
+        result_id:
+          result.resultId || null,
+        event_id:
+          result.eventId || null,
+        event_number:
+          result.eventNumber || null,
+        relay_name:
+          result.relay?.name || null,
+        relay_number:
+          result.relay?.number || null,
+        swim_time:
+          result.swimTime || null,
+        points:
+          result.points || null,
+        source_status:
+          result.status || 'OK',
+        round_code:
+          result.round || null,
+        gender:
+          result.gender || null,
+        distance:
+          result.distance || null,
+        stroke:
+          result.stroke || null,
+        splits:
+          result.splits || [],
+        relay_positions:
+          result.relay?.participants || []
+      }
+    },
+
+    participants: participantRows
+  };
+}
+
+
+function resultImportItemsErzeugen() {
+  const state =
+    window._resultImportState;
+
+  const matching =
+    state?.matching;
+
+  const selected =
+    resultImportSelectionSet();
+
+  if (!matching) {
+    return [];
+  }
+
+  const items = [];
+
+  for (
+    const result of
+    matching.relevantIndividualResults || []
+  ) {
+    const key =
+      resultImportResultKey(
+        'individual',
+        result.resultId
+      );
+
+    if (
+      !selected.has(key) ||
+      !resultImportIstImportierbar(result)
+    ) {
+      continue;
+    }
+
+    const item =
+      resultImportEinzelItem(
+        result,
+        matching
+      );
+
+    if (item) {
+      items.push(item);
+    }
+  }
+
+  for (
+    const result of
+    matching.relevantRelayResults || []
+  ) {
+    const key =
+      resultImportResultKey(
+        'relay',
+        result.resultId
+      );
+
+    if (
+      !selected.has(key) ||
+      !resultImportIstImportierbar(result)
+    ) {
+      continue;
+    }
+
+    const item =
+      resultImportStaffelItem(
+        result,
+        matching
+      );
+
+    if (item) {
+      items.push(item);
+    }
+  }
+
+  return items;
+}
+
+
+async function resultImportAusgewaehlteErgebnisse() {
+  const state =
+    window._resultImportState;
+
+  const competitionId =
+    state?.competitionId;
+
+  const items =
+    resultImportItemsErzeugen();
+
+  if (!competitionId) {
+    resultImportStatus(
+      'Die Zielveranstaltung fehlt.',
+      'error'
+    );
+    return;
+  }
+
+  if (!items.length) {
+    resultImportStatus(
+      'Es wurden keine importierbaren Ergebnisse ausgew?hlt.',
+      'error'
+    );
+    return;
+  }
+
+  const button =
+    document.getElementById(
+      'lenex-import-selected-btn'
+    );
+
+  if (button) {
+    button.disabled = true;
+    button.textContent =
+      'Importiere ' +
+      items.length +
+      ' Ergebnisse ...';
+  }
+
+  resultImportStatus(
+    items.length +
+    ' Ergebnisse werden importiert ...'
+  );
+
+  try {
+    const { data, error } =
+      await Backend.client.rpc(
+        'import_competition_results_with_participants',
+        {
+          p_competition_id:
+            competitionId,
+          p_items: items
+        }
+      );
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const imported =
+      Number(data?.imported || 0);
+
+    const duplicates =
+      Number(data?.duplicates || 0);
+
+    const participants =
+      Number(data?.participants || 0);
+
+    resultImportStatus(
+      imported +
+      ' Ergebnisse importiert. ' +
+      duplicates +
+      ' Dubletten ?bersprungen. ' +
+      participants +
+      ' Profilverkn?pfungen gespeichert.',
+      'success'
+    );
+
+    /*
+     * Bereits importierte Schl?ssel aus der aktuellen
+     * Auswahl entfernen.
+     */
+    if (imported > 0) {
+      state.selectedResultKeys =
+        new Set();
+    }
+
+    if (
+      typeof ladeCompetitionVerwaltung ===
+      'function'
+    ) {
+      await ladeCompetitionVerwaltung();
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.textContent =
+        imported > 0
+          ? 'Import abgeschlossen'
+          : 'Keine neuen Ergebnisse';
+    }
+
+  } catch (error) {
+    console.error(
+      '[LENEX Ergebnisimport]',
+      error
+    );
+
+    resultImportStatus(
+      'Ergebnisimport fehlgeschlagen: ' +
+      (
+        error.message ||
+        'Unbekannter Fehler'
+      ),
+      'error'
+    );
+
+    if (button) {
+      button.disabled = false;
+      button.textContent =
+        items.length +
+        ' Ergebnisse importieren';
+    }
+  }
+}
+
+
 function resultImportErgebnisVorschau(
   matching
 ) {
@@ -1360,8 +1825,11 @@ function resultImportErgebnisVorschau(
           id="lenex-import-selected-btn"
           type="button"
           class="btn btn-primary"
-          disabled
-          title="Der Datenbankimport wird im n?chsten Schritt freigeschaltet">
+          onclick="resultImportAusgewaehlteErgebnisse()"
+          ${resultImportSelectionSet().size
+            ? ''
+            : 'disabled'
+          }>
 
           ${resultImportSelectionSet().size}
           Ergebnisse importieren
@@ -1370,8 +1838,8 @@ function resultImportErgebnisVorschau(
         <div
           class="text-xs text-muted"
           style="margin-top:7px">
-          Der Button ist noch deaktiviert.
-          Diese Stufe dient ausschlie?lich der Pr?fung.
+          Bereits importierte LENEX-Result-IDs werden
+          automatisch als Dubletten ?bersprungen.
         </div>
       </div>
     </div>
