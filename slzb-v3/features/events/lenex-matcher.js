@@ -213,6 +213,29 @@ function lenexMatchOneAthlete(athlete, profiles) {
     let score = 0;
     const reasons = [];
 
+    const nameMatch =
+      exactName || partialName;
+
+    const clubMatch =
+      athlete.clubName &&
+      profile.club &&
+      lenexNormalizeName(athlete.clubName) ===
+        lenexNormalizeName(profile.club);
+
+    /*
+     * Ein Kandidat darf nur durch eine bereits bekannte
+     * LENEX-ID oder eine Namens?bereinstimmung entstehen.
+     *
+     * Geburtsjahr und Verein sind ausschlie?lich
+     * Verst?rkungsmerkmale.
+     */
+    const isCandidate =
+      externalMatch || nameMatch;
+
+    if (!isCandidate) {
+      continue;
+    }
+
     if (externalMatch) {
       score += 100;
       reasons.push('LENEX-ID');
@@ -233,12 +256,7 @@ function lenexMatchOneAthlete(athlete, profiles) {
       reasons.push('Geburtsjahr');
     }
 
-    if (
-      athlete.clubName &&
-      profile.club &&
-      lenexNormalizeName(athlete.clubName) ===
-        lenexNormalizeName(profile.club)
-    ) {
+    if (clubMatch) {
       score += 10;
       reasons.push('Verein');
     }
