@@ -177,7 +177,7 @@ async function ladeZentraleErgebnisseDesProfils(profilId) {
         .order('event_date', { ascending: false }),
 
       Backend.client
-        .from('result_participants')
+        .from('competition_result_participants')
         .select('result_id, competition_results(*, competitions(name,location,starts_on,ends_on))')
         .eq('athlete_profile_id', profilId)
     ]);
@@ -255,7 +255,7 @@ function formatiereProfilErgebnis(ergebnis) {
     ergebnis.discipline,
     platz,
     leistung
-  ].filter(Boolean).join(' ? ');
+  ].filter(Boolean).join(' \u00b7 ');
 
   return `
     <div
