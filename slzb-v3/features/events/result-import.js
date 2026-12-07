@@ -1546,6 +1546,38 @@ function resultImportItemsErzeugen() {
 }
 
 
+function resultImportLokaleMeldung(
+  text,
+  type = 'info'
+) {
+  const element =
+    document.getElementById(
+      'lenex-import-result-message'
+    );
+
+  if (!element) return;
+
+  element.className =
+    'alert alert-' +
+    (
+      type === 'error'
+        ? 'danger'
+        : type === 'success'
+          ? 'success'
+          : 'info'
+    );
+
+  element.textContent = text || '';
+  element.style.display =
+    text ? 'block' : 'none';
+
+  element.scrollIntoView({
+    behavior: 'smooth',
+    block: 'nearest'
+  });
+}
+
+
 async function resultImportAusgewaehlteErgebnisse() {
   const state =
     window._resultImportState;
@@ -1614,14 +1646,24 @@ async function resultImportAusgewaehlteErgebnisse() {
     const participants =
       Number(data?.participants || 0);
 
-    resultImportStatus(
+    const successMessage =
       imported +
       ' Ergebnisse importiert. ' +
       duplicates +
       ' Dubletten ?bersprungen. ' +
       participants +
-      ' Profilverkn?pfungen gespeichert.',
+      ' Profilverkn?pfungen gespeichert.';
+
+    resultImportStatus(
+      successMessage,
       'success'
+    );
+
+    resultImportLokaleMeldung(
+      successMessage,
+      imported > 0
+        ? 'success'
+        : 'info'
     );
 
     /*
@@ -1654,12 +1696,20 @@ async function resultImportAusgewaehlteErgebnisse() {
       error
     );
 
-    resultImportStatus(
+    const errorMessage =
       'Ergebnisimport fehlgeschlagen: ' +
       (
         error.message ||
         'Unbekannter Fehler'
-      ),
+      );
+
+    resultImportStatus(
+      errorMessage,
+      'error'
+    );
+
+    resultImportLokaleMeldung(
+      errorMessage,
       'error'
     );
 
@@ -1820,6 +1870,11 @@ function resultImportErgebnisVorschau(
 
       <div
         style="margin-top:16px;padding-top:14px;border-top:1px solid var(--slzb-border)">
+
+        <div
+          id="lenex-import-result-message"
+          style="display:none;margin-bottom:12px">
+        </div>
 
         <button
           id="lenex-import-selected-btn"
