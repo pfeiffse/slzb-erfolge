@@ -476,6 +476,7 @@ function navigateTo(page, params={}) {
     einwilligungen:    renderEinwilligungen,
     datenschutz_import: renderDatenschutzImport,
     ausgaben:          renderAusgaben,
+    broadcast:         renderBroadcastStudio,
     'highlights':      renderHighlightsSeite,
     'nachwuchswahl':   renderNachwuchswahlSeite,
     'countdown':       renderCountdownSeite,
@@ -772,6 +773,17 @@ function renderSidebar() {
      */
     {
       section: 'Ausgaben',
+      roles: [
+        'mitarbeiter',
+        'redaktion',
+        'oea',
+        'admin'
+      ]
+    },
+    {
+      page: 'broadcast',
+      icon: '\u{1F4FA}',
+      label: 'Broadcast-Studio',
       roles: [
         'mitarbeiter',
         'redaktion',
