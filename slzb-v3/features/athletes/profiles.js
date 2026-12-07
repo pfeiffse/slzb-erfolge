@@ -390,6 +390,12 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
   overlay.className = 'modal-overlay';
   const modal = document.createElement('div');
   modal.className = 'modal';
+
+  modal.style.maxHeight = '92vh';
+  modal.style.display = 'flex';
+  modal.style.flexDirection = 'column';
+  modal.style.overflow = 'hidden';
+
   modal.style.maxWidth = '500px';
 
   modal.innerHTML = `
@@ -397,7 +403,7 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
       <h3>${profil ? '✏️ Profil bearbeiten' : '+ Neues Athleten-Profil'}</h3>
       <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()">✕</button>
     </div>
-    <div class="modal-body">
+    <div class="modal-body" style="overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0">
       <div class="form-row cols-2">
         <div class="form-group">
           <label>Vorname <span class="required">*</span></label>
@@ -465,6 +471,30 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
   overlay.appendChild(modal);
   schutzeModalVorAussenklick(overlay, modal);
   document.body.appendChild(overlay);
+
+  const previousBodyOverflow =
+    document.body.style.overflow;
+
+  document.body.style.overflow = 'hidden';
+
+  const profilModalObserver =
+    new MutationObserver(() => {
+      if (!document.body.contains(overlay)) {
+        document.body.style.overflow =
+          previousBodyOverflow;
+
+        profilModalObserver.disconnect();
+      }
+    });
+
+  profilModalObserver.observe(
+    document.body,
+    {
+      childList: true,
+      subtree: true
+    }
+  );
+
 }
 
 function apBildVorschau(input) {
