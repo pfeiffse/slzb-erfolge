@@ -121,6 +121,57 @@ function lenexExternalId(profile) {
 }
 
 
+function lenexPartialNameMatch(
+  athlete,
+  profile
+) {
+  const athleteFirst =
+    lenexNormalizeName(
+      athlete?.firstname
+    )
+      .split(' ')
+      .filter(Boolean);
+
+  const athleteLast =
+    lenexNormalizeName(
+      athlete?.lastname
+    );
+
+  const profileFirst =
+    lenexNormalizeName(
+      profile?.vorname
+    )
+      .split(' ')
+      .filter(Boolean);
+
+  const profileLast =
+    lenexNormalizeName(
+      profile?.nachname
+    );
+
+  if (
+    !athleteFirst.length ||
+    !profileFirst.length ||
+    !athleteLast ||
+    !profileLast
+  ) {
+    return false;
+  }
+
+  /*
+   * Nachname muss vollst?ndig ?bereinstimmen.
+   * Beim Vornamen muss der erste Vorname identisch sein.
+   *
+   * Beispiel:
+   * Mia Junga <-> Mia Marie Junga
+   */
+  return (
+    athleteLast === profileLast &&
+    athleteFirst[0] === profileFirst[0]
+  );
+}
+
+
 function lenexMatchOneAthlete(athlete, profiles) {
   const athleteId =
     String(athlete.athleteId || '');
@@ -146,6 +197,13 @@ function lenexMatchOneAthlete(athlete, profiles) {
       athleteId &&
       lenexExternalId(profile) === athleteId;
 
+    const partialName =
+      !exactName &&
+      lenexPartialNameMatch(
+        athlete,
+        profile
+      );
+
     const yearMatch =
       athleteYear &&
       profile.birth_year &&
@@ -163,6 +221,11 @@ function lenexMatchOneAthlete(athlete, profiles) {
     if (exactName) {
       score += 50;
       reasons.push('Name');
+    }
+
+    if (partialName) {
+      score += 25;
+      reasons.push('Vorname + Nachname');
     }
 
     if (yearMatch) {
@@ -187,6 +250,7 @@ function lenexMatchOneAthlete(athlete, profiles) {
         reasons,
         externalMatch,
         exactName,
+        partialName,
         yearMatch
       });
     }
@@ -227,6 +291,15 @@ function lenexMatchOneAthlete(athlete, profiles) {
     )
   ) {
     status = 'probable';
+
+  } else if (
+    best?.partialName &&
+    (
+      !second ||
+      best.score > second.score
+    )
+  ) {
+    status = 'possible';
 
   } else if (best) {
     status = 'possible';
