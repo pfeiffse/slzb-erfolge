@@ -666,6 +666,521 @@ async function broadcastAthletAusgabeErzeugen() {
 }
 
 
+
+function broadcastTeamVorstellenOeffnen() {
+  const competition =
+    broadcastAktuelleCompetition();
+
+  if (!competition) {
+    toast(
+      'Bitte zuerst eine Veranstaltung ausw?hlen.',
+      'warning'
+    );
+    return;
+  }
+
+  const participants =
+    competition.participants || [];
+
+  if (!participants.length) {
+    toast(
+      'F?r diese Veranstaltung sind keine Athletenprofile verkn?pft.',
+      'warning'
+    );
+    return;
+  }
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.className =
+    'modal-overlay';
+
+  const modal =
+    document.createElement('div');
+
+  modal.className =
+    'modal modal-xl';
+
+  modal.style.maxWidth = '980px';
+  modal.style.maxHeight = '92vh';
+  modal.style.display = 'flex';
+  modal.style.flexDirection = 'column';
+  modal.style.overflow = 'hidden';
+
+  const athleteCards =
+    participants
+      .map(profile => {
+
+        const results =
+          broadcastProfilErgebnisse(
+            competition,
+            profile.id
+          );
+
+        const disciplines =
+          [
+            ...new Set(
+              results
+                .map(result =>
+                  result.discipline
+                )
+                .filter(Boolean)
+            )
+          ];
+
+        return `
+          <div
+            style="
+              display:flex;
+              align-items:center;
+              gap:12px;
+              padding:11px;
+              border:1px solid var(--slzb-border);
+              border-radius:10px;
+            ">
+
+            <div
+              style="
+                width:56px;
+                height:56px;
+                border-radius:50%;
+                overflow:hidden;
+                background:#0b2442;
+                flex:0 0 auto;
+              ">
+
+              ${profile.bild_url
+                ? `
+                    <img
+                      src="${esc(profile.bild_url)}"
+                      alt=""
+                      style="
+                        width:100%;
+                        height:100%;
+                        object-fit:cover;
+                        object-position:center 20%;
+                      ">
+                  `
+                : `
+                    <div
+                      style="
+                        height:100%;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        font-size:1.6rem;
+                      ">
+                      \u{1F3C3}
+                    </div>
+                  `
+              }
+            </div>
+
+            <div
+              style="
+                min-width:0;
+                flex:1;
+              ">
+
+              <div
+                style="
+                  font-weight:800;
+                ">
+                ${esc(profile.name)}
+              </div>
+
+              <div
+                class="text-xs text-muted">
+
+                ${esc(
+                  [
+                    profile.sportart,
+                    profile.klasse,
+                    profile.kader
+                  ]
+                    .filter(Boolean)
+                    .join(' ? ')
+                )}
+              </div>
+
+              ${disciplines.length
+                ? `
+                    <div
+                      class="text-xs"
+                      style="
+                        margin-top:4px;
+                        color:var(--slzb-text-muted);
+                      ">
+                      ${esc(
+                        disciplines
+                          .slice(0, 4)
+                          .join(' ? ')
+                      )}
+                    </div>
+                  `
+                : ''
+              }
+            </div>
+
+            <span class="badge">
+              ${results.length}
+            </span>
+          </div>
+        `;
+      })
+      .join('');
+
+  modal.innerHTML = `
+    <div class="modal-header">
+
+      <div>
+        <h3 style="margin:0">
+          Team vorstellen
+        </h3>
+
+        <div
+          class="text-sm text-muted">
+          ${esc(competition.name)}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        onclick="
+          this.closest('.modal-overlay')
+            .remove()
+        ">
+        Schlie?en
+      </button>
+
+    </div>
+
+    <div
+      class="modal-body"
+      style="
+        overflow-y:auto;
+        overscroll-behavior:contain;
+        flex:1;
+        min-height:0;
+      ">
+
+      <div
+        style="
+          display:grid;
+          grid-template-columns:
+            minmax(260px,340px) 1fr;
+          gap:18px;
+        ">
+
+        <div>
+
+          <label
+            for="broadcast-team-format"
+            style="font-weight:700">
+            Ausgabeformat
+          </label>
+
+          <select
+            id="broadcast-team-format"
+            class="form-control"
+            style="margin-top:7px">
+
+            <option value="events">
+              SLZB-Bildschirm
+            </option>
+
+            <option value="social">
+              Instagram 4:5
+            </option>
+
+            <option value="story">
+              Story / Reel 9:16
+            </option>
+
+          </select>
+
+          <div
+            class="card"
+            style="
+              padding:14px;
+              margin-top:16px;
+            ">
+
+            <div
+              class="text-xs text-muted">
+              Geplante Sequenz
+            </div>
+
+            <div
+              style="
+                margin-top:8px;
+                line-height:1.7;
+              ">
+
+              <strong>
+                1.
+              </strong>
+              Veranstaltung
+
+              <br>
+
+              <strong>
+                2.
+              </strong>
+              ${participants.length}
+              Athletenprofile
+
+              <br>
+
+              <strong>
+                3.
+              </strong>
+              Teamzusammenfassung
+
+            </div>
+          </div>
+
+          <div
+            class="alert alert-info"
+            style="margin-top:14px">
+
+            Vor dem Start werden alle
+            <strong>
+              ${participants.length}
+            </strong>
+            Profile f?r das gew?hlte
+            Ausgabemedium gepr?ft.
+
+          </div>
+
+          <div
+            class="alert alert-warning">
+
+            Sobald ein beteiligtes Profil
+            f?r diesen Kanal gesperrt ist,
+            wird die vollst?ndige
+            Teamsequenz nicht erzeugt.
+
+          </div>
+
+        </div>
+
+        <div>
+
+          <div
+            style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+              margin-bottom:10px;
+            ">
+
+            <strong>
+              SLZB-Team
+            </strong>
+
+            <span class="badge">
+              ${participants.length}
+            </span>
+
+          </div>
+
+          <div
+            style="
+              display:grid;
+              gap:8px;
+            ">
+            ${athleteCards}
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+
+      <button
+        type="button"
+        class="btn btn-ghost"
+        onclick="
+          this.closest('.modal-overlay')
+            .remove()
+        ">
+        Abbrechen
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        onclick="
+          broadcastTeamAusgabeErzeugen()
+        ">
+        Teamsequenz starten
+      </button>
+
+    </div>
+  `;
+
+  overlay.appendChild(modal);
+
+  if (
+    typeof schutzeModalVorAussenklick ===
+    'function'
+  ) {
+    schutzeModalVorAussenklick(
+      overlay,
+      modal
+    );
+  }
+
+  document.body.appendChild(overlay);
+
+  /*
+   * Hintergrundscrollen sperren.
+   */
+  const oldOverflow =
+    document.body.style.overflow;
+
+  document.body.style.overflow =
+    'hidden';
+
+  const observer =
+    new MutationObserver(() => {
+
+      if (
+        !document.body.contains(
+          overlay
+        )
+      ) {
+        document.body.style.overflow =
+          oldOverflow;
+
+        observer.disconnect();
+      }
+    });
+
+  observer.observe(
+    document.body,
+    {
+      childList:true,
+      subtree:true
+    }
+  );
+}
+
+
+async function broadcastTeamAusgabeErzeugen() {
+  const competition =
+    broadcastAktuelleCompetition();
+
+  if (!competition) {
+    toast(
+      'Veranstaltung nicht gefunden.',
+      'warning'
+    );
+    return;
+  }
+
+  const participants =
+    competition.participants || [];
+
+  if (!participants.length) {
+    toast(
+      'Keine Athletenprofile vorhanden.',
+      'warning'
+    );
+    return;
+  }
+
+  const format =
+    document.getElementById(
+      'broadcast-team-format'
+    )?.value || 'events';
+
+  const channel =
+    format === 'events'
+      ? 'events'
+      : 'social';
+
+  const names =
+    participants
+      .map(profile =>
+        profile.name
+      )
+      .filter(Boolean);
+
+  /*
+   * Fail closed.
+   */
+  if (
+    typeof pruefeDatenschutzKanal !==
+    'function'
+  ) {
+    toast(
+      'Datenschutzpr?fung nicht verf?gbar. Ausgabe abgebrochen.',
+      'danger'
+    );
+    return;
+  }
+
+  const usesPhoto =
+    participants.some(profile =>
+      Boolean(profile.bild_url)
+    );
+
+  const privacy =
+    await pruefeDatenschutzKanal(
+      names,
+      channel,
+      {
+        requiresPhoto:
+          usesPhoto
+      }
+    );
+
+  if (privacy.blocked) {
+
+    if (
+      typeof zeigeDatenschutzAusgabeSperre ===
+      'function'
+    ) {
+      await zeigeDatenschutzAusgabeSperre(
+        names,
+        channel,
+        {
+          requiresPhoto:
+            usesPhoto
+        }
+      );
+    }
+
+    return;
+  }
+
+  const params =
+    new URLSearchParams({
+      mode:
+        'team',
+
+      competitionId:
+        competition.id,
+
+      format
+    });
+
+  window.open(
+    'sports-broadcast.html?' +
+      params.toString(),
+    '_blank',
+    'noopener'
+  );
+}
+
+
 async function renderBroadcastStudio() {
   /*
    * Wettbewerbsliste wiederverwenden.
@@ -752,7 +1267,12 @@ async function renderBroadcastStudio() {
           'Teilnehmer, Starts und Veranstaltung ank?ndigen.',
           [
             'Veranstaltungsvorschau',
-            'Team vorstellen',
+            {
+              label: 'Team vorstellen',
+              enabled: true,
+              onclick:
+                'broadcastTeamVorstellenOeffnen()'
+            },
             {
               label: 'Athlet vorstellen',
               enabled: true,

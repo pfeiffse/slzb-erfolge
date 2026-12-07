@@ -359,8 +359,400 @@ async function loadTargetAthleteMode(){
   renderAthlete(athlete);
 }
 
+let teamScenes=[];
+let teamSceneIndex=0;
+
+function renderTeamIntro(
+  competition,
+  athletes,
+  results
+){
+  const relayCount=
+    results.filter(
+      item=>item.result_type==='relay'
+    ).length;
+
+  root.innerHTML=`
+    <section class="scene team championship">
+      <div class="scrim"></div>
+      <div class="grid"></div>
+
+      <div class="content">
+        <div class="sport">
+          SLZB TEAM
+        </div>
+
+        <h1 class="headline">
+          ${esc(
+            competition?.name||
+            'Veranstaltung'
+          )}
+        </h1>
+
+        <div class="details">
+          <div class="detail">
+            ${athletes.length} Athleten
+          </div>
+
+          <div class="detail">
+            ${results.length} Ergebnisse / Starts
+          </div>
+
+          ${relayCount
+            ? `
+                <div class="detail result">
+                  ${relayCount} Staffel
+                </div>
+              `
+            : ''
+          }
+        </div>
+
+        ${competition?.location
+          ? `
+              <div class="desc">
+                ${esc(competition.location)}
+              </div>
+            `
+          : ''
+        }
+      </div>
+    </section>
+  `;
+}
+
+function renderTeamSummary(
+  competition,
+  athletes,
+  results
+){
+  const medals=
+    results.filter(result=>
+      [1,2,3].includes(
+        Number(result.placement)
+      )||
+      ['gold','silber','bronze']
+        .includes(
+          String(result.medal||'')
+            .toLowerCase()
+        )
+    );
+
+  root.innerHTML=`
+    <section class="scene team">
+      <div class="scrim"></div>
+      <div class="grid"></div>
+
+      <div class="content">
+        <div class="sport">
+          TEAM SLZB
+        </div>
+
+        <h1 class="headline">
+          Gemeinsam im Wettkampf
+        </h1>
+
+        <div class="details">
+          <div class="detail">
+            ${athletes.length} Athleten
+          </div>
+
+          <div class="detail result">
+            ${results.length} Ergebnisse
+          </div>
+
+          ${medals.length
+            ? `
+                <div class="detail">
+                  ${medals.length} Top-3-Platzierungen
+                </div>
+              `
+            : ''
+          }
+        </div>
+
+        <div class="desc">
+          ${esc(
+            competition?.name||
+            ''
+          )}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+
+function renderTeamScene(scene){
+  if(!scene)return;
+
+  if(scene.type==='intro'){
+    renderTeamIntro(
+      scene.competition,
+      scene.athletes,
+      scene.results
+    );
+    return;
+  }
+
+  if(scene.type==='athlete'){
+    renderAthlete(
+      scene.athlete
+    );
+    return;
+  }
+
+  if(scene.type==='summary'){
+    renderTeamSummary(
+      scene.competition,
+      scene.athletes,
+      scene.results
+    );
+  }
+}
+
+
+function nextTeamScene(){
+  if(!teamScenes.length)return;
+
+  wipe.classList.remove('go');
+  void wipe.offsetWidth;
+  wipe.classList.add('go');
+
+  setTimeout(()=>{
+    teamSceneIndex=
+      (teamSceneIndex+1)%
+      teamScenes.length;
+
+    renderTeamScene(
+      teamScenes[teamSceneIndex]
+    );
+  },480);
+
+  setTimeout(
+    ()=>wipe.classList.remove('go'),
+    1050
+  );
+}
+
+
+async function loadTargetTeamMode(){
+  const competitionId=
+    broadcastParam('competitionId');
+
+  const format=
+    broadcastTargetFormat();
+
+  if(!competitionId){
+    throw Error(
+      'Veranstaltung fehlt.'
+    );
+  }
+
+  const competitionRows=
+    await api(
+      'competitions',
+      'select='+encodeURIComponent(
+        'id,name,location,starts_on,ends_on'
+      )+
+      '&id=eq.'+
+      encodeURIComponent(
+        competitionId
+      )+
+      '&limit=1'
+    );
+
+  const competition=
+    competitionRows?.[0];
+
+  if(!competition){
+    throw Error(
+      'Veranstaltung nicht gefunden.'
+    );
+  }
+
+  const results=
+    await api(
+      'competition_results',
+      'select='+encodeURIComponent(
+        'id,competition_id,'+
+        'athlete_profile_id,'+
+        'result_type,event_date,'+
+        'discipline,round,'+
+        'result_text,placement,medal'
+      )+
+      '&competition_id=eq.'+
+      encodeURIComponent(
+        competitionId
+      )+
+      '&order=event_date.asc'
+    );
+
+  const participants=
+    await api(
+      'competition_result_participants',
+      'select='+encodeURIComponent(
+        'result_id,athlete_profile_id'
+      )+
+      '&result_id=in.('+
+      (results||[])
+        .map(result=>
+          encodeURIComponent(
+            result.id
+          )
+        )
+        .join(',')+
+      ')'
+    );
+
+  const athleteIds=[
+    ...new Set([
+      ...(results||[])
+        .map(result=>
+          result.athlete_profile_id
+        ),
+      ...(participants||[])
+        .map(item=>
+          item.athlete_profile_id
+        )
+    ].filter(Boolean))
+  ];
+
+  if(!athleteIds.length){
+    throw Error(
+      'Keine SLZB-Athleten gefunden.'
+    );
+  }
+
+  const athletes=
+    await api(
+      'athleten_profile',
+      'select='+encodeURIComponent(
+        'id,name,vorname,nachname,'+
+        'sportart,klasse,kader,'+
+        'bild_url,storage_bucket,'+
+        'storage_path,broadcast_text'
+      )+
+      '&id=in.('+
+      athleteIds
+        .map(encodeURIComponent)
+        .join(',')+
+      ')'
+    );
+
+  for(const athlete of athletes||[]){
+    const allowed=
+      await broadcastTargetPrivacyAllowed(
+        athlete,
+        format
+      );
+
+    if(!allowed){
+      broadcastTargetBlocked();
+      return;
+    }
+
+    const athleteResults=
+      (results||[])
+        .filter(result=>
+          String(
+            result.athlete_profile_id||
+            ''
+          )===
+          String(athlete.id)
+        );
+
+    athlete.letzte_erfolge=
+      athleteResults
+        .map(result=>({
+          title:
+            result.discipline||
+            'Wettkampf',
+          event_date:
+            result.event_date,
+          result_text:
+            [
+              result.round,
+              result.result_text
+            ]
+              .filter(Boolean)
+              .join(' ? '),
+          medal:
+            result.medal,
+          placement:
+            result.placement
+        }))
+        .slice(0,4);
+
+    athlete.broadcast_text=
+      competition.name;
+  }
+
+  document.body.dataset.broadcastFormat=
+    format;
+
+  teamScenes=[
+    {
+      type:'intro',
+      competition,
+      athletes,
+      results
+    },
+
+    ...(athletes||[]).map(
+      athlete=>({
+        type:'athlete',
+        athlete
+      })
+    ),
+
+    {
+      type:'summary',
+      competition,
+      athletes,
+      results
+    }
+  ];
+
+  teamSceneIndex=0;
+
+  renderTeamScene(
+    teamScenes[0]
+  );
+
+  if(window._sceneTimer){
+    clearInterval(
+      window._sceneTimer
+    );
+  }
+
+  window._sceneTimer=
+    setInterval(
+      nextTeamScene,
+      D
+    );
+}
+
+
 async function broadcastBootstrap(){
   const mode=broadcastParam('mode');
+
+  if(mode==='team'){
+    try{
+      await loadTargetTeamMode();
+    }catch(error){
+      console.error(
+        '[Broadcast Team]',
+        error
+      );
+
+      broadcastTargetError(
+        error?.message
+      );
+    }
+
+    return;
+  }
 
   if(mode==='athlete'){
     try{
