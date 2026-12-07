@@ -797,6 +797,588 @@ function resultImportMatchingVorschau(matching) {
 }
 
 
+function resultImportResultKey(
+  type,
+  resultId
+) {
+  return (
+    String(type || '') +
+    ':' +
+    String(resultId || '')
+  );
+}
+
+
+function resultImportSelectionSet() {
+  const state =
+    window._resultImportState;
+
+  if (
+    !state.selectedResultKeys ||
+    !(
+      state.selectedResultKeys
+      instanceof Set
+    )
+  ) {
+    state.selectedResultKeys =
+      new Set();
+  }
+
+  return state.selectedResultKeys;
+}
+
+
+function resultImportErgebnisseInitialAuswaehlen(
+  matching
+) {
+  const selected =
+    resultImportSelectionSet();
+
+  if (selected.size > 0) {
+    return;
+  }
+
+  for (
+    const result of
+    matching?.relevantIndividualResults || []
+  ) {
+    selected.add(
+      resultImportResultKey(
+        'individual',
+        result.resultId
+      )
+    );
+  }
+
+  for (
+    const result of
+    matching?.relevantRelayResults || []
+  ) {
+    selected.add(
+      resultImportResultKey(
+        'relay',
+        result.resultId
+      )
+    );
+  }
+}
+
+
+function resultImportErgebnisToggle(
+  key,
+  checked
+) {
+  const selected =
+    resultImportSelectionSet();
+
+  if (checked) {
+    selected.add(key);
+  } else {
+    selected.delete(key);
+  }
+
+  resultImportSelectionAnzeige();
+}
+
+
+function resultImportAlleErgebnisseWaehlen(
+  checked
+) {
+  const matching =
+    window._resultImportState
+      ?.matching;
+
+  const selected =
+    resultImportSelectionSet();
+
+  selected.clear();
+
+  if (checked) {
+    for (
+      const result of
+      matching?.relevantIndividualResults || []
+    ) {
+      selected.add(
+        resultImportResultKey(
+          'individual',
+          result.resultId
+        )
+      );
+    }
+
+    for (
+      const result of
+      matching?.relevantRelayResults || []
+    ) {
+      selected.add(
+        resultImportResultKey(
+          'relay',
+          result.resultId
+        )
+      );
+    }
+  }
+
+  document
+    .querySelectorAll(
+      '.lenex-result-checkbox'
+    )
+    .forEach(input => {
+      input.checked = checked;
+    });
+
+  resultImportSelectionAnzeige();
+}
+
+
+function resultImportSelectionAnzeige() {
+  const selected =
+    resultImportSelectionSet();
+
+  const count =
+    document.getElementById(
+      'lenex-selected-result-count'
+    );
+
+  if (count) {
+    count.textContent =
+      selected.size +
+      (
+        selected.size === 1
+          ? ' Ergebnis ausgew?hlt'
+          : ' Ergebnisse ausgew?hlt'
+      );
+  }
+
+  const button =
+    document.getElementById(
+      'lenex-import-selected-btn'
+    );
+
+  if (button) {
+    button.disabled = true;
+
+    button.textContent =
+      selected.size
+        ? selected.size +
+          ' Ergebnisse importieren'
+        : 'Keine Ergebnisse ausgew?hlt';
+  }
+}
+
+
+function resultImportStatusLabel(status) {
+  const labels = {
+    OK: 'Gewertet',
+    WDR: 'Abgemeldet',
+    DNS: 'Nicht angetreten',
+    DSQ: 'Disqualifiziert'
+  };
+
+  return labels[status] || status || 'Gewertet';
+}
+
+
+function resultImportErgebnisMeta(result) {
+  return [
+    result.eventDate,
+    result.roundLabel,
+    result.swimTime,
+    result.place
+      ? result.place + '. Platz'
+      : null,
+    result.status &&
+    result.status !== 'OK'
+      ? resultImportStatusLabel(
+          result.status
+        )
+      : null
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ');
+}
+
+
+function resultImportEinzelProfil(result, matching) {
+  const match =
+    matching.matchByAthleteId.get(
+      result.athlete?.athleteId
+    );
+
+  return match?.best?.profile || null;
+}
+
+
+function resultImportStaffelProfile(result, matching) {
+  return (
+    result.relay?.participants || []
+  )
+    .map(participant => {
+      const match =
+        matching.matchByAthleteId.get(
+          participant.athleteId
+        );
+
+      return {
+        participant,
+        match,
+        profile:
+          match?.best?.profile || null
+      };
+    });
+}
+
+
+function resultImportEinzelResultCard(
+  result,
+  matching
+) {
+  const profile =
+    resultImportEinzelProfil(
+      result,
+      matching
+    );
+
+  const key =
+    resultImportResultKey(
+      'individual',
+      result.resultId
+    );
+
+  const selected =
+    resultImportSelectionSet()
+      .has(key);
+
+  return `
+    <label
+      class="card"
+      style="display:flex;align-items:flex-start;gap:12px;padding:12px;cursor:pointer">
+
+      <input
+        type="checkbox"
+        class="lenex-result-checkbox"
+        ${selected ? 'checked' : ''}
+        onchange="resultImportErgebnisToggle('${esc(key)}',this.checked)"
+        style="margin-top:4px">
+
+      <div style="min-width:0;flex:1">
+        <div
+          style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+
+          <strong>
+            ${esc(
+              profile?.name ||
+              [
+                result.athlete?.firstname,
+                result.athlete?.lastname
+              ]
+                .filter(Boolean)
+                .join(' ')
+            )}
+          </strong>
+
+          <span class="badge">
+            Einzelergebnis
+          </span>
+        </div>
+
+        <div style="font-weight:700;margin-top:5px">
+          ${esc(result.discipline)}
+        </div>
+
+        <div class="text-sm text-muted">
+          ${esc(
+            resultImportErgebnisMeta(result)
+          )}
+        </div>
+
+        <div
+          class="text-xs text-muted"
+          style="margin-top:4px">
+          LENEX-Result-ID:
+          ${esc(result.resultId)}
+        </div>
+      </div>
+    </label>
+  `;
+}
+
+
+function resultImportStaffelResultCard(
+  result,
+  matching
+) {
+  const positions =
+    resultImportStaffelProfile(
+      result,
+      matching
+    );
+
+  const relevantProfiles =
+    positions.filter(item =>
+      [
+        'secure',
+        'probable'
+      ].includes(item.match?.status)
+    );
+
+  const memberText =
+    positions
+      .map(item => {
+        const lenexName = [
+          item.participant?.firstname,
+          item.participant?.lastname
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        return item.profile?.name
+          ? item.profile.name +
+            ' (SLZB)'
+          : lenexName;
+      })
+      .filter(Boolean)
+      .join(' \u00b7 ');
+
+  const key =
+    resultImportResultKey(
+      'relay',
+      result.resultId
+    );
+
+  const selected =
+    resultImportSelectionSet()
+      .has(key);
+
+  return `
+    <label
+      class="card"
+      style="display:flex;align-items:flex-start;gap:12px;padding:12px;cursor:pointer">
+
+      <input
+        type="checkbox"
+        class="lenex-result-checkbox"
+        ${selected ? 'checked' : ''}
+        onchange="resultImportErgebnisToggle('${esc(key)}',this.checked)"
+        style="margin-top:4px">
+
+      <div style="min-width:0;flex:1">
+        <div
+          style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+
+          <strong>
+            ${esc(
+              result.relay?.name ||
+              'Staffel'
+            )}
+          </strong>
+
+          <span class="badge">
+            Staffel ?
+            ${relevantProfiles.length}
+            SLZB-Beteiligte
+          </span>
+        </div>
+
+        <div style="font-weight:700;margin-top:5px">
+          ${esc(result.discipline)}
+        </div>
+
+        <div class="text-sm text-muted">
+          ${esc(
+            resultImportErgebnisMeta(result)
+          )}
+        </div>
+
+        <div
+          class="text-sm"
+          style="margin-top:6px">
+          ${esc(memberText)}
+        </div>
+
+        <div
+          class="text-xs text-muted"
+          style="margin-top:4px">
+          LENEX-Result-ID:
+          ${esc(result.resultId)}
+        </div>
+      </div>
+    </label>
+  `;
+}
+
+
+function resultImportErgebnisVorschau(
+  matching
+) {
+  if (!matching) return '';
+
+  resultImportErgebnisseInitialAuswaehlen(
+    matching
+  );
+
+  const individualResults =
+    matching.relevantIndividualResults || [];
+
+  const relayResults =
+    matching.relevantRelayResults || [];
+
+  const total =
+    individualResults.length +
+    relayResults.length;
+
+  if (!total) {
+    return `
+      <div
+        class="card"
+        style="padding:16px;margin-top:14px">
+
+        <h3 style="margin-top:0">
+          Ergebnisse zum Import
+        </h3>
+
+        <div class="alert alert-warning">
+          F?r die aktuell best?tigten Profile wurden
+          keine relevanten Ergebnisse gefunden.
+        </div>
+      </div>
+    `;
+  }
+
+  const individualHtml =
+    individualResults
+      .slice()
+      .sort((a, b) =>
+        String(a.eventDate || '')
+          .localeCompare(
+            String(b.eventDate || '')
+          ) ||
+        Number(a.eventNumber || 0) -
+        Number(b.eventNumber || 0)
+      )
+      .map(result =>
+        resultImportEinzelResultCard(
+          result,
+          matching
+        )
+      )
+      .join('');
+
+  const relayHtml =
+    relayResults
+      .slice()
+      .sort((a, b) =>
+        String(a.eventDate || '')
+          .localeCompare(
+            String(b.eventDate || '')
+          ) ||
+        Number(a.eventNumber || 0) -
+        Number(b.eventNumber || 0)
+      )
+      .map(result =>
+        resultImportStaffelResultCard(
+          result,
+          matching
+        )
+      )
+      .join('');
+
+  return `
+    <div
+      class="card"
+      style="padding:16px;margin-top:14px">
+
+      <div
+        style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+
+        <div>
+          <h3 style="margin:0">
+            Ergebnisse zum Import
+          </h3>
+
+          <div class="text-sm text-muted">
+            ${individualResults.length}
+            Einzelergebnisse ?
+            ${relayResults.length}
+            Staffelergebnisse
+          </div>
+        </div>
+
+        <label
+          class="text-sm"
+          style="display:flex;align-items:center;gap:7px;cursor:pointer">
+
+          <input
+            type="checkbox"
+            checked
+            onchange="resultImportAlleErgebnisseWaehlen(this.checked)">
+
+          Alle ausw?hlen
+        </label>
+      </div>
+
+      <div
+        id="lenex-selected-result-count"
+        class="alert alert-info"
+        style="margin-top:12px">
+        ${resultImportSelectionSet().size}
+        Ergebnisse ausgew?hlt
+      </div>
+
+      ${individualResults.length
+        ? `
+          <h4 style="margin:16px 0 8px">
+            Einzelergebnisse
+          </h4>
+
+          <div
+            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px">
+            ${individualHtml}
+          </div>
+        `
+        : ''
+      }
+
+      ${relayResults.length
+        ? `
+          <h4 style="margin:18px 0 8px">
+            Staffelergebnisse
+          </h4>
+
+          <div
+            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px">
+            ${relayHtml}
+          </div>
+        `
+        : ''
+      }
+
+      <div
+        style="margin-top:16px;padding-top:14px;border-top:1px solid var(--slzb-border)">
+
+        <button
+          id="lenex-import-selected-btn"
+          type="button"
+          class="btn btn-primary"
+          disabled
+          title="Der Datenbankimport wird im n?chsten Schritt freigeschaltet">
+
+          ${resultImportSelectionSet().size}
+          Ergebnisse importieren
+        </button>
+
+        <div
+          class="text-xs text-muted"
+          style="margin-top:7px">
+          Der Button ist noch deaktiviert.
+          Diese Stufe dient ausschlie?lich der Pr?fung.
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
 function resultImportLenexVorschau(lenex) {
   if (!lenex) return '';
 
@@ -1115,6 +1697,7 @@ function resultImportVorschauRendern() {
       ${analyse}
       ${resultImportLenexVorschau(state.lenex)}
       ${resultImportMatchingVorschau(state.matching)}
+      ${resultImportErgebnisVorschau(state.matching)}
     </div>
   `;
 }
@@ -1132,6 +1715,9 @@ async function resultImportDateiWaehlen(file) {
   window._resultImportState.file = file;
   window._resultImportState.format =
     resultImportFormatErkennen(file);
+
+  window._resultImportState.selectedResultKeys =
+    new Set();
 
   try {
     const extension =
