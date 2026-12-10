@@ -2483,6 +2483,21 @@ function broadcastVideoDownload(
   blob,
   extension
 ){
+
+  console.info(
+    '[Videoexport] Download wird vorbereitet:',
+    {
+      filename:
+        filename,
+
+      type:
+        blob?.type || '',
+
+      size:
+        blob?.size || 0
+    }
+  );
+
   if(
     !blob ||
     !blob.size
@@ -2543,21 +2558,32 @@ function broadcastVideoStatus(text){
 
 
 
+
 function broadcastVideoExportDauer(){
-  /*
-   * Team-, Programm- und Manifest-Ausgaben:
-   * Summe der tatsächlich verwendeten Szenendauern.
-   *
-   * Einzelansichten:
-   * weiterhin ungefähr neun Sekunden.
-   */
   if(
     Array.isArray(teamScenes) &&
     teamScenes.length>1
   ){
+    const sceneDuration=
+      broadcastTeamTotalDuration();
+
+    /*
+     * Jeder Wechsel rendert die folgende Szene erst nach
+     * 480 ms. Diese Zeit war bislang nicht enthalten.
+     */
+    const transitionCount=
+      Math.max(
+        0,
+        teamScenes.length-1
+      );
+
+    const transitionDuration=
+      transitionCount*480;
+
     return Math.max(
       9000,
-      broadcastTeamTotalDuration()
+      sceneDuration+
+      transitionDuration
     );
   }
 
@@ -2792,7 +2818,21 @@ function broadcastVideoTeamEinmalStarten(){
     broadcastVideoSceneTimer=
       setTimeout(function(){
         broadcastVideoSceneTimer=null;
-        broadcastVideoStoppen();
+
+        if(
+          broadcastVideoRecorder &&
+          (
+            broadcastVideoRecorder.state==='recording' ||
+            broadcastVideoRecorder.state==='paused'
+          ) &&
+          !broadcastVideoStopping
+        ){
+          console.info(
+            '[Videoexport] Schlussfolie vollständig angezeigt. Aufnahme wird beendet.'
+          );
+
+          broadcastVideoStoppen();
+        }
       },finalDuration+400);
   }
 
@@ -2972,6 +3012,30 @@ function broadcastVideoStoppen(){
   }
 
   broadcastVideoStopping=true;
+
+  if(broadcastVideoSceneTimer){
+    clearTimeout(
+      broadcastVideoSceneTimer
+    );
+
+    clearInterval(
+      broadcastVideoSceneTimer
+    );
+
+    broadcastVideoSceneTimer=null;
+  }
+
+  if(window._sceneTimer){
+    clearTimeout(
+      window._sceneTimer
+    );
+
+    clearInterval(
+      window._sceneTimer
+    );
+
+    window._sceneTimer=null;
+  }
 
   if(broadcastVideoStopTimer){
     clearTimeout(
@@ -3467,7 +3531,18 @@ async function broadcastVideoExportStarten(){
           broadcastTeamAthleteDuration(),
 
         totalDuration:
-          duration
+          duration,
+
+        transitionCount:
+          Array.isArray(teamScenes)
+            ?Math.max(
+                0,
+                teamScenes.length-1
+              )
+            :0,
+
+        watchdogAfter:
+          finalDuration
       }
     );
 
@@ -3479,8 +3554,13 @@ async function broadcastVideoExportStarten(){
      * Der Szenenlauf stoppt normalerweise selbst.
      * Der Gesamttimer ist nur noch der Sicherheits-Watchdog.
      */
+    /*
+     * Der Szenenlauf beendet die Aufnahme regulär.
+     * Dieser Zeitpunkt ist nur ein echter Notfall-Watchdog.
+     * Die Übergänge sind bereits in duration enthalten.
+     */
     const finalDuration=
-      duration + 2000;
+      duration + 15000;
 
     document.body.classList.add(
       'broadcast-video-recording'
@@ -3548,6 +3628,19 @@ async function broadcastVideoExportStarten(){
           broadcastVideoExpectedEnd &&
           Date.now()>=broadcastVideoExpectedEnd
         ){
+          console.warn(
+            '[Videoexport] Notfall-Watchdog beendet die Aufnahme.',
+            {
+              sceneIndex:
+                teamSceneIndex,
+
+              sceneCount:
+                Array.isArray(teamScenes)
+                  ?teamScenes.length
+                  :0
+            }
+          );
+
           broadcastVideoStoppen();
         }
       },250);
