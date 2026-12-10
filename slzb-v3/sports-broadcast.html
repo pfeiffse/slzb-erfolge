@@ -1121,6 +1121,39 @@ let teamScenes=[];
 let teamSceneIndex=0;
 
 
+
+function broadcastCountHtml(
+  value,
+  singular,
+  plural,
+  className='result'
+){
+  const count=
+    Number(value || 0);
+
+  if(
+    !Number.isFinite(count) ||
+    count<=0
+  ){
+    return '';
+  }
+
+  const label=
+    count===1
+      ?singular
+      :plural;
+
+  return (
+    '<div class="'+
+    className+
+    '">'+
+    count+
+    ' '+
+    label+
+    '</div>'
+  );
+}
+
 function broadcastPositiveCount(
   value
 ){
@@ -3556,10 +3589,7 @@ async function broadcastVideoExportStarten(){
                 0,
                 teamScenes.length-1
               )
-            :0,
-
-        watchdogAfter:
-          finalDuration
+            :0
       }
     );
 
