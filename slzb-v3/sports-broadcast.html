@@ -439,6 +439,24 @@ body[data-broadcast-format="story"] .program-progress{
   bottom:7vh;
   height:8px;
 }
+
+
+.broadcast-mobile-video-hint{
+  margin-top:9px;
+  padding:9px 11px;
+  border:1px solid rgba(120,213,255,.35);
+  border-radius:8px;
+  background:rgba(3,58,114,.38);
+  color:#d9edf9;
+  font-size:12px;
+  line-height:1.35;
+}
+
+.broadcast-video-export-start:disabled,
+#broadcast-video-export-start:disabled{
+  cursor:not-allowed;
+  opacity:.55;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -1925,6 +1943,72 @@ let broadcastVideoExpectedEnd=0;
 let broadcastVideoStopping=false;
 
 
+
+function broadcastVideoMobilesGeraet(){
+  const ua=
+    String(
+      navigator.userAgent || ''
+    );
+
+  const coarsePointer=
+    window.matchMedia
+      ?window.matchMedia(
+          '(pointer: coarse)'
+        ).matches
+      :false;
+
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i
+      .test(ua) ||
+    (
+      coarsePointer &&
+      Math.min(
+        window.screen?.width || 9999,
+        window.screen?.height || 9999
+      ) < 900
+    )
+  );
+}
+
+
+function broadcastVideoExportUnterstuetzt(){
+  return Boolean(
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices
+      .getDisplayMedia ===
+      'function' &&
+    typeof window.MediaRecorder ===
+      'function'
+  );
+}
+
+
+function broadcastVideoExportHinweis(){
+  if(
+    broadcastVideoExportUnterstuetzt()
+  ){
+    return '';
+  }
+
+  if(
+    broadcastVideoMobilesGeraet()
+  ){
+    return (
+      'Der direkte Videoexport wird auf diesem '+
+      'Smartphone oder Tablet nicht unterstützt. '+
+      'Öffne diese Broadcast-Ausgabe zum Exportieren '+
+      'auf einem PC oder Mac. '+
+      'Die Darstellung auf diesem Gerät funktioniert weiterhin.'
+    );
+  }
+
+  return (
+    'Dieser Browser unterstützt die für den '+
+    'Videoexport benötigte Bildschirmaufnahme nicht. '+
+    'Bitte verwende einen aktuellen Desktopbrowser.'
+  );
+}
+
 function broadcastVideoSlug(value){
   return String(value||'slzb-broadcast')
     .normalize('NFD')
@@ -2598,6 +2682,8 @@ function broadcastVideoExportOberflaeche(){
     broadcastVideoExportStarten
   );
 
+  broadcastVideoExportVerfuegbarkeitAktualisieren();
+
   panel.querySelector(
     '#broadcast-video-export-stop'
   )?.addEventListener(
@@ -2859,7 +2945,116 @@ function broadcastVideoStoppen(){
   },150);
 }
 
+
+function broadcastVideoExportVerfuegbarkeitAktualisieren(){
+  const button=
+    document.getElementById(
+      'broadcast-video-export-start'
+    ) ||
+    document.querySelector(
+      '.broadcast-video-export-start'
+    );
+
+  if(!button){
+    return;
+  }
+
+  const supported=
+    broadcastVideoExportUnterstuetzt();
+
+  button.disabled=
+    !supported;
+
+  button.setAttribute(
+    'aria-disabled',
+    supported
+      ?'false'
+      :'true'
+  );
+
+  if(supported){
+    button.textContent=
+      'Video exportieren';
+
+    button.title=
+      '';
+
+    return;
+  }
+
+  button.textContent=
+    broadcastVideoMobilesGeraet()
+      ?'Videoexport nur am Desktop'
+      :'Videoexport nicht unterstützt';
+
+  button.title=
+    broadcastVideoExportHinweis();
+
+  const panel=
+    button.closest(
+      '.broadcast-video-export'
+    ) ||
+    button.parentElement;
+
+  if(
+    panel &&
+    !panel.querySelector(
+      '.broadcast-mobile-video-hint'
+    )
+  ){
+    const hint=
+      document.createElement('div');
+
+    hint.className=
+      'broadcast-mobile-video-hint';
+
+    hint.setAttribute(
+      'role',
+      'status'
+    );
+
+    hint.textContent=
+      broadcastVideoExportHinweis();
+
+    panel.appendChild(
+      hint
+    );
+  }
+}
+
 async function broadcastVideoExportStarten(){
+  if(
+    !broadcastVideoExportUnterstuetzt()
+  ){
+    const hint=
+      broadcastVideoExportHinweis();
+
+    broadcastVideoStatus(
+      hint
+    );
+
+    console.info(
+      '[Videoexport] Gerät unterstützt keinen direkten Export.',
+      {
+        mobile:
+          broadcastVideoMobilesGeraet(),
+
+        getDisplayMedia:
+          Boolean(
+            navigator.mediaDevices &&
+            typeof navigator.mediaDevices
+              .getDisplayMedia ===
+              'function'
+          ),
+
+        mediaRecorder:
+          typeof window.MediaRecorder ===
+            'function'
+      }
+    );
+
+    return;
+  }
   const startButton=
     document.getElementById(
       'broadcast-video-export-start'
