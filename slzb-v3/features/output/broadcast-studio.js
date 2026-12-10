@@ -2023,19 +2023,26 @@ function broadcastAktuelleErgebnisseOeffnen(
   const isFinalMode =
     mode === 'finals';
 
+  const isRelayMode =
+    mode === 'relays';
+
   const dialogTitle =
     isMedalMode
       ? 'Medaillen'
       : isFinalMode
         ? 'Finals'
-        : 'Aktuelle Ergebnisse';
+        : isRelayMode
+          ? 'Staffeln'
+          : 'Aktuelle Ergebnisse';
 
   const emptyMessage =
     isMedalMode
       ? 'Fuer diese Veranstaltung sind noch keine Medaillen oder Top-3-Platzierungen vorhanden.'
       : isFinalMode
         ? 'Fuer diese Veranstaltung sind noch keine Finalergebnisse vorhanden.'
-        : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
+        : isRelayMode
+          ? 'Fuer diese Veranstaltung sind noch keine Staffelergebnisse vorhanden.'
+          : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
 
   const results =
     (
@@ -2045,6 +2052,17 @@ function broadcastAktuelleErgebnisseOeffnen(
         broadcastErgebnisHatInhalt
       )
       .filter(result => {
+        if (isRelayMode) {
+          return (
+            String(
+              result.result_type || ''
+            )
+              .trim()
+              .toLowerCase() ===
+            'relay'
+          );
+        }
+
         if (isFinalMode) {
           return broadcastIstFinalErgebnis(
             result
@@ -2571,12 +2589,21 @@ async function broadcastErgebnisAusgabeStarten() {
         result.id,
       title:
         [
-          result.discipline,
+          result.discipline ||
+            (
+              result.result_type === 'relay'
+                ? 'Staffel'
+                : ''
+            ),
           result.round
         ]
           .filter(Boolean)
           .join(' - ') ||
-        'Aktuelles Ergebnis',
+        (
+          result.result_type === 'relay'
+            ? 'Staffelergebnis'
+            : 'Aktuelles Ergebnis'
+        ),
       sport_id:
         competition.sport_id ||
         result.sport_id ||
@@ -3564,7 +3591,12 @@ async function renderBroadcastStudio() {
               onclick:
                 "broadcastAktuelleErgebnisseOeffnen('medals')"
             },
-            'Staffeln'
+            {
+              label: 'Staffeln',
+              enabled: true,
+              onclick:
+                "broadcastAktuelleErgebnisseOeffnen('relays')"
+            }
           ]
         )}
 
