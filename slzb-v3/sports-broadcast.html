@@ -1345,6 +1345,141 @@ function renderTeamScene(scene){
 }
 
 
+
+function broadcastTeamAthleteCount(){
+  return (
+    Array.isArray(teamScenes)
+      ?teamScenes.filter(scene =>
+          scene?.type==='athlete'
+        ).length
+      :0
+  );
+}
+
+
+function broadcastTeamAthleteDuration(){
+  const count=
+    broadcastTeamAthleteCount();
+
+  const reel=
+    broadcastVideoIstReel();
+
+  /*
+   * Große Teams laufen im Reel deutlich kompakter.
+   * Kleine Teams erhalten mehr Betrachtungszeit.
+   */
+  if(reel){
+    if(count>=31)return 1800;
+    if(count>=21)return 2300;
+    if(count>=13)return 3000;
+    if(count>=7)return 4000;
+    return 5000;
+  }
+
+  if(count>=31)return 3500;
+  if(count>=21)return 4000;
+  if(count>=13)return 5000;
+  if(count>=7)return 6000;
+
+  return 7000;
+}
+
+
+function broadcastTeamSceneDuration(scene){
+  if(!scene){
+    return broadcastVideoIstReel()
+      ?1800
+      :3500;
+  }
+
+  if(scene.type==='athlete'){
+    return broadcastTeamAthleteDuration();
+  }
+
+  if(scene.type==='intro'){
+    return broadcastVideoIstReel()
+      ?2500
+      :4500;
+  }
+
+  if(scene.type==='summary'){
+    return broadcastVideoIstReel()
+      ?2500
+      :4500;
+  }
+
+  /*
+   * Tagesprogramm und andere sequenzielle Szenen
+   * bleiben mit der bisherigen Standarddauer lesbar.
+   */
+  return D;
+}
+
+
+function broadcastTeamTotalDuration(){
+  if(
+    !Array.isArray(teamScenes) ||
+    !teamScenes.length
+  ){
+    return 9000;
+  }
+
+  return teamScenes.reduce(
+    (sum,scene)=>
+      sum+
+      broadcastTeamSceneDuration(scene),
+    0
+  );
+}
+
+
+function broadcastTeamWiedergabeStoppen(){
+  if(window._sceneTimer){
+    clearTimeout(
+      window._sceneTimer
+    );
+
+    clearInterval(
+      window._sceneTimer
+    );
+
+    window._sceneTimer=null;
+  }
+}
+
+
+function broadcastTeamNaechsteSzenePlanen(){
+  broadcastTeamWiedergabeStoppen();
+
+  if(
+    !Array.isArray(teamScenes) ||
+    teamScenes.length<=1
+  ){
+    return;
+  }
+
+  const currentScene=
+    teamScenes[teamSceneIndex]||
+    teamScenes[0];
+
+  const delay=
+    broadcastTeamSceneDuration(
+      currentScene
+    );
+
+  window._sceneTimer=
+    setTimeout(
+      nextTeamScene,
+      delay
+    );
+}
+
+
+function broadcastTeamWiedergabeStarten(){
+  broadcastTeamNaechsteSzenePlanen();
+}
+
+
 function nextTeamScene(){
   if(!teamScenes.length)return;
 
@@ -1360,6 +1495,12 @@ function nextTeamScene(){
     renderTeamScene(
       teamScenes[teamSceneIndex]
     );
+
+    /*
+     * Erst nach dem Rendern die Dauer der neu
+     * sichtbaren Szene planen.
+     */
+    broadcastTeamNaechsteSzenePlanen();
   },480);
 
   setTimeout(
@@ -1367,7 +1508,6 @@ function nextTeamScene(){
     1050
   );
 }
-
 
 async function loadTargetTeamMode(){
   const competitionId=
@@ -1565,11 +1705,7 @@ async function loadTargetTeamMode(){
     );
   }
 
-  window._sceneTimer=
-    setInterval(
-      nextTeamScene,
-      D
-    );
+  broadcastTeamWiedergabeStarten();
 }
 
 
@@ -1650,11 +1786,7 @@ function loadBroadcastManifestMode(){
       clearInterval(window._sceneTimer);
     }
 
-    window._sceneTimer=
-      setInterval(
-        nextTeamScene,
-        D
-      );
+    broadcastTeamWiedergabeStarten();
 
     return;
   }
@@ -1776,11 +1908,7 @@ function loadBroadcastManifestMode(){
     );
   }
 
-  window._sceneTimer=
-    setInterval(
-      nextTeamScene,
-      D
-    );
+  broadcastTeamWiedergabeStarten();
 }
 
 
@@ -2330,10 +2458,14 @@ function broadcastVideoStatus(text){
 }
 
 
+
 function broadcastVideoExportDauer(){
   /*
-   * Teammanifest: jede Szene genau einmal.
-   * Eine Szene bzw. Ergebnis/Athlet: ca. 9 Sekunden.
+   * Team-, Programm- und Manifest-Ausgaben:
+   * Summe der tatsächlich verwendeten Szenendauern.
+   *
+   * Einzelansichten:
+   * weiterhin ungefähr neun Sekunden.
    */
   if(
     Array.isArray(teamScenes) &&
@@ -2341,13 +2473,12 @@ function broadcastVideoExportDauer(){
   ){
     return Math.max(
       9000,
-      teamScenes.length*D
+      broadcastTeamTotalDuration()
     );
   }
 
   return 9000;
 }
-
 
 function broadcastVideoDateiname(extension){
   const competitionName=
@@ -2525,6 +2656,7 @@ function broadcastVideoTeamZuruecksetzen(){
 }
 
 
+
 function broadcastVideoTeamEinmalStarten(){
   if(
     !Array.isArray(teamScenes) ||
@@ -2535,38 +2667,54 @@ function broadcastVideoTeamEinmalStarten(){
 
   let nextIndex=1;
 
-  broadcastVideoSceneTimer=
-    setInterval(function(){
-      if(nextIndex>=teamScenes.length){
-        clearInterval(
-          broadcastVideoSceneTimer
-        );
+  function scheduleNext(){
+    if(nextIndex>=teamScenes.length){
+      broadcastVideoSceneTimer=null;
+      return;
+    }
 
-        broadcastVideoSceneTimer=null;
-        return;
-      }
+    const currentIndex=
+      Math.max(
+        0,
+        nextIndex-1
+      );
 
-      wipe.classList.remove('go');
-      void wipe.offsetWidth;
-      wipe.classList.add('go');
+    const currentScene=
+      teamScenes[currentIndex]||
+      teamScenes[0];
 
-      setTimeout(function(){
-        teamSceneIndex=nextIndex;
+    const delay=
+      broadcastTeamSceneDuration(
+        currentScene
+      );
 
-        renderTeamScene(
-          teamScenes[nextIndex]
-        );
-
-        nextIndex++;
-      },480);
-
+    broadcastVideoSceneTimer=
       setTimeout(function(){
         wipe.classList.remove('go');
-      },1050);
+        void wipe.offsetWidth;
+        wipe.classList.add('go');
 
-    },D);
+        setTimeout(function(){
+          teamSceneIndex=
+            nextIndex;
+
+          renderTeamScene(
+            teamScenes[nextIndex]
+          );
+
+          nextIndex++;
+          scheduleNext();
+        },480);
+
+        setTimeout(function(){
+          wipe.classList.remove('go');
+        },1050);
+
+      },delay);
+  }
+
+  scheduleNext();
 }
-
 
 function broadcastVideoAufraeumen(){
   if(broadcastVideoStopTimer){
@@ -2577,9 +2725,14 @@ function broadcastVideoAufraeumen(){
   }
 
   if(broadcastVideoSceneTimer){
+    clearTimeout(
+      broadcastVideoSceneTimer
+    );
+
     clearInterval(
       broadcastVideoSceneTimer
     );
+
     broadcastVideoSceneTimer=null;
   }
 
@@ -2988,6 +3141,30 @@ async function broadcastVideoExportStarten(){
 
     const duration=
       broadcastVideoExportDauer();
+
+    console.info(
+      '[Broadcast Timing]',
+      {
+        format:
+          broadcastVideoIstReel()
+            ?'reel'
+            :'screen',
+
+        athleteCount:
+          broadcastTeamAthleteCount(),
+
+        sceneCount:
+          Array.isArray(teamScenes)
+            ?teamScenes.length
+            :0,
+
+        athleteDuration:
+          broadcastTeamAthleteDuration(),
+
+        totalDuration:
+          duration
+      }
+    );
 
     /*
      * 900 ms Auslaufzeit nach der letzten Szene.
