@@ -1452,6 +1452,405 @@ function broadcastVideoMimeType(){
 }
 
 
+
+let broadcastFfmpegInstance=null;
+let broadcastFfmpegScriptsPromise=null;
+
+
+function broadcastScriptLaden(src){
+  return new Promise(function(resolve,reject){
+    const selector=
+      'script[data-broadcast-src="'+
+      src+
+      '"]';
+
+    const existing=
+      document.querySelector(selector);
+
+    if(existing){
+      if(existing.dataset.loaded==='true'){
+        resolve();
+        return;
+      }
+
+      existing.addEventListener(
+        'load',
+        function(){
+          resolve();
+        },
+        {
+          once:true
+        }
+      );
+
+      existing.addEventListener(
+        'error',
+        function(){
+          reject(
+            new Error(
+              'Script konnte nicht geladen werden: '+
+              src
+            )
+          );
+        },
+        {
+          once:true
+        }
+      );
+
+      return;
+    }
+
+    const script=
+      document.createElement('script');
+
+    script.src=src;
+    script.async=true;
+    script.dataset.broadcastSrc=src;
+
+    script.addEventListener(
+      'load',
+      function(){
+        script.dataset.loaded='true';
+        resolve();
+      },
+      {
+        once:true
+      }
+    );
+
+    script.addEventListener(
+      'error',
+      function(){
+        reject(
+          new Error(
+            'Script konnte nicht geladen werden: '+
+            src
+          )
+        );
+      },
+      {
+        once:true
+      }
+    );
+
+    document.head.appendChild(script);
+  });
+}
+
+
+async function broadcastFfmpegScriptsLaden(){
+  if(!broadcastFfmpegScriptsPromise){
+    broadcastFfmpegScriptsPromise=
+      Promise.all([
+        broadcastScriptLaden(
+          'vendor/ffmpeg/ffmpeg.js'
+        )
+      ]);
+  }
+
+  await broadcastFfmpegScriptsPromise;
+
+  if(
+    !window.FFmpegWASM ||
+    !window.FFmpegWASM.FFmpeg
+  ){
+    throw new Error(
+      'Die FFmpeg-Bibliothek wurde nicht korrekt geladen.'
+    );
+  }
+}
+
+
+async function broadcastFfmpegLaden(){
+  await broadcastFfmpegScriptsLaden();
+
+  if(broadcastFfmpegInstance){
+    return broadcastFfmpegInstance;
+  }
+
+  const ffmpeg=
+    new window.FFmpegWASM.FFmpeg();
+
+  ffmpeg.on(
+    'log',
+    function(event){
+      if(event && event.message){
+        console.debug(
+          '[FFmpeg]',
+          event.message
+        );
+      }
+    }
+  );
+
+  ffmpeg.on(
+    'progress',
+    function(event){
+      const value=
+        Number(
+          event && event.progress
+            ?event.progress
+            :0
+        );
+
+      const progress=
+        Math.max(
+          0,
+          Math.min(
+            1,
+            value
+          )
+        );
+
+      broadcastVideoStatus(
+        'MP4 wird erstellt · '+
+        Math.round(progress*100)+
+        ' %'
+      );
+    }
+  );
+
+  broadcastVideoStatus(
+    'Videokonverter wird geladen ...'
+  );
+
+  await ffmpeg.load({
+    coreURL:
+      new URL(
+        'vendor/ffmpeg/ffmpeg-core.js',
+        window.location.href
+      ).href,
+
+    wasmURL:
+      new URL(
+        'vendor/ffmpeg/ffmpeg-core.wasm',
+        window.location.href
+      ).href
+  });
+
+  broadcastFfmpegInstance=
+    ffmpeg;
+
+  return ffmpeg;
+}
+
+
+async function broadcastFfmpegDateiLoeschen(
+  ffmpeg,
+  fileName
+){
+  try{
+    await ffmpeg.deleteFile(
+      fileName
+    );
+  }catch(error){
+    /*
+     * Die Datei existiert bei der ersten Nutzung
+     * normalerweise noch nicht.
+     */
+  }
+}
+
+
+async function broadcastVideoMp4Konvertieren(
+  sourceBlob
+){
+  const ffmpeg=
+    await broadcastFfmpegLaden();
+
+  const inputName=
+    'broadcast-input.webm';
+
+  const outputName=
+    'broadcast-output.mp4';
+
+  await broadcastFfmpegDateiLoeschen(
+    ffmpeg,
+    inputName
+  );
+
+  await broadcastFfmpegDateiLoeschen(
+    ffmpeg,
+    outputName
+  );
+
+  broadcastVideoStatus(
+    'WebM wird lokal in MP4 umgewandelt ...'
+  );
+
+  const inputData=
+    new Uint8Array(
+      await sourceBlob.arrayBuffer()
+    );
+
+  await ffmpeg.writeFile(
+    inputName,
+    inputData
+  );
+
+  let exitCode=-1;
+
+  try{
+    exitCode=
+      await ffmpeg.exec([
+        '-i',
+        inputName,
+
+        '-an',
+
+        '-c:v',
+        'libx264',
+
+        '-preset',
+        'veryfast',
+
+        '-crf',
+        '22',
+
+        '-pix_fmt',
+        'yuv420p',
+
+        '-movflags',
+        '+faststart',
+
+        outputName
+      ]);
+
+  }catch(h264Error){
+    console.warn(
+      '[Videoexport] H.264-Konvertierung fehlgeschlagen. MPEG-4-Fallback wird versucht.',
+      h264Error
+    );
+
+    await broadcastFfmpegDateiLoeschen(
+      ffmpeg,
+      outputName
+    );
+
+    exitCode=
+      await ffmpeg.exec([
+        '-i',
+        inputName,
+
+        '-an',
+
+        '-c:v',
+        'mpeg4',
+
+        '-q:v',
+        '4',
+
+        '-pix_fmt',
+        'yuv420p',
+
+        '-movflags',
+        '+faststart',
+
+        outputName
+      ]);
+  }
+
+  if(exitCode!==0){
+    throw new Error(
+      'FFmpeg wurde mit Fehlercode '+
+      exitCode+
+      ' beendet.'
+    );
+  }
+
+  const outputData=
+    await ffmpeg.readFile(
+      outputName
+    );
+
+  if(
+    !outputData ||
+    !outputData.byteLength
+  ){
+    throw new Error(
+      'Die erzeugte MP4-Datei ist leer.'
+    );
+  }
+
+  /*
+   * Eine neue Uint8Array-Kopie verhindert Probleme,
+   * wenn der FFmpeg-Dateipuffer intern wiederverwendet wird.
+   */
+  const mp4Bytes=
+    new Uint8Array(
+      outputData.byteLength
+    );
+
+  mp4Bytes.set(
+    outputData
+  );
+
+  const mp4Blob=
+    new Blob(
+      [mp4Bytes],
+      {
+        type:'video/mp4'
+      }
+    );
+
+  await broadcastFfmpegDateiLoeschen(
+    ffmpeg,
+    inputName
+  );
+
+  await broadcastFfmpegDateiLoeschen(
+    ffmpeg,
+    outputName
+  );
+
+  return mp4Blob;
+}
+
+
+function broadcastVideoDownload(
+  blob,
+  extension
+){
+  if(
+    !blob ||
+    !blob.size
+  ){
+    throw new Error(
+      'Die Videodatei enthaelt keine Daten.'
+    );
+  }
+
+  const url=
+    URL.createObjectURL(blob);
+
+  const link=
+    document.createElement('a');
+
+  link.href=url;
+
+  link.download=
+    broadcastVideoDateiname(
+      extension
+    );
+
+  document.body.appendChild(
+    link
+  );
+
+  link.click();
+  link.remove();
+
+  setTimeout(
+    function(){
+      URL.revokeObjectURL(
+        url
+      );
+    },
+    30000
+  );
+}
+
 function broadcastVideoExtension(type){
   return String(type||'')
     .toLowerCase()
@@ -1547,7 +1946,9 @@ function broadcastVideoExportOberflaeche(){
       'Videoexport'+
     '</div>'+
     '<div class="broadcast-video-export-info">'+
-      'Nimmt diesen Broadcast einmal vollständig auf. '+
+      'Exportiert diesen Broadcast als MP4. '+
+      'Falls der Browser nur WebM aufnehmen kann, '+
+      'wird die Aufnahme lokal in MP4 umgewandelt. '+
       'Im Browserdialog bitte diesen Tab auswählen.'+
     '</div>'+
     '<div '+
@@ -1847,13 +2248,16 @@ async function broadcastVideoExportStarten(){
 
     broadcastVideoRecorder.addEventListener(
       'stop',
-      function(){
+      async function(){
         const actualType=
-          broadcastVideoRecorder?.mimeType||
-          mimeType||
+          (
+            broadcastVideoRecorder &&
+            broadcastVideoRecorder.mimeType
+          ) ||
+          mimeType ||
           'video/webm';
 
-        const blob=
+        const sourceBlob=
           new Blob(
             broadcastVideoChunks,
             {
@@ -1861,47 +2265,86 @@ async function broadcastVideoExportStarten(){
             }
           );
 
-        if(!blob.size){
+        if(!sourceBlob.size){
           broadcastVideoStatus(
-            'Die Aufnahme enthält keine Videodaten.'
+            'Die Aufnahme enthaelt keine Videodaten.'
           );
 
           broadcastVideoAufraeumen();
           return;
         }
 
-        const extension=
-          broadcastVideoExtension(
-            actualType
+        try{
+          const directMp4=
+            String(actualType)
+              .toLowerCase()
+              .includes('mp4');
+
+          if(directMp4){
+            broadcastVideoDownload(
+              sourceBlob,
+              'mp4'
+            );
+
+            broadcastVideoStatus(
+              'MP4-Video wurde heruntergeladen.'
+            );
+
+          }else{
+            broadcastVideoStatus(
+              'Aufnahme abgeschlossen. MP4 wird vorbereitet ...'
+            );
+
+            try{
+              const mp4Blob=
+                await broadcastVideoMp4Konvertieren(
+                  sourceBlob
+                );
+
+              broadcastVideoDownload(
+                mp4Blob,
+                'mp4'
+              );
+
+              broadcastVideoStatus(
+                'MP4-Video wurde heruntergeladen.'
+              );
+
+            }catch(conversionError){
+              console.error(
+                '[Videoexport MP4]',
+                conversionError
+              );
+
+              broadcastVideoDownload(
+                sourceBlob,
+                'webm'
+              );
+
+              broadcastVideoStatus(
+                'Die MP4-Konvertierung ist fehlgeschlagen. '+
+                'Die WebM-Originaldatei wurde heruntergeladen.'
+              );
+            }
+          }
+
+        }catch(downloadError){
+          console.error(
+            '[Videoexport Download]',
+            downloadError
           );
 
-        const url=
-          URL.createObjectURL(blob);
-
-        const link=
-          document.createElement('a');
-
-        link.href=url;
-        link.download=
-          broadcastVideoDateiname(
-            extension
+          broadcastVideoStatus(
+            (
+              downloadError &&
+              downloadError.message
+            ) ||
+            'Video konnte nicht heruntergeladen werden.'
           );
 
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        setTimeout(function(){
-          URL.revokeObjectURL(url);
-        },30000);
-
-        broadcastVideoStatus(
-          'Video wurde heruntergeladen ('+
-          extension.toUpperCase()+
-          ').'
-        );
-
-        broadcastVideoAufraeumen();
+        }finally{
+          broadcastVideoAufraeumen();
+        }
       },
       {
         once:true
