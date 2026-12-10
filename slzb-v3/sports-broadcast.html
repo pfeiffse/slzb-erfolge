@@ -1120,6 +1120,19 @@ async function loadTargetAthleteMode(){
 let teamScenes=[];
 let teamSceneIndex=0;
 
+
+function broadcastPositiveCount(
+  value
+){
+  const count=
+    Number(value || 0);
+
+  return Number.isFinite(count) &&
+    count>0
+      ?count
+      :0;
+}
+
 function renderTeamIntro(
   competition,
   athletes,
@@ -1153,7 +1166,9 @@ function renderTeamIntro(
           </div>
 
           <div class="detail">
-            ${results.length} Ergebnisse / Starts
+            ${broadcastPositiveCount(results.length)
+        ?broadcastPositiveCount(results.length)+' Ergebnisse'
+        :''} / Starts
           </div>
 
           ${relayCount
@@ -1216,7 +1231,9 @@ function renderTeamSummary(
           </div>
 
           <div class="detail result">
-            ${results.length} Ergebnisse
+            ${broadcastPositiveCount(results.length)
+        ?broadcastPositiveCount(results.length)+' Ergebnisse'
+        :''}
           </div>
 
           ${medals.length
