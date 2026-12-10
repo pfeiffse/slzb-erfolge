@@ -366,6 +366,79 @@ body[data-reel-export="true"]{
   overflow:hidden;
   background:#020b18;
 }
+
+
+.program-label{
+  margin-bottom:12px;
+  color:#78d5ff;
+  font-size:clamp(15px,1.25vw,23px);
+  font-weight:900;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+
+.program-time{
+  display:inline-block;
+  margin-bottom:16px;
+  padding:8px 15px;
+  border-left:6px solid #78d5ff;
+  background:rgba(3,58,114,.82);
+  color:#fff;
+  font-size:clamp(30px,4vw,72px);
+  font-weight:950;
+}
+
+.program-number{
+  display:inline-block;
+  margin-left:12px;
+  padding:7px 12px;
+  background:#dfb84d;
+  color:#03152d;
+  font-size:clamp(17px,1.6vw,28px);
+  font-weight:950;
+}
+
+.program-progress{
+  position:absolute;
+  left:5vw;
+  right:5vw;
+  bottom:3vh;
+  z-index:7;
+  height:5px;
+  overflow:hidden;
+  background:rgba(255,255,255,.18);
+}
+
+.program-progress span{
+  display:block;
+  height:100%;
+  background:#78d5ff;
+}
+
+body[data-broadcast-format="story"] .program-time{
+  display:block;
+  width:fit-content;
+  padding:12px 18px;
+  font-size:clamp(50px,9vw,110px);
+}
+
+body[data-broadcast-format="story"] .program-number{
+  display:block;
+  width:fit-content;
+  margin:10px 0 0;
+  font-size:clamp(22px,3.5vw,40px);
+}
+
+body[data-broadcast-format="story"] .program-label{
+  font-size:clamp(18px,2.8vw,32px);
+}
+
+body[data-broadcast-format="story"] .program-progress{
+  left:7.5vw;
+  right:7.5vw;
+  bottom:7vh;
+  height:8px;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -1150,6 +1223,94 @@ function renderTeamSummary(
 }
 
 
+
+function renderProgramEntry(scene){
+  const entry=scene.entry||{};
+  const competition=scene.competition||{};
+  const imageUrl=String(entry.bild_url||'');
+
+  const label=
+    scene.programMode==='starts'
+      ?'Starts & Strecken'
+      :'Tagesprogramm';
+
+  const headline=
+    [entry.discipline,entry.round]
+      .filter(Boolean)
+      .join(' · ')||
+    'Start';
+
+  const meta=[
+    entry.athlete_name,
+    entry.date_label,
+    competition.location
+  ].filter(Boolean);
+
+  let html=
+    '<section class="scene program-scene">';
+
+  if(imageUrl){
+    html+=
+      '<img class="photo" src="'+
+      esc(imageUrl)+
+      '" alt="">';
+  }
+
+  html+=
+    '<div class="scrim"></div>'+
+    '<div class="grid"></div>'+
+    '<div class="content">'+
+      '<div class="program-label">'+
+        esc(label)+
+      '</div>'+
+      '<div>'+
+        '<span class="program-time">'+
+          esc(entry.time_label||'Zeit offen')+
+        '</span>';
+
+  if(entry.start_number){
+    html+=
+      '<span class="program-number">'+
+        'Startnr. '+
+        esc(entry.start_number)+
+      '</span>';
+  }
+
+  html+=
+      '</div>'+
+      '<h1 class="headline">'+
+        esc(headline)+
+      '</h1>'+
+      '<div class="details">'+
+        meta.map(function(item){
+          return '<div class="detail">'+
+            esc(item)+
+          '</div>';
+        }).join('')+
+      '</div>';
+
+  if(entry.note){
+    html+=
+      '<div class="desc">'+
+        esc(entry.note)+
+      '</div>';
+  }
+
+  html+=
+    '</div>'+
+    '<div class="program-progress">'+
+      '<span style="width:'+
+        Math.round(
+          ((scene.index+1)/
+          Math.max(1,scene.total))*100
+        )+
+      '%"></span>'+
+    '</div>'+
+    '</section>';
+
+  root.innerHTML=html;
+}
+
 function renderTeamScene(scene){
   if(!scene)return;
 
@@ -1159,6 +1320,11 @@ function renderTeamScene(scene){
       scene.athletes,
       scene.results
     );
+    return;
+  }
+
+  if(scene.type==='program-entry'){
+    renderProgramEntry(scene);
     return;
   }
 
@@ -1448,6 +1614,50 @@ function loadBroadcastManifestMode(){
 
   const competition=
     manifest.competition||{};
+
+  if(manifest.mode==='program'){
+    const entries=
+      Array.isArray(manifest.entries)
+        ?manifest.entries
+        :[];
+
+    if(!entries.length){
+      throw Error(
+        'Das Manifest enthält keine Starts.'
+      );
+    }
+
+    document.body.dataset.broadcastFormat=
+      manifest.format||'events';
+
+    teamScenes=
+      entries.map(function(entry,index){
+        return {
+          type:'program-entry',
+          entry:entry,
+          competition:competition,
+          programMode:
+            manifest.programMode||'day',
+          index:index,
+          total:entries.length
+        };
+      });
+
+    teamSceneIndex=0;
+    renderTeamScene(teamScenes[0]);
+
+    if(window._sceneTimer){
+      clearInterval(window._sceneTimer);
+    }
+
+    window._sceneTimer=
+      setInterval(
+        nextTeamScene,
+        D
+      );
+
+    return;
+  }
 
   if(manifest.mode==='result'){
     const result=

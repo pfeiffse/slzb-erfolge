@@ -658,7 +658,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=videostop2&' +
+    'sports-broadcast.html?v=program3&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -2664,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=videostop2&' +
+    'sports-broadcast.html?v=program3&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -2673,6 +2673,201 @@ async function broadcastErgebnisAusgabeStarten() {
     '_blank',
     'noopener'
   );
+}
+
+function broadcastProgrammZeit(entry){
+  const raw=String(entry?.starts_at||'').trim();
+  if(!raw)return 'Zeit offen';
+  const date=new Date(raw);
+  if(Number.isNaN(date.getTime()))return raw;
+  return date.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+}
+
+function broadcastProgrammDatum(entry){
+  const raw=String(entry?.starts_at||'').trim();
+  if(!raw)return '';
+  const date=new Date(raw);
+  if(Number.isNaN(date.getTime()))return '';
+  return date.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+}
+
+function broadcastProgrammZeitwert(entry){
+  const value=new Date(entry?.starts_at||'').getTime();
+  return Number.isFinite(value)?value:Number.MAX_SAFE_INTEGER;
+}
+
+function broadcastProgrammIstAktiv(entry){
+  const status=String(entry?.status||'').trim().toLowerCase();
+  return !['abgesagt','cancelled','canceled','gestrichen','zurueckgezogen','zurückgezogen'].includes(status);
+}
+
+function broadcastProgrammProfilBild(profile){
+  if(profile?.bild_url)return profile.bild_url;
+  if(!profile?.storage_path)return '';
+  const config=window.SLZB_CONFIG||{};
+  const base=String(config.supabaseUrl||'').replace(/\/$/,'');
+  if(!base)return '';
+  const bucket=profile.storage_bucket||'achievement-media';
+  const path=String(profile.storage_path).split('/').map(encodeURIComponent).join('/');
+  return base+'/storage/v1/object/public/'+encodeURIComponent(bucket)+'/'+path;
+}
+
+async function broadcastProgrammDatenLaden(competition){
+  const results=await Promise.all([
+    Backend.client
+      .from('competition_entries')
+      .select('id,competition_id,athlete_profile_id,discipline,round,starts_at,start_number,status,notiz,created_at')
+      .eq('competition_id',competition.id)
+      .order('starts_at',{ascending:true,nullsFirst:false}),
+    Backend.client
+      .from('athleten_profile')
+      .select('id,name,sportart,klasse,kader,bild_url,storage_bucket,storage_path')
+      .order('name')
+  ]);
+  const entriesResult=results[0];
+  const profilesResult=results[1];
+  if(entriesResult.error)throw new Error('Starts konnten nicht geladen werden: '+entriesResult.error.message);
+  if(profilesResult.error)throw new Error('Profile konnten nicht geladen werden: '+profilesResult.error.message);
+  const profiles=new Map((profilesResult.data||[]).map(function(profile){
+    return [String(profile.id),profile];
+  }));
+  return (entriesResult.data||[])
+    .filter(broadcastProgrammIstAktiv)
+    .map(function(entry){
+      return Object.assign({},entry,{
+        profile:profiles.get(String(entry.athlete_profile_id||''))||null
+      });
+    });
+}
+
+function broadcastProgrammSortieren(entries,mode){
+  const copy=entries.slice();
+  if(mode==='starts'){
+    return copy.sort(function(a,b){
+      const byName=String(a.profile?.name||'').localeCompare(String(b.profile?.name||''),'de');
+      return byName||broadcastProgrammZeitwert(a)-broadcastProgrammZeitwert(b);
+    });
+  }
+  return copy.sort(function(a,b){
+    return broadcastProgrammZeitwert(a)-broadcastProgrammZeitwert(b);
+  });
+}
+
+async function broadcastProgrammOeffnen(mode='day'){
+  const competition=broadcastAktuelleCompetition();
+  if(!competition){
+    toast('Bitte zuerst eine Veranstaltung auswählen.','warning');
+    return;
+  }
+  let entries;
+  try{
+    entries=await broadcastProgrammDatenLaden(competition);
+  }catch(error){
+    console.error('[Broadcast Programm]',error);
+    toast(error.message||'Starts konnten nicht geladen werden.','danger');
+    return;
+  }
+  if(!entries.length){
+    toast('Für diese Veranstaltung sind noch keine Starts hinterlegt.','info');
+    return;
+  }
+  entries=broadcastProgrammSortieren(entries,mode);
+  document.getElementById('broadcast-program-modal')?.remove();
+  const overlay=document.createElement('div');
+  overlay.id='broadcast-program-modal';
+  overlay.className='modal-overlay active';
+  overlay._broadcastCompetition=competition;
+  overlay._broadcastEntries=entries;
+  overlay._broadcastProgramMode=mode;
+  const title=mode==='starts'?'Starts & Strecken':'Tagesprogramm';
+
+  const cards=entries.map(function(entry){
+    const person=entry.profile?.name||'Team / Start';
+    const discipline=[entry.discipline,entry.round].filter(Boolean).join(' · ')||'Start';
+    const number=entry.start_number?'<div class="text-xs text-muted" style="margin-top:3px">Startnummer: '+esc(entry.start_number)+'</div>':'';
+    return '<div class="card" style="display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:center;padding:12px">'+
+      '<div style="font-size:1.25rem;font-weight:900;color:#78d5ff">'+esc(broadcastProgrammZeit(entry))+'</div>'+
+      '<div><div style="font-weight:850">'+esc(person)+'</div>'+
+      '<div class="text-sm" style="margin-top:3px">'+esc(discipline)+'</div>'+number+'</div></div>';
+  }).join('');
+
+  overlay.innerHTML=
+    '<div class="modal" style="width:min(980px,95vw);max-width:980px;max-height:92vh;overflow:auto">'+
+      '<div class="modal-header">'+
+        '<div><div class="text-xs text-muted">'+esc(title)+'</div>'+
+        '<h2 style="margin:3px 0 0">'+esc(competition.name)+'</h2>'+
+        '<div class="text-sm text-muted" style="margin-top:4px">'+entries.length+' Starts</div></div>'+
+        '<button type="button" class="btn btn-ghost" id="broadcast-program-close">Schließen</button>'+
+      '</div>'+
+      '<div class="modal-body">'+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;max-height:52vh;overflow:auto">'+cards+'</div>'+
+        '<div class="form-group" style="margin-top:18px">'+
+          '<label for="broadcast-program-format">Ausgabeformat</label>'+
+          '<select id="broadcast-program-format" class="form-control">'+
+            '<option value="events">SLZB-Bildschirm · 16:9</option>'+
+            '<option value="story">Instagram Reel · 9:16 · 1080 × 1920</option>'+
+          '</select>'+
+        '</div>'+
+      '</div>'+
+      '<div class="modal-footer">'+
+        '<button type="button" class="btn btn-ghost" id="broadcast-program-cancel">Abbrechen</button>'+
+        '<button type="button" class="btn btn-primary" id="broadcast-program-start">Broadcast starten</button>'+
+      '</div>'+
+    '</div>';
+
+  document.body.appendChild(overlay);
+  overlay.querySelector('#broadcast-program-close')?.addEventListener('click',function(){overlay.remove();});
+  overlay.querySelector('#broadcast-program-cancel')?.addEventListener('click',function(){overlay.remove();});
+  overlay.querySelector('#broadcast-program-start')?.addEventListener('click',broadcastProgrammAusgabeStarten);
+}
+
+async function broadcastProgrammAusgabeStarten(){
+  const modal=document.getElementById('broadcast-program-modal');
+  const competition=modal?._broadcastCompetition||null;
+  const entries=modal?._broadcastEntries||[];
+  const mode=modal?._broadcastProgramMode||'day';
+  if(!competition||!entries.length)return;
+  const format=document.getElementById('broadcast-program-format')?.value||'events';
+  const channel=format==='events'?'events':'social';
+  const names=[...new Set(entries.map(function(entry){return entry.profile?.name||'';}).filter(Boolean))];
+  const usesPhoto=entries.some(function(entry){return Boolean(broadcastProgrammProfilBild(entry.profile));});
+  if(names.length&&typeof zeigeDatenschutzAusgabeSperre==='function'){
+    const allowed=await zeigeDatenschutzAusgabeSperre(names,channel,{requiresPhoto:usesPhoto});
+    if(!allowed)return;
+  }
+  const manifestId='slzb_broadcast_program_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);
+  const manifest={
+    version:1,
+    createdAt:new Date().toISOString(),
+    mode:'program',
+    programMode:mode,
+    format:format,
+    competition:{
+      id:competition.id,
+      name:competition.name||'',
+      location:competition.location||'',
+      starts_on:competition.starts_on||'',
+      ends_on:competition.ends_on||''
+    },
+    entries:entries.map(function(entry){
+      return {
+        id:entry.id,
+        athlete_name:entry.profile?.name||'Team / Start',
+        bild_url:broadcastProgrammProfilBild(entry.profile),
+        discipline:entry.discipline||'',
+        round:entry.round||'',
+        starts_at:entry.starts_at||'',
+        time_label:broadcastProgrammZeit(entry),
+        date_label:broadcastProgrammDatum(entry),
+        start_number:entry.start_number||'',
+        note:entry.notiz||''
+      };
+    })
+  };
+  localStorage.setItem(manifestId,JSON.stringify(manifest));
+  console.log('[Broadcast Programm] Manifest:',manifest);
+  const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
+  window.open('sports-broadcast.html?v=program3&'+params.toString(),'_blank','noopener');
 }
 
 function broadcastTeamVorstellenOeffnen() {
@@ -3465,7 +3660,7 @@ async function broadcastTeamAusgabeErzeugen() {
   );
 
   window.open(
-    'sports-broadcast.html?v=videostop2&' +
+    'sports-broadcast.html?v=program3&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -3571,7 +3766,12 @@ async function renderBroadcastStudio() {
               onclick:
                 'broadcastAthletVorstellenOeffnen()'
             },
-            'Starts & Strecken',
+            {
+              label: 'Starts & Strecken',
+              enabled: true,
+              onclick:
+                "broadcastProgrammOeffnen('starts')"
+            },
             'Countdown'
           ]
         )}
@@ -3580,7 +3780,12 @@ async function renderBroadcastStudio() {
           'Live / w?hrenddessen',
           'Aktuelle Entwicklungen aus der Veranstaltung darstellen.',
           [
-            'Tagesprogramm',
+            {
+              label: 'Tagesprogramm',
+              enabled: true,
+              onclick:
+                "broadcastProgrammOeffnen('day')"
+            },
             {
               label: 'Aktuelle Ergebnisse',
               enabled: true,
