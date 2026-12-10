@@ -24,6 +24,18 @@ body[data-broadcast-format="social"] .athlete-content{
 body[data-broadcast-format="events"] .athlete-content{
   max-width:1100px;
 }
+
+.athlete-section-label{
+  margin:0 0 10px;
+  font-size:clamp(13px,1.05vw,19px);
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.76);
+}
+.athlete-previous-wins{
+  margin-top:14px;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -50,9 +62,131 @@ function image(e){
 function athleteImage(a){if(a.bild_url)return a.bild_url;if(a.storage_path){const c=window.SLZB_CONFIG||{};return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/'+encodeURIComponent(a.storage_bucket||'achievement-media')+'/'+a.storage_path.split('/').map(encodeURIComponent).join('/')}return''}
 function shuffledAthletes(rows){return [...rows].sort(()=>Math.random()-.5)}
 function renderAthlete(a){
- const img=athleteImage(a),meta=[a.sportart,a.klasse,a.kader].filter(Boolean),wins=Array.isArray(a.letzte_erfolge)?a.letzte_erfolge.slice(0,3):[];
- root.innerHTML=`<section class="athlete-scene">${img?`<img class="athlete-photo" src="${esc(img)}">`:''}<div class="athlete-scrim"></div><div class="grid"></div><div class="athlete-content"><div class="athlete-kicker">Athlet im Fokus</div><h1 class="athlete-name">${esc(a.name)}</h1><div class="athlete-meta">${meta.map((x,j)=>`<span class="athlete-stat">${j===0?'<b>SPORT</b>':j===1?'<b>KLASSE</b>':'<b>VEREIN / KADER</b>'} ${esc(x)}</span>`).join('')}</div>${a.broadcast_text?`<div class="athlete-text">${esc(a.broadcast_text)}</div>`:''}${wins.length?`<div class="athlete-wins">${wins.map(w=>`<div class="athlete-win">${esc(w.title||'Erfolg')}<small>${[w.event_date,w.result_text,w.medal,w.placement?`${w.placement}. Platz`:null].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')}</div>`:''}</div></section>`;
+  const img=
+    athleteImage(a);
+
+  const meta=[
+    a.sportart
+      ?'<b>SPORT</b> '+esc(a.sportart)
+      :'',
+    a.klasse
+      ?'<b>KLASSE</b> '+esc(a.klasse)
+      :'',
+    a.kader
+      ?'<b>KADER</b> '+esc(a.kader)
+      :''
+  ].filter(Boolean);
+
+  const competitions=
+    Array.isArray(a.wettkaempfe)
+      ?a.wettkaempfe.slice(0,4)
+      :[];
+
+  const previousWins=
+    Array.isArray(a.letzte_erfolge)
+      ?a.letzte_erfolge.slice(0,3)
+      :[];
+
+  const competitionName=
+    a.competition_name||
+    a.broadcast_text||
+    'Teamvorstellung';
+
+  const competitionHtml=
+    competitions.length
+      ?`<div class="athlete-wins">
+          <div class="athlete-section-label">
+            WETTKÄMPFE BEI DIESER VERANSTALTUNG
+          </div>
+          ${competitions.map(item=>`
+            <div class="athlete-win">
+              ${esc(item.title||'Wettkampf')}
+              <small>
+                ${[
+                  item.round,
+                  item.result_text,
+                  item.medal,
+                  item.placement
+                    ?item.placement+'. Platz'
+                    :null
+                ]
+                  .filter(Boolean)
+                  .map(esc)
+                  .join(' &middot; ')}
+              </small>
+            </div>
+          `).join('')}
+        </div>`
+      :'';
+
+  const winsHtml=
+    previousWins.length
+      ?`<div class="athlete-wins athlete-previous-wins">
+          <div class="athlete-section-label">
+            LETZTE ERFOLGE
+          </div>
+          ${previousWins.map(item=>`
+            <div class="athlete-win">
+              ${esc(item.title||'Erfolg')}
+              <small>
+                ${[
+                  item.event_date,
+                  item.result_text,
+                  item.medal,
+                  item.placement
+                    ?item.placement+'. Platz'
+                    :null
+                ]
+                  .filter(Boolean)
+                  .map(esc)
+                  .join(' &middot; ')}
+              </small>
+            </div>
+          `).join('')}
+        </div>`
+      :'';
+
+  root.innerHTML=`
+    <section class="athlete-scene">
+      ${img
+        ?`<img
+            class="athlete-photo"
+            src="${esc(img)}"
+            alt=""
+          >`
+        :''
+      }
+
+      <div class="athlete-scrim"></div>
+      <div class="grid"></div>
+
+      <div class="athlete-content">
+        <div class="athlete-kicker">
+          ${esc(competitionName)}
+        </div>
+
+        <h1 class="athlete-name">
+          ${esc(a.name)}
+        </h1>
+
+        ${meta.length
+          ?`<div class="athlete-meta">
+              ${meta.map(value=>`
+                <span class="athlete-stat">
+                  ${value}
+                </span>
+              `).join('')}
+            </div>`
+          :''
+        }
+
+        ${competitionHtml}
+        ${winsHtml}
+      </div>
+    </section>
+  `;
 }
+
 function broadcastParam(name){
   return String(P.get(name)||'').trim();
 }
@@ -802,7 +936,7 @@ function loadBroadcastManifestMode(){
     manifest.format||'events';
 
   for(const athlete of athletes){
-    athlete.letzte_erfolge=
+    athlete.wettkaempfe=
       (
         Array.isArray(athlete.results)
           ?athlete.results
@@ -816,13 +950,11 @@ function loadBroadcastManifestMode(){
           event_date:
             result.event_date,
 
+          round:
+            result.round||'',
+
           result_text:
-            [
-              result.round,
-              result.result_text
-            ]
-              .filter(Boolean)
-              .join(' ? '),
+            result.result_text||'',
 
           medal:
             result.medal,
@@ -831,6 +963,16 @@ function loadBroadcastManifestMode(){
             result.placement
         }))
         .slice(0,4);
+
+    athlete.letzte_erfolge=
+      Array.isArray(
+        athlete.letzte_erfolge
+      )
+        ?athlete.letzte_erfolge
+        :[];
+
+    athlete.competition_name=
+      competition.name||'';
 
     athlete.broadcast_text=
       competition.name||'';

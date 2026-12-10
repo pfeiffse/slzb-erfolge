@@ -1205,6 +1205,64 @@ async function broadcastTeamAusgabeErzeugen() {
       .toString(36)
       .slice(2, 9);
 
+  const historicalAchievements =
+    new Map();
+
+  if (
+    typeof ladeErfolgeDesProfils ===
+    'function'
+  ) {
+    const historyRows =
+      await Promise.all(
+        participants.map(
+          async profile => {
+            const rows =
+              await ladeErfolgeDesProfils(
+                profile.id,
+                profile.name || ''
+              );
+
+            return [
+              String(profile.id),
+              Array.isArray(rows)
+                ?rows
+                :[]
+            ];
+          }
+        )
+      );
+
+    for (
+      const [profileId, rows]
+      of historyRows
+    ) {
+      historicalAchievements.set(
+        profileId,
+        rows
+      );
+    }
+  } else {
+    console.warn(
+      '[Broadcast Team] ' +
+      'ladeErfolgeDesProfils ist nicht verf?gbar.'
+    );
+  }
+
+  console.log(
+    '[Broadcast Team] historische Erfolge:',
+    {
+      athletes:
+        participants.length,
+      loaded:
+        [...historicalAchievements.values()]
+          .reduce(
+            (sum, rows) =>
+              sum + rows.length,
+            0
+          )
+    }
+  );
+
   const manifest = {
     version: 1,
 
@@ -1252,6 +1310,39 @@ async function broadcastTeamAusgabeErzeugen() {
 
         bild_url:
           profile.bild_url || '',
+
+        letzte_erfolge:
+          (
+            historicalAchievements.get(
+              String(profile.id)
+            ) || []
+          )
+            .filter(item =>
+              String(item.status || '')
+                .toLowerCase() !==
+              'abgelehnt'
+            )
+            .slice(0,3)
+            .map(item => ({
+              id:
+                item.id,
+
+              title:
+                item.title ||
+                'Sportlicher Erfolg',
+
+              event_date:
+                item.event_date || '',
+
+              result_text:
+                item.result_text || '',
+
+              placement:
+                item.placement || null,
+
+              medal:
+                item.medal || ''
+            })),
 
         results:
           broadcastProfilErgebnisse(
