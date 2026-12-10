@@ -3767,6 +3767,13 @@ async function renderBroadcastStudio() {
                 'broadcastAthletVorstellenOeffnen()'
             },
             {
+              label: 'Starts verwalten',
+              enabled: true,
+              onclick:
+                "startsVerwaltungOeffnen(" +
+                "broadcastAktuelleCompetition()?.id)"
+            },
+            {
               label: 'Starts & Strecken',
               enabled: true,
               onclick:
