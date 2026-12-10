@@ -54,6 +54,7 @@ async function ladeCompetitionVerwaltung() {
     achievementsResult,
     resultsResult,
     participantsResult,
+    competitionParticipantsResult,
     resultMediaResult,
     profilesResult
   ] = await Promise.all([
@@ -92,6 +93,14 @@ async function ladeCompetitionVerwaltung() {
       .order('position'),
 
     Backend.client
+      .from('competition_participants')
+      .select(
+        'id,competition_id,athlete_profile_id,' +
+        'status,klasse,kader,notiz,created_at'
+      )
+      .order('created_at'),
+
+    Backend.client
       .from('competition_result_media')
       .select(
         'id,result_id,storage_bucket,storage_path,' +
@@ -115,6 +124,7 @@ async function ladeCompetitionVerwaltung() {
     ['Meldungen', achievementsResult],
     ['Ergebnisse', resultsResult],
     ['Ergebnisteilnehmer', participantsResult],
+    ['Veranstaltungsteilnehmer', competitionParticipantsResult],
     ['Ergebnismedien', resultMediaResult],
     ['Athletenprofile', profilesResult]
   ];
@@ -210,6 +220,104 @@ async function ladeCompetitionVerwaltung() {
   }
 
 
+  const competitionParticipantsByCompetition =
+    new Map();
+
+  for (
+    const participant of
+    competitionParticipantsResult.data || []
+  ) {
+    const competitionId =
+      String(
+        participant.competition_id || ''
+      );
+
+    const profileId =
+      String(
+        participant.athlete_profile_id || ''
+      );
+
+    if (
+      !competitionId ||
+      !profileId
+    ) {
+      continue;
+    }
+
+    const status =
+      String(
+        participant.status || ''
+      )
+        .trim()
+        .toLowerCase();
+
+    if (
+      [
+        'abgemeldet',
+        'abgesagt',
+        'gestrichen',
+        'cancelled',
+        'canceled',
+        'zurueckgezogen',
+        'zurückgezogen'
+      ].includes(status)
+    ) {
+      continue;
+    }
+
+    const profile =
+      profileById.get(
+        participant.athlete_profile_id
+      ) || null;
+
+    if (!profile) {
+      continue;
+    }
+
+    if (
+      !competitionParticipantsByCompetition
+        .has(competitionId)
+    ) {
+      competitionParticipantsByCompetition
+        .set(
+          competitionId,
+          new Map()
+        );
+    }
+
+    competitionParticipantsByCompetition
+      .get(competitionId)
+      .set(
+        profileId,
+        {
+          ...profile,
+
+          /*
+           * Klassen-/Kaderwerte aus der konkreten
+           * Veranstaltung haben Vorrang, wenn vorhanden.
+           */
+          klasse:
+            participant.klasse ||
+            profile.klasse ||
+            '',
+
+          kader:
+            participant.kader ||
+            profile.kader ||
+            '',
+
+          competition_participant_status:
+            participant.status ||
+            'geplant',
+
+          competition_participant_note:
+            participant.notiz ||
+            ''
+        }
+      );
+  }
+
+
   const resultsByCompetition = new Map();
 
   for (const result of resultsResult.data || []) {
@@ -290,17 +398,42 @@ async function ladeCompetitionVerwaltung() {
       const results =
         resultsByCompetition.get(competition.id) || [];
 
-      const uniqueParticipants = new Map();
+      /*
+       * Primäre Quelle:
+       * explizite Veranstaltungsteilnehmer.
+       */
+      const uniqueParticipants =
+        new Map(
+          competitionParticipantsByCompetition
+            .get(
+              String(competition.id)
+            ) || []
+        );
 
+      /*
+       * Fallback/Ergänzung:
+       * Teilnehmer aus bereits vorhandenen Ergebnissen.
+       * Dadurch bleiben ältere Veranstaltungen kompatibel.
+       */
       for (const result of results) {
-        for (const participant of result.participants || []) {
-          const profile = participant.profile;
+        for (
+          const participant of
+          result.participants || []
+        ) {
+          const profile =
+            participant.profile;
 
-          if (!profile?.id) continue;
+          if (!profile?.id) {
+            continue;
+          }
 
-          if (!uniqueParticipants.has(profile.id)) {
+          if (
+            !uniqueParticipants.has(
+              String(profile.id)
+            )
+          ) {
             uniqueParticipants.set(
-              profile.id,
+              String(profile.id),
               profile
             );
           }
