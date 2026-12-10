@@ -543,6 +543,16 @@ async function loadTargetTeamMode(){
   const format=
     broadcastTargetFormat();
 
+  console.log(
+    '[Broadcast Team] competitionId:',
+    competitionId
+  );
+
+  console.log(
+    '[Broadcast Team] params:',
+    Object.fromEntries(P.entries())
+  );
+
   if(!competitionId){
     throw Error(
       'Veranstaltung fehlt.'
@@ -556,9 +566,7 @@ async function loadTargetTeamMode(){
         'id,name,location,starts_on,ends_on'
       )+
       '&id=eq.'+
-      encodeURIComponent(
-        competitionId
-      )+
+      competitionId+
       '&limit=1'
     );
 
@@ -582,9 +590,7 @@ async function loadTargetTeamMode(){
         'result_text,placement,medal'
       )+
       '&competition_id=eq.'+
-      encodeURIComponent(
-        competitionId
-      )+
+      competitionId+
       '&order=event_date.asc'
     );
 
