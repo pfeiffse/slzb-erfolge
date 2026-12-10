@@ -54,9 +54,46 @@ async function api(path,params=''){
  return r.json();
 }
 function image(e){
- const path=e.achievement_media?.[0]?.storage_path;if(!path)return'';
- const c=window.SLZB_CONFIG||{};
- return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/achievement-media/'+path.split('/').map(encodeURIComponent).join('/');
+  /*
+   * 1. Direktes Wettkampfbild
+   * 2. Profilbild-Fallback aus dem Manifest
+   * 3. Kein Bild
+   */
+  const mediaPath=
+    e?.achievement_media?.[0]
+      ?.storage_path||
+    '';
+
+  if(mediaPath){
+    const c=
+      window.SLZB_CONFIG||{};
+
+    return (
+      String(c.supabaseUrl||'')
+        .replace(/\/$/,'')+
+      '/storage/v1/object/public/achievement-media/'+
+      String(mediaPath)
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/')
+    );
+  }
+
+  if(e?.bild_url){
+    return String(
+      e.bild_url
+    );
+  }
+
+  const participantImage=
+    e?.participant_images?.find(
+      item=>item?.bild_url
+    )?.bild_url||
+    '';
+
+  return String(
+    participantImage
+  );
 }
 
 function athleteImage(a){if(a.bild_url)return a.bild_url;if(a.storage_path){const c=window.SLZB_CONFIG||{};return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/'+encodeURIComponent(a.storage_bucket||'achievement-media')+'/'+a.storage_path.split('/').map(encodeURIComponent).join('/')}return''}

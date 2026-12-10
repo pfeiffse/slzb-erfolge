@@ -713,6 +713,133 @@ function broadcastErgebnisTeilnehmerNamen(
 }
 
 
+
+function broadcastErgebnisTeilnehmerProfile(
+  result,
+  competition
+) {
+  const profiles = [];
+  const usedIds = new Set();
+
+  function addProfile(profile) {
+    if (!profile) {
+      return;
+    }
+
+    const id =
+      String(profile.id || '');
+
+    const key =
+      id ||
+      String(profile.name || '');
+
+    if (
+      !key ||
+      usedIds.has(key)
+    ) {
+      return;
+    }
+
+    usedIds.add(key);
+
+    profiles.push({
+      id:
+        profile.id || '',
+      name:
+        profile.name || '',
+      bild_url:
+        profile.bild_url || '',
+      storage_bucket:
+        profile.storage_bucket || '',
+      storage_path:
+        profile.storage_path || ''
+    });
+  }
+
+  if (result?.athlete_profile_id) {
+    addProfile(
+      broadcastProfilNachId(
+        competition,
+        result.athlete_profile_id
+      )
+    );
+  }
+
+  for (
+    const participant of
+    result?.participants || []
+  ) {
+    const embeddedProfile =
+      participant.profile || null;
+
+    if (embeddedProfile) {
+      addProfile(
+        embeddedProfile
+      );
+      continue;
+    }
+
+    const profileId =
+      participant.athlete_profile_id ||
+      participant.profile_id ||
+      '';
+
+    if (profileId) {
+      addProfile(
+        broadcastProfilNachId(
+          competition,
+          profileId
+        )
+      );
+    }
+  }
+
+  return profiles;
+}
+
+
+function broadcastProfilBildUrl(profile) {
+  if (profile?.bild_url) {
+    return profile.bild_url;
+  }
+
+  if (
+    !profile?.storage_path
+  ) {
+    return '';
+  }
+
+  const config =
+    window.SLZB_CONFIG || {};
+
+  const base =
+    String(
+      config.supabaseUrl || ''
+    ).replace(/\/$/, '');
+
+  if (!base) {
+    return '';
+  }
+
+  const bucket =
+    profile.storage_bucket ||
+    'achievement-media';
+
+  const encodedPath =
+    String(profile.storage_path)
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+
+  return (
+    base +
+    '/storage/v1/object/public/' +
+    encodeURIComponent(bucket) +
+    '/' +
+    encodedPath
+  );
+}
+
 function broadcastErgebnisHatInhalt(
   result
 ) {
@@ -977,6 +1104,20 @@ function broadcastErgebnisVorschauAktualisieren() {
       result
     );
 
+  const previewProfiles =
+    broadcastErgebnisTeilnehmerProfile(
+      result,
+      competition
+    );
+
+  const previewImage =
+    previewProfiles
+      .map(
+        broadcastProfilBildUrl
+      )
+      .find(Boolean) ||
+    '';
+
   const place = [
     result.medal,
     result.placement
@@ -988,7 +1129,49 @@ function broadcastErgebnisVorschauAktualisieren() {
 
   target.innerHTML = `
     <div
-      style="padding:20px;border-radius:14px;background:linear-gradient(135deg,#03152d,#063a72);color:#fff">
+      style="
+        position:relative;
+        min-height:320px;
+        padding:20px;
+        border-radius:14px;
+        overflow:hidden;
+        background:
+          linear-gradient(
+            90deg,
+            rgba(3,21,45,.97),
+            rgba(6,58,114,.72)
+          );
+        color:#fff">
+
+      ${previewImage
+        ?`<img
+            src="${esc(previewImage)}"
+            alt=""
+            style="
+              position:absolute;
+              inset:0;
+              width:100%;
+              height:100%;
+              object-fit:cover;
+              object-position:center 20%;
+              opacity:.52">
+          <div
+            style="
+              position:absolute;
+              inset:0;
+              background:
+                linear-gradient(
+                  90deg,
+                  rgba(3,21,45,.98) 0%,
+                  rgba(3,21,45,.80) 52%,
+                  rgba(3,21,45,.18) 100%
+                )">
+          </div>`
+        :''
+      }
+
+      <div
+        style="position:relative;z-index:1">
 
       <div
         style="font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#78d5ff">
@@ -1030,6 +1213,7 @@ function broadcastErgebnisVorschauAktualisieren() {
           </div>`
         :''
       }
+      </div>
     </div>
   `;
 }
@@ -1057,6 +1241,32 @@ async function broadcastErgebnisAusgabeStarten() {
       result
     );
 
+  const participantProfiles =
+    broadcastErgebnisTeilnehmerProfile(
+      result,
+      competition
+    );
+
+  const participantImages =
+    participantProfiles
+      .map(profile => ({
+        id:
+          profile.id,
+        name:
+          profile.name,
+        bild_url:
+          broadcastProfilBildUrl(
+            profile
+          )
+      }))
+      .filter(item =>
+        Boolean(item.bild_url)
+      );
+
+  const primaryProfileImage =
+    participantImages[0]?.bild_url ||
+    '';
+
   const format =
     document.getElementById(
       'broadcast-result-format'
@@ -1077,7 +1287,8 @@ async function broadcastErgebnisAusgabeStarten() {
         names,
         channel,
         {
-          requiresPhoto: false
+          requiresPhoto:
+            participantImages.length > 0
         }
       );
 
@@ -1151,7 +1362,23 @@ async function broadcastErgebnisAusgabeStarten() {
           .join(' - '),
       achievement_participants:
         participants,
-      achievement_media: []
+      /*
+       * Ein direkt am Ergebnis hinterlegtes Wettkampfbild
+       * hat Vorrang. Fehlt es, verwendet der Player das
+       * erste freigegebene Profilbild.
+       */
+      achievement_media:
+        Array.isArray(
+          result.achievement_media
+        )
+          ?result.achievement_media
+          :[],
+
+      bild_url:
+        primaryProfileImage,
+
+      participant_images:
+        participantImages
     }
   };
 
