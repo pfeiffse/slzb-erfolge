@@ -2645,8 +2645,16 @@ function broadcastVideoFertigenDownloadAnzeigen(
   button.rel=
     'noopener';
 
+  const extension=
+    String(filename || '')
+      .split('.')
+      .pop()
+      .toUpperCase();
+
   button.textContent=
-    'Fertiges Video herunterladen';
+    extension
+      ?extension+'-Video herunterladen'
+      :'Fertiges Video herunterladen';
 
   button.addEventListener(
     'click',
@@ -3748,12 +3756,55 @@ async function broadcastVideoExportStarten(){
 
         if(!sourceBlob.size){
           broadcastVideoStatus(
-            'Die Aufnahme enthaelt keine Videodaten.'
+            'Die Aufnahme enthält keine Videodaten.'
           );
 
           broadcastVideoAufraeumen();
           return;
         }
+
+        /*
+         * Die Recorder-Originaldatei sofort bereitstellen.
+         * Dadurch gibt es bereits vor der möglicherweise
+         * längeren MP4-Konvertierung einen sicheren Download.
+         */
+        const originalExtension=
+          broadcastVideoExtension(
+            actualType
+          );
+
+        const originalFilename=
+          broadcastVideoDateiname(
+            originalExtension
+          );
+
+        broadcastVideoFertigenDownloadAnzeigen(
+          sourceBlob,
+          originalFilename
+        );
+
+        broadcastVideoStatus(
+          originalExtension==='mp4'
+            ?'Video ist fertig und kann heruntergeladen werden.'
+            :'WebM-Original ist fertig. MP4 wird zusätzlich vorbereitet ...'
+        );
+
+        console.info(
+          '[Videoexport] Originaldatei ist verfügbar:',
+          {
+            filename:
+              originalFilename,
+
+            type:
+              sourceBlob.type || '',
+
+            size:
+              sourceBlob.size,
+
+            chunkCount:
+              broadcastVideoChunks.length
+          }
+        );
 
         try{
           const directMp4=
@@ -3803,14 +3854,13 @@ async function broadcastVideoExportStarten(){
                 conversionError
               );
 
-              broadcastVideoDownload(
-                sourceBlob,
-                'webm'
+              console.warn(
+                '[Videoexport] MP4-Konvertierung fehlgeschlagen. WebM-Download bleibt verfügbar.'
               );
 
               broadcastVideoStatus(
                 'Die MP4-Konvertierung ist fehlgeschlagen. '+
-                'Die WebM-Originaldatei wurde heruntergeladen.'
+                'Bitte das fertige WebM-Video über den Downloadbutton herunterladen.'
               );
             }
           }
