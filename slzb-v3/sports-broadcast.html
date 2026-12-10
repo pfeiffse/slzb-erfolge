@@ -1582,6 +1582,9 @@ let broadcastVideoStopTimer=null;
 let broadcastVideoSceneTimer=null;
 let broadcastVideoStartedAt=0;
 let broadcastVideoClockTimer=null;
+let broadcastVideoWatchdogTimer=null;
+let broadcastVideoExpectedEnd=0;
+let broadcastVideoStopping=false;
 
 
 function broadcastVideoSlug(value){
@@ -2225,6 +2228,13 @@ function broadcastVideoExportOberflaeche(){
         'Video exportieren'+
       '</button>'+
       '<button '+
+        'id="broadcast-video-export-stop" '+
+        'type="button" '+
+        'class="broadcast-video-export-hide" '+
+        'style="display:none">'+
+        'Aufnahme beenden'+
+      '</button>'+
+      '<button '+
         'type="button" '+
         'class="broadcast-video-export-hide">'+
         'Ausblenden'+
@@ -2245,6 +2255,13 @@ function broadcastVideoExportOberflaeche(){
   )?.addEventListener(
     'click',
     broadcastVideoExportStarten
+  );
+
+  panel.querySelector(
+    '#broadcast-video-export-stop'
+  )?.addEventListener(
+    'click',
+    broadcastVideoStoppen
   );
 
   panel.querySelector(
@@ -2363,6 +2380,16 @@ function broadcastVideoAufraeumen(){
     broadcastVideoClockTimer=null;
   }
 
+  if(broadcastVideoWatchdogTimer){
+    clearInterval(
+      broadcastVideoWatchdogTimer
+    );
+    broadcastVideoWatchdogTimer=null;
+  }
+
+  broadcastVideoExpectedEnd=0;
+  broadcastVideoStopping=false;
+
   if(broadcastVideoStream){
     for(
       const track of
@@ -2389,18 +2416,85 @@ function broadcastVideoAufraeumen(){
     startButton.textContent=
       'Video exportieren';
   }
+
+  const stopButton=
+    document.getElementById(
+      'broadcast-video-export-stop'
+    );
+
+  if(stopButton){
+    stopButton.style.display='none';
+  }
 }
 
 
 function broadcastVideoStoppen(){
-  if(
-    broadcastVideoRecorder &&
-    broadcastVideoRecorder.state!=='inactive'
-  ){
-    broadcastVideoRecorder.stop();
+  if(broadcastVideoStopping){
+    return;
   }
-}
 
+  const recorder=
+    broadcastVideoRecorder;
+
+  if(!recorder){
+    broadcastVideoStatus(
+      'Keine aktive Aufnahme vorhanden.'
+    );
+    return;
+  }
+
+  if(
+    recorder.state!=='recording' &&
+    recorder.state!=='paused'
+  ){
+    return;
+  }
+
+  broadcastVideoStopping=true;
+
+  broadcastVideoStatus(
+    'Aufnahme wird beendet ...'
+  );
+
+  /*
+   * Letzten Datenblock ausdrücklich anfordern,
+   * bevor MediaRecorder gestoppt wird.
+   */
+  try{
+    recorder.requestData();
+  }catch(error){
+    console.debug(
+      '[Videoexport] requestData:',
+      error
+    );
+  }
+
+  /*
+   * Kleiner Abstand stellt sicher, dass der letzte
+   * dataavailable-Block verarbeitet werden kann.
+   */
+  setTimeout(function(){
+    try{
+      if(
+        recorder.state==='recording' ||
+        recorder.state==='paused'
+      ){
+        recorder.stop();
+      }
+    }catch(error){
+      console.error(
+        '[Videoexport Stop]',
+        error
+      );
+
+      broadcastVideoStopping=false;
+
+      broadcastVideoStatus(
+        'Aufnahme konnte nicht automatisch beendet werden.'
+      );
+    }
+  },150);
+}
 
 async function broadcastVideoExportStarten(){
   const startButton=
@@ -2476,7 +2570,21 @@ async function broadcastVideoExportStarten(){
 
     videoTrack.addEventListener(
       'ended',
-      broadcastVideoStoppen,
+      function(){
+        /*
+         * Wenn der Nutzer die Browserfreigabe manuell
+         * beendet, auch den Recorder sauber abschließen.
+         */
+        if(
+          broadcastVideoRecorder &&
+          (
+            broadcastVideoRecorder.state==='recording' ||
+            broadcastVideoRecorder.state==='paused'
+          )
+        ){
+          broadcastVideoStoppen();
+        }
+      },
       {
         once:true
       }
@@ -2531,6 +2639,35 @@ async function broadcastVideoExportStarten(){
     broadcastVideoRecorder.addEventListener(
       'stop',
       async function(){
+        if(broadcastVideoStopTimer){
+          clearTimeout(
+            broadcastVideoStopTimer
+          );
+          broadcastVideoStopTimer=null;
+        }
+
+        if(broadcastVideoWatchdogTimer){
+          clearInterval(
+            broadcastVideoWatchdogTimer
+          );
+          broadcastVideoWatchdogTimer=null;
+        }
+
+        if(broadcastVideoClockTimer){
+          clearInterval(
+            broadcastVideoClockTimer
+          );
+          broadcastVideoClockTimer=null;
+        }
+
+        const stopButton=
+          document.getElementById(
+            'broadcast-video-export-stop'
+          );
+
+        if(stopButton){
+          stopButton.style.display='none';
+        }
         const actualType=
           (
             broadcastVideoRecorder &&
@@ -2642,12 +2779,34 @@ async function broadcastVideoExportStarten(){
     const duration=
       broadcastVideoExportDauer();
 
+    /*
+     * 900 ms Auslaufzeit nach der letzten Szene.
+     * So wird kein Übergang am Ende abgeschnitten.
+     */
+    const finalDuration=
+      duration + 900;
+
     document.body.classList.add(
       'broadcast-video-recording'
     );
 
+    broadcastVideoStopping=false;
+
     broadcastVideoStartedAt=
       Date.now();
+
+    broadcastVideoExpectedEnd=
+      broadcastVideoStartedAt +
+      finalDuration;
+
+    const stopButton=
+      document.getElementById(
+        'broadcast-video-export-stop'
+      );
+
+    if(stopButton){
+      stopButton.style.display='';
+    }
 
     broadcastVideoRecorder.start(250);
 
@@ -2655,17 +2814,13 @@ async function broadcastVideoExportStarten(){
 
     broadcastVideoClockTimer=
       setInterval(function(){
-        const elapsed=
-          Math.max(
-            0,
-            Date.now()-
-            broadcastVideoStartedAt
-          );
+        const now=
+          Date.now();
 
         const remaining=
           Math.max(
             0,
-            duration-elapsed
+            broadcastVideoExpectedEnd-now
           );
 
         broadcastVideoStatus(
@@ -2675,13 +2830,31 @@ async function broadcastVideoExportStarten(){
           )+
           ' s verbleibend'
         );
-      },500);
+      },250);
 
+    /*
+     * Normaler Endtimer.
+     */
     broadcastVideoStopTimer=
       setTimeout(
         broadcastVideoStoppen,
-        duration
+        finalDuration
       );
+
+    /*
+     * Zusätzlicher Watchdog:
+     * Selbst wenn setTimeout durch Tab-Throttling
+     * verzögert wird, prüft er den absoluten Endzeitpunkt.
+     */
+    broadcastVideoWatchdogTimer=
+      setInterval(function(){
+        if(
+          broadcastVideoExpectedEnd &&
+          Date.now()>=broadcastVideoExpectedEnd
+        ){
+          broadcastVideoStoppen();
+        }
+      },250);
 
   }catch(error){
     console.error(
