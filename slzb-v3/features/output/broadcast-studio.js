@@ -1937,7 +1937,46 @@ async function broadcastResultMediaLoeschen(
   }
 }
 
-function broadcastAktuelleErgebnisseOeffnen() {
+
+function broadcastMedailleAusErgebnis(
+  result
+) {
+  const medal =
+    String(
+      result?.medal || ''
+    ).trim();
+
+  if (
+    medal &&
+    medal.toLowerCase() !==
+      'keine'
+  ) {
+    return medal;
+  }
+
+  const placement =
+    Number(
+      result?.placement
+    );
+
+  if (placement === 1) {
+    return 'Gold';
+  }
+
+  if (placement === 2) {
+    return 'Silber';
+  }
+
+  if (placement === 3) {
+    return 'Bronze';
+  }
+
+  return '';
+}
+
+function broadcastAktuelleErgebnisseOeffnen(
+  mode = 'all'
+) {
   const competition =
     broadcastAktuelleCompetition();
 
@@ -1949,16 +1988,57 @@ function broadcastAktuelleErgebnisseOeffnen() {
     return;
   }
 
+  const isMedalMode =
+    mode === 'medals';
+
+  const dialogTitle =
+    isMedalMode
+      ? 'Medaillen'
+      : 'Aktuelle Ergebnisse';
+
+  const emptyMessage =
+    isMedalMode
+      ? 'Fuer diese Veranstaltung sind noch keine Medaillen oder Top-3-Platzierungen vorhanden.'
+      : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
+
   const results =
     (
       competition.results || []
-    ).filter(
-      broadcastErgebnisHatInhalt
-    );
+    )
+      .filter(
+        broadcastErgebnisHatInhalt
+      )
+      .filter(result => {
+        if (!isMedalMode) {
+          return true;
+        }
+
+        const placement =
+          Number(
+            result.placement
+          );
+
+        const medal =
+          String(
+            result.medal || ''
+          )
+            .trim()
+            .toLowerCase();
+
+        return (
+          [1, 2, 3].includes(
+            placement
+          ) ||
+          medal === 'gold' ||
+          medal === 'silber' ||
+          medal === 'silver' ||
+          medal === 'bronze'
+        );
+      });
 
   if (!results.length) {
     toast(
-      'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.',
+      emptyMessage,
       'info'
     );
     return;
@@ -1985,7 +2065,7 @@ function broadcastAktuelleErgebnisseOeffnen() {
       <div class="modal-header">
         <div>
           <div class="text-xs text-muted">
-            Aktuelle Ergebnisse
+            ${esc(dialogTitle)}
           </div>
 
           <h2 style="margin:3px 0 0">
@@ -2087,6 +2167,9 @@ function broadcastAktuelleErgebnisseOeffnen() {
 
   overlay._broadcastResults =
     results;
+
+  overlay._broadcastMode =
+    mode;
 
   document.body.appendChild(
     overlay
@@ -2461,7 +2544,9 @@ async function broadcastErgebnisAusgabeStarten() {
       placement:
         result.placement || null,
       medal:
-        result.medal || '',
+        broadcastMedailleAusErgebnis(
+          result
+        ),
       level:
         competition.name || '',
       result_text:
@@ -3426,7 +3511,12 @@ async function renderBroadcastStudio() {
                 'broadcastAktuelleErgebnisseOeffnen()'
             },
             'Finals',
-            'Medaillen',
+            {
+              label: 'Medaillen',
+              enabled: true,
+              onclick:
+                "broadcastAktuelleErgebnisseOeffnen('medals')"
+            },
             'Staffeln'
           ]
         )}
