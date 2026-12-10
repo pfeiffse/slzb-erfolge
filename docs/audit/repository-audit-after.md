@@ -2,7 +2,7 @@
 
 Erstellt: 2026-11-30 21:41:10
 
-## GesamtÃ¼bersicht
+## Gesamtübersicht
 
 - Dateien insgesamt: 74
 
