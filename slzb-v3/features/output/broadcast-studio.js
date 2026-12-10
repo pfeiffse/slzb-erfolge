@@ -679,6 +679,17 @@ function broadcastTeamVorstellenOeffnen() {
     return;
   }
 
+  window._broadcastTeamCompetitionId =
+    String(competition.id || '');
+
+  console.log(
+    '[Broadcast Team] Dialog ge?ffnet:',
+    {
+      id: competition.id,
+      name: competition.name
+    }
+  );
+
   const participants =
     competition.participants || [];
 
@@ -1074,8 +1085,33 @@ function broadcastTeamVorstellenOeffnen() {
 
 
 async function broadcastTeamAusgabeErzeugen() {
+  const competitionId =
+    String(
+      window._broadcastTeamCompetitionId ||
+      ''
+    );
+
   const competition =
-    broadcastAktuelleCompetition();
+    (
+      window._competitionsVerwaltung || []
+    ).find(item =>
+      String(item.id) ===
+      competitionId
+    ) || null;
+
+  console.log(
+    '[Broadcast Team] starte:',
+    {
+      requestedId:
+        competitionId,
+
+      foundId:
+        competition?.id || null,
+
+      name:
+        competition?.name || null
+    }
+  );
 
   if (!competition) {
     toast(
@@ -1171,6 +1207,23 @@ async function broadcastTeamAusgabeErzeugen() {
 
       format
     });
+
+  console.log(
+    '[Broadcast Team] URL-Parameter:',
+    {
+      competitionId:
+        competition.id,
+
+      competitionName:
+        competition.name,
+
+      format,
+
+      url:
+        'sports-broadcast.html?' +
+        params.toString()
+    }
+  );
 
   window.open(
     'sports-broadcast.html?' +
