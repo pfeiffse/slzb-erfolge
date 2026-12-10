@@ -740,8 +740,164 @@ async function loadTargetTeamMode(){
 }
 
 
+function loadBroadcastManifestMode(){
+  const manifestId=
+    broadcastParam('manifestId');
+
+  if(!manifestId){
+    throw Error(
+      'Broadcast-Manifest fehlt.'
+    );
+  }
+
+  const raw=
+    localStorage.getItem(
+      manifestId
+    );
+
+  if(!raw){
+    throw Error(
+      'Broadcast-Manifest nicht gefunden.'
+    );
+  }
+
+  let manifest;
+
+  try{
+    manifest=JSON.parse(raw);
+  }catch(error){
+    throw Error(
+      'Broadcast-Manifest ist ung?ltig.'
+    );
+  }
+
+  /*
+   * Manifest nur einmal verwenden und danach
+   * aus dem Browser-Speicher entfernen.
+   */
+  localStorage.removeItem(
+    manifestId
+  );
+
+  const competition=
+    manifest.competition||{};
+
+  const athletes=
+    Array.isArray(manifest.athletes)
+      ?manifest.athletes
+      :[];
+
+  const results=
+    Array.isArray(manifest.results)
+      ?manifest.results
+      :[];
+
+  if(!athletes.length){
+    throw Error(
+      'Das Manifest enth?lt keine Athleten.'
+    );
+  }
+
+  document.body.dataset.broadcastFormat=
+    manifest.format||'events';
+
+  for(const athlete of athletes){
+    athlete.letzte_erfolge=
+      (
+        Array.isArray(athlete.results)
+          ?athlete.results
+          :[]
+      )
+        .map(result=>({
+          title:
+            result.discipline||
+            'Wettkampf',
+
+          event_date:
+            result.event_date,
+
+          result_text:
+            [
+              result.round,
+              result.result_text
+            ]
+              .filter(Boolean)
+              .join(' ? '),
+
+          medal:
+            result.medal,
+
+          placement:
+            result.placement
+        }))
+        .slice(0,4);
+
+    athlete.broadcast_text=
+      competition.name||'';
+  }
+
+  teamScenes=[
+    {
+      type:'intro',
+      competition,
+      athletes,
+      results
+    },
+
+    ...athletes.map(
+      athlete=>({
+        type:'athlete',
+        athlete
+      })
+    ),
+
+    {
+      type:'summary',
+      competition,
+      athletes,
+      results
+    }
+  ];
+
+  teamSceneIndex=0;
+
+  renderTeamScene(
+    teamScenes[0]
+  );
+
+  if(window._sceneTimer){
+    clearInterval(
+      window._sceneTimer
+    );
+  }
+
+  window._sceneTimer=
+    setInterval(
+      nextTeamScene,
+      D
+    );
+}
+
+
 async function broadcastBootstrap(){
   const mode=broadcastParam('mode');
+
+  if(mode==='manifest'){
+    try{
+      loadBroadcastManifestMode();
+    }catch(error){
+      console.error(
+        '[Broadcast Manifest]',
+        error
+      );
+
+      broadcastTargetError(
+        error?.message
+      );
+    }
+
+    return;
+  }
 
   if(mode==='team'){
     try{

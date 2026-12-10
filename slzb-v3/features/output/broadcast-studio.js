@@ -1197,31 +1197,147 @@ async function broadcastTeamAusgabeErzeugen() {
     return;
   }
 
+  const manifestId =
+    'slzb_broadcast_' +
+    Date.now() +
+    '_' +
+    Math.random()
+      .toString(36)
+      .slice(2, 9);
+
+  const manifest = {
+    version: 1,
+
+    createdAt:
+      new Date().toISOString(),
+
+    mode:
+      'team',
+
+    format,
+
+    competition: {
+      id:
+        competition.id,
+
+      name:
+        competition.name,
+
+      location:
+        competition.location || '',
+
+      starts_on:
+        competition.starts_on || '',
+
+      ends_on:
+        competition.ends_on || ''
+    },
+
+    athletes:
+      participants.map(profile => ({
+        id:
+          profile.id,
+
+        name:
+          profile.name,
+
+        sportart:
+          profile.sportart || '',
+
+        klasse:
+          profile.klasse || '',
+
+        kader:
+          profile.kader || '',
+
+        bild_url:
+          profile.bild_url || '',
+
+        results:
+          broadcastProfilErgebnisse(
+            competition,
+            profile.id
+          ).map(result => ({
+            id:
+              result.id,
+
+            result_type:
+              result.result_type || '',
+
+            event_date:
+              result.event_date || '',
+
+            discipline:
+              result.discipline || '',
+
+            round:
+              result.round || '',
+
+            result_text:
+              result.result_text || '',
+
+            placement:
+              result.placement || null,
+
+            medal:
+              result.medal || ''
+          }))
+      })),
+
+    results:
+      (competition.results || [])
+        .map(result => ({
+          id:
+            result.id,
+
+          result_type:
+            result.result_type || '',
+
+          event_date:
+            result.event_date || '',
+
+          discipline:
+            result.discipline || '',
+
+          round:
+            result.round || '',
+
+          result_text:
+            result.result_text || '',
+
+          placement:
+            result.placement || null,
+
+          medal:
+            result.medal || ''
+        }))
+  };
+
+  localStorage.setItem(
+    manifestId,
+    JSON.stringify(manifest)
+  );
+
   const params =
     new URLSearchParams({
       mode:
-        'team',
+        'manifest',
 
-      competitionId:
-        competition.id,
-
-      format
+      manifestId
     });
 
   console.log(
-    '[Broadcast Team] URL-Parameter:',
+    '[Broadcast Team] Manifest:',
     {
+      manifestId,
       competitionId:
-        competition.id,
-
+        manifest.competition.id,
       competitionName:
-        competition.name,
-
-      format,
-
-      url:
-        'sports-broadcast.html?' +
-        params.toString()
+        manifest.competition.name,
+      athletes:
+        manifest.athletes.length,
+      results:
+        manifest.results.length
     }
   );
 
