@@ -1198,11 +1198,21 @@ function renderTeamIntro(
             ${athletes.length} Athleten
           </div>
 
-          <div class="detail">
-            ${broadcastPositiveCount(results.length)
-        ?broadcastPositiveCount(results.length)+' Ergebnisse'
-        :''} / Starts
-          </div>
+          ${broadcastPositiveCount(results.length)
+            ? `
+                <div class="detail">
+                  ${broadcastPositiveCount(
+                    results.length
+                  )} ${broadcastPositiveCount(
+                    results.length
+                  )===1
+                    ?'Ergebnis'
+                    :'Ergebnisse'
+                  }
+                </div>
+              `
+            : ''
+          }
 
           ${relayCount
             ? `
@@ -1263,11 +1273,21 @@ function renderTeamSummary(
             ${athletes.length} Athleten
           </div>
 
-          <div class="detail result">
-            ${broadcastPositiveCount(results.length)
-        ?broadcastPositiveCount(results.length)+' Ergebnisse'
-        :''}
-          </div>
+          ${broadcastPositiveCount(results.length)
+            ? `
+                <div class="detail result">
+                  ${broadcastPositiveCount(
+                    results.length
+                  )} ${broadcastPositiveCount(
+                    results.length
+                  )===1
+                    ?'Ergebnis'
+                    :'Ergebnisse'
+                  }
+                </div>
+              `
+            : ''
+          }
 
           ${medals.length
             ? `
@@ -2535,6 +2555,24 @@ function broadcastVideoDownload(
   blob,
   extension
 ){
+  if(
+    !blob ||
+    !blob.size
+  ){
+    throw new Error(
+      'Die Videodatei enthält keine Daten.'
+    );
+  }
+
+  /*
+   * Dateinamen vor dem Diagnoseprotokoll erzeugen.
+   * Bisher wurde hier auf eine nicht definierte Variable
+   * "filename" zugegriffen.
+   */
+  const filename=
+    broadcastVideoDateiname(
+      extension
+    );
 
   console.info(
     '[Videoexport] Download wird vorbereitet:',
@@ -2543,51 +2581,71 @@ function broadcastVideoDownload(
         filename,
 
       type:
-        blob?.type || '',
+        blob.type || '',
 
       size:
-        blob?.size || 0
+        blob.size
     }
   );
 
-  if(
-    !blob ||
-    !blob.size
-  ){
-    throw new Error(
-      'Die Videodatei enthaelt keine Daten.'
-    );
-  }
-
   const url=
-    URL.createObjectURL(blob);
+    URL.createObjectURL(
+      blob
+    );
 
   const link=
     document.createElement('a');
 
-  link.href=url;
+  link.href=
+    url;
 
   link.download=
-    broadcastVideoDateiname(
-      extension
-    );
+    filename;
+
+  link.rel=
+    'noopener';
+
+  link.style.display=
+    'none';
 
   document.body.appendChild(
     link
   );
 
+  /*
+   * Der programmgesteuerte Download wird unmittelbar
+   * ausgelöst. Der Link bleibt bis nach click() im DOM.
+   */
   link.click();
-  link.remove();
 
-  setTimeout(
-    function(){
-      URL.revokeObjectURL(
-        url
-      );
-    },
-    30000
+  setTimeout(function(){
+    link.remove();
+  },1000);
+
+  /*
+   * Blob-URL mit deutlicher Verzögerung freigeben.
+   */
+  setTimeout(function(){
+    URL.revokeObjectURL(
+      url
+    );
+  },30000);
+
+  console.info(
+    '[Videoexport] Download ausgelöst:',
+    {
+      filename:
+        filename,
+
+      size:
+        blob.size
+    }
   );
+
+  return filename;
 }
+
+
 
 function broadcastVideoExtension(type){
   return String(type||'')

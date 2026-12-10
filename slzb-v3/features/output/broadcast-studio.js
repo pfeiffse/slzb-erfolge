@@ -658,7 +658,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=downloadfinalize1&' +
+    'sports-broadcast.html?v=downloadzero3&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -2664,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=downloadfinalize1&' +
+    'sports-broadcast.html?v=downloadzero3&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -2867,7 +2867,7 @@ async function broadcastProgrammAusgabeStarten(){
   localStorage.setItem(manifestId,JSON.stringify(manifest));
   console.log('[Broadcast Programm] Manifest:',manifest);
   const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
-  window.open('sports-broadcast.html?v=downloadfinalize1&'+params.toString(),'_blank','noopener');
+  window.open('sports-broadcast.html?v=downloadzero3&'+params.toString(),'_blank','noopener');
 }
 
 function broadcastTeamVorstellenOeffnen() {
@@ -3880,7 +3880,7 @@ async function broadcastTeamAusgabeErzeugen() {
   );
 
   window.open(
-    'sports-broadcast.html?v=downloadfinalize1&' +
+    'sports-broadcast.html?v=downloadzero3&' +
       params.toString(),
     '_blank',
     'noopener'
