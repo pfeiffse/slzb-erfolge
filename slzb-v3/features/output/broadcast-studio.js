@@ -2664,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=teams2&' +
+    'sports-broadcast.html?v=teamgrid2&' +
       new URLSearchParams({
         mode:
           'manifest',
