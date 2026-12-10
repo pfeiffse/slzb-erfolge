@@ -891,6 +891,1052 @@ function broadcastErgebnisLabel(
 }
 
 
+
+function broadcastResultMediaPublicUrl(
+  media
+) {
+  if (!media?.storage_path) {
+    return '';
+  }
+
+  const bucket =
+    media.storage_bucket ||
+    'achievement-media';
+
+  return (
+    Backend.client.storage
+      .from(bucket)
+      .getPublicUrl(
+        media.storage_path
+      )
+      .data
+      .publicUrl || ''
+  );
+}
+
+
+function broadcastResultMediaDateiname(
+  name
+) {
+  return String(
+    name || 'wettkampfbild.jpg'
+  )
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u00df/g, 'ss')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(-120) ||
+    'wettkampfbild.jpg';
+}
+
+
+function broadcastResultMediaAktualisieren(
+  resultId,
+  newMedia
+) {
+  for (
+    const competition of
+    window._competitionsVerwaltung || []
+  ) {
+    const result =
+      (competition.results || [])
+        .find(item =>
+          String(item.id) ===
+          String(resultId)
+        );
+
+    if (!result) {
+      continue;
+    }
+
+    result.media =
+      newMedia;
+
+    result.achievement_media =
+      newMedia;
+  }
+
+  const resultModal =
+    document.getElementById(
+      'broadcast-result-modal'
+    );
+
+  if (
+    resultModal?._broadcastResults
+  ) {
+    const result =
+      resultModal._broadcastResults
+        .find(item =>
+          String(item.id) ===
+          String(resultId)
+        );
+
+    if (result) {
+      result.media =
+        newMedia;
+
+      result.achievement_media =
+        newMedia;
+    }
+  }
+}
+
+
+async function broadcastResultMediaNeuLaden(
+  resultId
+) {
+  const {
+    data,
+    error
+  } =
+    await Backend.client
+      .from(
+        'competition_result_media'
+      )
+      .select(
+        'id,result_id,storage_bucket,' +
+        'storage_path,media_type,caption,' +
+        'alt_text,sort_order,created_at'
+      )
+      .eq(
+        'result_id',
+        resultId
+      )
+      .order(
+        'sort_order',
+        {
+          ascending: true
+        }
+      )
+      .order(
+        'created_at',
+        {
+          ascending: true
+        }
+      );
+
+  if (error) {
+    throw new Error(
+      'Wettkampfbilder konnten nicht geladen werden: ' +
+      error.message
+    );
+  }
+
+  const media =
+    Array.isArray(data)
+      ?data
+      :[];
+
+  broadcastResultMediaAktualisieren(
+    resultId,
+    media
+  );
+
+  return media;
+}
+
+
+function broadcastResultMediaAuswahl() {
+  const selection =
+    broadcastErgebnisAuswahl();
+
+  if (!selection?.result?.id) {
+    return null;
+  }
+
+  return selection;
+}
+
+
+function broadcastResultMediaOeffnen() {
+  const selection =
+    broadcastResultMediaAuswahl();
+
+  if (!selection) {
+    toast(
+      'Bitte zuerst ein Ergebnis auswaehlen.',
+      'warning'
+    );
+    return;
+  }
+
+  document.getElementById(
+    'broadcast-result-media-modal'
+  )?.remove();
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.id =
+    'broadcast-result-media-modal';
+
+  overlay.className =
+    'modal-overlay active';
+
+  overlay.dataset.resultId =
+    selection.result.id;
+
+  overlay.innerHTML = `
+    <div
+      class="modal"
+      style="
+        width:min(1040px,95vw);
+        max-width:1040px;
+        max-height:92vh;
+        overflow:auto">
+
+      <div class="modal-header">
+        <div>
+          <div class="text-xs text-muted">
+            Wettkampfbilder
+          </div>
+
+          <h2 style="margin:3px 0 0">
+            ${esc(
+              [
+                selection.result.discipline,
+                selection.result.round
+              ]
+                .filter(Boolean)
+                .join(' - ') ||
+              'Aktuelles Ergebnis'
+            )}
+          </h2>
+
+          <div
+            class="text-sm text-muted"
+            style="margin-top:4px">
+            ${esc(
+              selection.competition.name ||
+              ''
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-ghost"
+          onclick="
+            document
+              .getElementById(
+                'broadcast-result-media-modal'
+              )
+              ?.remove()
+          ">
+          Schlie?en
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div
+          style="
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:12px;
+            flex-wrap:wrap;
+            margin-bottom:14px">
+
+          <div class="text-sm text-muted">
+            Das Hauptbild wird im Ergebnis-Broadcast
+            bevorzugt verwendet.
+          </div>
+
+          <label
+            for="broadcast-result-media-files"
+            class="btn btn-primary"
+            style="cursor:pointer">
+            Bilder hinzuf?gen
+          </label>
+
+          <input
+            id="broadcast-result-media-files"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onchange="
+              broadcastResultMediaHochladen(this)
+            "
+            style="display:none">
+        </div>
+
+        <div
+          id="broadcast-result-media-status"
+          class="alert alert-info"
+          style="display:none;margin-bottom:12px">
+        </div>
+
+        <div
+          id="broadcast-result-media-list"
+          style="
+            display:grid;
+            grid-template-columns:
+              repeat(auto-fill,minmax(220px,1fr));
+            gap:14px">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick="
+            document
+              .getElementById(
+                'broadcast-result-media-modal'
+              )
+              ?.remove();
+            broadcastErgebnisVorschauAktualisieren();
+          ">
+          Fertig
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(
+    overlay
+  );
+
+  broadcastResultMediaRendern();
+}
+
+
+function broadcastResultMediaStatus(
+  text,
+  type
+) {
+  const el =
+    document.getElementById(
+      'broadcast-result-media-status'
+    );
+
+  if (!el) {
+    return;
+  }
+
+  el.textContent =
+    text || '';
+
+  el.style.display =
+    text ?'block':'none';
+
+  el.className =
+    'alert alert-' +
+    (
+      type ||
+      'info'
+    );
+}
+
+
+async function broadcastResultMediaRendern() {
+  const selection =
+    broadcastResultMediaAuswahl();
+
+  const target =
+    document.getElementById(
+      'broadcast-result-media-list'
+    );
+
+  if (
+    !selection ||
+    !target
+  ) {
+    return;
+  }
+
+  try {
+    const media =
+      await broadcastResultMediaNeuLaden(
+        selection.result.id
+      );
+
+    if (!media.length) {
+      target.innerHTML = `
+        <div
+          class="text-muted"
+          style="
+            grid-column:1/-1;
+            padding:28px;
+            text-align:center;
+            border:1px dashed var(--slzb-border);
+            border-radius:10px">
+          Noch keine Wettkampfbilder hinterlegt.
+        </div>
+      `;
+
+      return;
+    }
+
+    target.innerHTML =
+      media.map(
+        (item, index) => {
+          const imageUrl =
+            broadcastResultMediaPublicUrl(
+              item
+            );
+
+          return `
+            <div
+              class="card"
+              style="
+                overflow:hidden;
+                padding:0">
+
+              <div
+                style="
+                  position:relative;
+                  aspect-ratio:4/3;
+                  overflow:hidden;
+                  background:#07182d">
+
+                <img
+                  src="${esc(imageUrl)}"
+                  alt="${esc(
+                    item.alt_text || ''
+                  )}"
+                  style="
+                    width:100%;
+                    height:100%;
+                    object-fit:cover">
+
+                ${index === 0
+                  ?`
+                    <div
+                      style="
+                        position:absolute;
+                        left:8px;
+                        top:8px;
+                        padding:5px 8px;
+                        border-radius:5px;
+                        background:#dfb84d;
+                        color:#03152d;
+                        font-size:.68rem;
+                        font-weight:900;
+                        text-transform:uppercase">
+                      Hauptbild
+                    </div>
+                  `
+                  :''
+                }
+              </div>
+
+              <div style="padding:12px">
+                <label
+                  class="text-xs text-muted"
+                  for="result-media-caption-${esc(item.id)}">
+                  Bildunterschrift
+                </label>
+
+                <textarea
+                  id="result-media-caption-${esc(item.id)}"
+                  rows="2"
+                  style="
+                    width:100%;
+                    margin-top:5px"
+                  placeholder="Optional"
+                >${esc(item.caption || '')}</textarea>
+
+                <label
+                  class="text-xs text-muted"
+                  for="result-media-alt-${esc(item.id)}"
+                  style="
+                    display:block;
+                    margin-top:8px">
+                  Alternativtext
+                </label>
+
+                <input
+                  id="result-media-alt-${esc(item.id)}"
+                  type="text"
+                  value="${esc(item.alt_text || '')}"
+                  placeholder="Kurze Bildbeschreibung"
+                  style="
+                    width:100%;
+                    margin-top:5px">
+
+                <div
+                  style="
+                    display:grid;
+                    gap:7px;
+                    margin-top:10px">
+
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    onclick="
+                      broadcastResultMediaTextSpeichern(
+                        '${esc(item.id)}'
+                      )
+                    ">
+                    Texte speichern
+                  </button>
+
+                  ${index > 0
+                    ?`
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        onclick="
+                          broadcastResultMediaAlsHauptbild(
+                            '${esc(item.id)}'
+                          )
+                        ">
+                        Als Hauptbild
+                      </button>
+                    `
+                    :''
+                  }
+
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    style="color:var(--slzb-danger)"
+                    onclick="
+                      broadcastResultMediaLoeschen(
+                        '${esc(item.id)}',
+                        '${esc(
+                          item.storage_bucket ||
+                          'achievement-media'
+                        )}',
+                        '${esc(item.storage_path)}'
+                      )
+                    ">
+                    Bild l?schen
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      ).join('');
+
+  } catch (error) {
+    console.error(
+      '[Ergebnismedien]',
+      error
+    );
+
+    broadcastResultMediaStatus(
+      error.message ||
+      'Medien konnten nicht geladen werden.',
+      'danger'
+    );
+  }
+}
+
+
+async function broadcastResultMediaHochladen(
+  input
+) {
+  const selection =
+    broadcastResultMediaAuswahl();
+
+  if (!selection) {
+    return;
+  }
+
+  const files =
+    [...(input?.files || [])];
+
+  if (input) {
+    input.value = '';
+  }
+
+  if (!files.length) {
+    return;
+  }
+
+  const allowedTypes =
+    new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp'
+    ]);
+
+  const validFiles =
+    files.filter(file =>
+      allowedTypes.has(file.type) &&
+      file.size <=
+        12 * 1024 * 1024
+    );
+
+  if (!validFiles.length) {
+    broadcastResultMediaStatus(
+      'Keine zul?ssigen Bilder ausgew?hlt.',
+      'warning'
+    );
+    return;
+  }
+
+  broadcastResultMediaStatus(
+    'Bilder werden hochgeladen ...',
+    'info'
+  );
+
+  try {
+    const existing =
+      await broadcastResultMediaNeuLaden(
+        selection.result.id
+      );
+
+    let uploaded = 0;
+    const errors = [];
+
+    for (
+      let index = 0;
+      index < validFiles.length;
+      index++
+    ) {
+      const file =
+        validFiles[index];
+
+      const safeName =
+        broadcastResultMediaDateiname(
+          file.name
+        );
+
+      const storagePath =
+        'competition-results/' +
+        selection.result.id +
+        '/' +
+        Date.now() +
+        '-' +
+        index +
+        '-' +
+        safeName;
+
+      try {
+        const {
+          error: uploadError
+        } =
+          await Backend.client.storage
+            .from(
+              'achievement-media'
+            )
+            .upload(
+              storagePath,
+              file,
+              {
+                cacheControl:
+                  '3600',
+                upsert:
+                  false,
+                contentType:
+                  file.type
+              }
+            );
+
+        if (uploadError) {
+          throw new Error(
+            uploadError.message
+          );
+        }
+
+        const {
+          error: insertError
+        } =
+          await Backend.client
+            .from(
+              'competition_result_media'
+            )
+            .insert([{
+              result_id:
+                selection.result.id,
+
+              storage_bucket:
+                'achievement-media',
+
+              storage_path:
+                storagePath,
+
+              media_type:
+                'image',
+
+              sort_order:
+                existing.length +
+                index,
+
+              created_by:
+                Auth.id()
+            }]);
+
+        if (insertError) {
+          await Backend.client.storage
+            .from(
+              'achievement-media'
+            )
+            .remove([
+              storagePath
+            ]);
+
+          throw new Error(
+            insertError.message
+          );
+        }
+
+        uploaded++;
+
+      } catch (error) {
+        errors.push(
+          file.name +
+          ': ' +
+          (
+            error.message ||
+            'Upload fehlgeschlagen'
+          )
+        );
+      }
+    }
+
+    await broadcastResultMediaRendern();
+
+    if (errors.length) {
+      broadcastResultMediaStatus(
+        uploaded +
+        ' Bild(er) hochgeladen; ' +
+        errors.length +
+        ' fehlgeschlagen.',
+        'warning'
+      );
+
+      console.warn(
+        '[Ergebnismedien]',
+        errors
+      );
+
+    } else {
+      broadcastResultMediaStatus(
+        uploaded +
+        ' Bild(er) erfolgreich hochgeladen.',
+        'success'
+      );
+    }
+
+  } catch (error) {
+    console.error(
+      '[Ergebnismedien Upload]',
+      error
+    );
+
+    broadcastResultMediaStatus(
+      error.message ||
+      'Upload fehlgeschlagen.',
+      'danger'
+    );
+  }
+}
+
+
+async function broadcastResultMediaAlsHauptbild(
+  mediaId
+) {
+  const selection =
+    broadcastResultMediaAuswahl();
+
+  if (!selection) {
+    return;
+  }
+
+  broadcastResultMediaStatus(
+    'Hauptbild wird ge?ndert ...',
+    'info'
+  );
+
+  try {
+    const media =
+      await broadcastResultMediaNeuLaden(
+        selection.result.id
+      );
+
+    const selected =
+      media.find(item =>
+        String(item.id) ===
+        String(mediaId)
+      );
+
+    if (!selected) {
+      throw new Error(
+        'Das ausgew?hlte Bild wurde nicht gefunden.'
+      );
+    }
+
+    /*
+     * Zun?chst alle Bilder in einen freien
+     * Sortierbereich verschieben.
+     */
+    for (
+      let index = 0;
+      index < media.length;
+      index++
+    ) {
+      const item =
+        media[index];
+
+      const {
+        error
+      } =
+        await Backend.client
+          .from(
+            'competition_result_media'
+          )
+          .update({
+            sort_order:
+              1000 + index
+          })
+          .eq(
+            'id',
+            item.id
+          );
+
+      if (error) {
+        throw new Error(
+          error.message
+        );
+      }
+    }
+
+    const reordered = [
+      selected,
+      ...media.filter(item =>
+        String(item.id) !==
+        String(mediaId)
+      )
+    ];
+
+    for (
+      let index = 0;
+      index < reordered.length;
+      index++
+    ) {
+      const {
+        error
+      } =
+        await Backend.client
+          .from(
+            'competition_result_media'
+          )
+          .update({
+            sort_order:
+              index
+          })
+          .eq(
+            'id',
+            reordered[index].id
+          );
+
+      if (error) {
+        throw new Error(
+          error.message
+        );
+      }
+    }
+
+    await broadcastResultMediaRendern();
+
+    broadcastResultMediaStatus(
+      'Hauptbild wurde aktualisiert.',
+      'success'
+    );
+
+    broadcastErgebnisVorschauAktualisieren();
+
+  } catch (error) {
+    console.error(
+      '[Hauptbild]',
+      error
+    );
+
+    broadcastResultMediaStatus(
+      error.message ||
+      'Hauptbild konnte nicht ge?ndert werden.',
+      'danger'
+    );
+  }
+}
+
+
+async function broadcastResultMediaTextSpeichern(
+  mediaId
+) {
+  const caption =
+    document.getElementById(
+      'result-media-caption-' +
+      mediaId
+    )?.value.trim() || null;
+
+  const altText =
+    document.getElementById(
+      'result-media-alt-' +
+      mediaId
+    )?.value.trim() || null;
+
+  try {
+    const {
+      error
+    } =
+      await Backend.client
+        .from(
+          'competition_result_media'
+        )
+        .update({
+          caption,
+          alt_text:
+            altText
+        })
+        .eq(
+          'id',
+          mediaId
+        );
+
+    if (error) {
+      throw new Error(
+        error.message
+      );
+    }
+
+    const selection =
+      broadcastResultMediaAuswahl();
+
+    if (selection) {
+      await broadcastResultMediaNeuLaden(
+        selection.result.id
+      );
+    }
+
+    broadcastResultMediaStatus(
+      'Bildtexte wurden gespeichert.',
+      'success'
+    );
+
+  } catch (error) {
+    console.error(
+      '[Bildtexte]',
+      error
+    );
+
+    broadcastResultMediaStatus(
+      error.message ||
+      'Bildtexte konnten nicht gespeichert werden.',
+      'danger'
+    );
+  }
+}
+
+
+async function broadcastResultMediaLoeschen(
+  mediaId,
+  bucket,
+  storagePath
+) {
+  if (
+    !confirm(
+      'Dieses Wettkampfbild wirklich l?schen?'
+    )
+  ) {
+    return;
+  }
+
+  broadcastResultMediaStatus(
+    'Bild wird gel?scht ...',
+    'info'
+  );
+
+  try {
+    const {
+      error: deleteError
+    } =
+      await Backend.client
+        .from(
+          'competition_result_media'
+        )
+        .delete()
+        .eq(
+          'id',
+          mediaId
+        );
+
+    if (deleteError) {
+      throw new Error(
+        deleteError.message
+      );
+    }
+
+    const {
+      error: storageError
+    } =
+      await Backend.client.storage
+        .from(
+          bucket ||
+          'achievement-media'
+        )
+        .remove([
+          storagePath
+        ]);
+
+    if (storageError) {
+      console.warn(
+        '[Ergebnismedien Storage]',
+        storageError
+      );
+    }
+
+    const selection =
+      broadcastResultMediaAuswahl();
+
+    if (selection) {
+      const remaining =
+        await broadcastResultMediaNeuLaden(
+          selection.result.id
+        );
+
+      for (
+        let index = 0;
+        index < remaining.length;
+        index++
+      ) {
+        await Backend.client
+          .from(
+            'competition_result_media'
+          )
+          .update({
+            sort_order:
+              index
+          })
+          .eq(
+            'id',
+            remaining[index].id
+          );
+      }
+    }
+
+    await broadcastResultMediaRendern();
+
+    broadcastResultMediaStatus(
+      'Bild wurde gel?scht.',
+      'success'
+    );
+
+    broadcastErgebnisVorschauAktualisieren();
+
+  } catch (error) {
+    console.error(
+      '[Ergebnismedien l?schen]',
+      error
+    );
+
+    broadcastResultMediaStatus(
+      error.message ||
+      'Bild konnte nicht gel?scht werden.',
+      'danger'
+    );
+  }
+}
+
 function broadcastAktuelleErgebnisseOeffnen() {
   const competition =
     broadcastAktuelleCompetition();
@@ -1014,6 +2060,13 @@ function broadcastAktuelleErgebnisseOeffnen() {
           class="btn btn-ghost"
           onclick="document.getElementById('broadcast-result-modal')?.remove()">
           Abbrechen
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline"
+          onclick="broadcastResultMediaOeffnen()">
+          Wettkampfbilder verwalten
         </button>
 
         <button
