@@ -914,6 +914,23 @@ function loadBroadcastManifestMode(){
   const competition=
     manifest.competition||{};
 
+  if(manifest.mode==='result'){
+    const result=
+      manifest.result||null;
+
+    if(!result){
+      throw Error(
+        'Das Broadcast-Manifest enthaelt kein Ergebnis.'
+      );
+    }
+
+    document.body.dataset.broadcastFormat=
+      manifest.format||'events';
+
+    render(result);
+    return;
+  }
+
   const athletes=
     Array.isArray(manifest.athletes)
       ?manifest.athletes

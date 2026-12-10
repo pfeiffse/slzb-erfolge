@@ -667,6 +667,516 @@ async function broadcastAthletAusgabeErzeugen() {
 
 
 
+
+function broadcastErgebnisTeilnehmerNamen(
+  result
+) {
+  const names = [];
+
+  for (
+    const participant of
+    result?.participants || []
+  ) {
+    const name =
+      participant.profile?.name ||
+      participant.participant_name ||
+      participant.name ||
+      '';
+
+    if (
+      name &&
+      !names.includes(name)
+    ) {
+      names.push(name);
+    }
+  }
+
+  if (
+    !names.length &&
+    result?.athlete_profile_id
+  ) {
+    const competition =
+      broadcastAktuelleCompetition();
+
+    const profile =
+      broadcastProfilNachId(
+        competition,
+        result.athlete_profile_id
+      );
+
+    if (profile?.name) {
+      names.push(profile.name);
+    }
+  }
+
+  return names;
+}
+
+
+function broadcastErgebnisHatInhalt(
+  result
+) {
+  return Boolean(
+    String(
+      result?.result_text || ''
+    ).trim() ||
+    result?.placement ||
+    String(
+      result?.medal || ''
+    ).trim()
+  );
+}
+
+
+function broadcastErgebnisLabel(
+  result
+) {
+  const title = [
+    result?.discipline,
+    result?.round
+  ]
+    .filter(Boolean)
+    .join(' - ') ||
+    'Sportliches Ergebnis';
+
+  const detail = [
+    result?.result_text,
+    result?.placement
+      ?result.placement + '. Platz'
+      :'',
+    result?.medal
+  ]
+    .filter(Boolean)
+    .join(' - ');
+
+  const names =
+    broadcastErgebnisTeilnehmerNamen(
+      result
+    ).join(', ');
+
+  return [
+    title,
+    names,
+    detail
+  ]
+    .filter(Boolean)
+    .join(' | ');
+}
+
+
+function broadcastAktuelleErgebnisseOeffnen() {
+  const competition =
+    broadcastAktuelleCompetition();
+
+  if (!competition) {
+    toast(
+      'Bitte zuerst eine Veranstaltung auswaehlen.',
+      'warning'
+    );
+    return;
+  }
+
+  const results =
+    (
+      competition.results || []
+    ).filter(
+      broadcastErgebnisHatInhalt
+    );
+
+  if (!results.length) {
+    toast(
+      'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.',
+      'info'
+    );
+    return;
+  }
+
+  document.getElementById(
+    'broadcast-result-modal'
+  )?.remove();
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.id =
+    'broadcast-result-modal';
+
+  overlay.className =
+    'modal-overlay active';
+
+  overlay.innerHTML = `
+    <div
+      class="modal"
+      style="max-width:900px;width:min(900px,94vw);max-height:90vh;overflow:auto">
+
+      <div class="modal-header">
+        <div>
+          <div class="text-xs text-muted">
+            Aktuelle Ergebnisse
+          </div>
+
+          <h2 style="margin:3px 0 0">
+            ${esc(competition.name)}
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-ghost"
+          onclick="document.getElementById('broadcast-result-modal')?.remove()">
+          Schliessen
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="broadcast-result-select">
+            Ergebnis auswaehlen
+          </label>
+
+          <select
+            id="broadcast-result-select"
+            class="form-control"
+            onchange="broadcastErgebnisVorschauAktualisieren()">
+
+            ${results.map(
+              (result, index) => `
+                <option value="${index}">
+                  ${esc(
+                    broadcastErgebnisLabel(
+                      result
+                    )
+                  )}
+                </option>
+              `
+            ).join('')}
+          </select>
+        </div>
+
+        <div
+          id="broadcast-result-preview"
+          style="margin-top:16px">
+        </div>
+
+        <div
+          class="form-group"
+          style="margin-top:16px">
+          <label for="broadcast-result-format">
+            Ausgabeformat
+          </label>
+
+          <select
+            id="broadcast-result-format"
+            class="form-control">
+            <option value="events">
+              SLZB-Bildschirm
+            </option>
+            <option value="social">
+              Social Media
+            </option>
+            <option value="story">
+              Story / Hochformat
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn-ghost"
+          onclick="document.getElementById('broadcast-result-modal')?.remove()">
+          Abbrechen
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick="broadcastErgebnisAusgabeStarten()">
+          Broadcast starten
+        </button>
+      </div>
+    </div>
+  `;
+
+  /*
+   * Ergebnisliste am Dialog sichern.
+   */
+  overlay._broadcastCompetition =
+    competition;
+
+  overlay._broadcastResults =
+    results;
+
+  document.body.appendChild(
+    overlay
+  );
+
+  broadcastErgebnisVorschauAktualisieren();
+}
+
+
+function broadcastErgebnisAuswahl() {
+  const modal =
+    document.getElementById(
+      'broadcast-result-modal'
+    );
+
+  const index =
+    Number(
+      document.getElementById(
+        'broadcast-result-select'
+      )?.value
+    );
+
+  const competition =
+    modal?._broadcastCompetition ||
+    null;
+
+  const result =
+    modal?._broadcastResults?.[index] ||
+    null;
+
+  if (
+    !competition ||
+    !result
+  ) {
+    return null;
+  }
+
+  return {
+    competition,
+    result
+  };
+}
+
+
+function broadcastErgebnisVorschauAktualisieren() {
+  const selection =
+    broadcastErgebnisAuswahl();
+
+  const target =
+    document.getElementById(
+      'broadcast-result-preview'
+    );
+
+  if (
+    !selection ||
+    !target
+  ) {
+    return;
+  }
+
+  const {
+    competition,
+    result
+  } = selection;
+
+  const names =
+    broadcastErgebnisTeilnehmerNamen(
+      result
+    );
+
+  const place = [
+    result.medal,
+    result.placement
+      ?result.placement + '. Platz'
+      :''
+  ]
+    .filter(Boolean)
+    .join(' - ');
+
+  target.innerHTML = `
+    <div
+      style="padding:20px;border-radius:14px;background:linear-gradient(135deg,#03152d,#063a72);color:#fff">
+
+      <div
+        style="font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#78d5ff">
+        ${esc(competition.name)}
+      </div>
+
+      <h3
+        style="font-size:1.7rem;margin:10px 0 6px;color:#fff">
+        ${esc(
+          [
+            result.discipline,
+            result.round
+          ]
+            .filter(Boolean)
+            .join(' - ') ||
+          'Sportliches Ergebnis'
+        )}
+      </h3>
+
+      ${names.length
+        ?`<div style="font-weight:700">
+            ${esc(names.join(' - '))}
+          </div>`
+        :''
+      }
+
+      ${result.result_text
+        ?`<div
+            style="font-size:1.45rem;margin-top:14px">
+            ${esc(result.result_text)}
+          </div>`
+        :''
+      }
+
+      ${place
+        ?`<div
+            style="display:inline-block;margin-top:14px;padding:7px 12px;background:#dfb84d;color:#03152d;font-weight:900">
+            ${esc(place)}
+          </div>`
+        :''
+      }
+    </div>
+  `;
+}
+
+
+async function broadcastErgebnisAusgabeStarten() {
+  const selection =
+    broadcastErgebnisAuswahl();
+
+  if (!selection) {
+    toast(
+      'Ergebnis konnte nicht geladen werden.',
+      'warning'
+    );
+    return;
+  }
+
+  const {
+    competition,
+    result
+  } = selection;
+
+  const names =
+    broadcastErgebnisTeilnehmerNamen(
+      result
+    );
+
+  const format =
+    document.getElementById(
+      'broadcast-result-format'
+    )?.value || 'events';
+
+  const channel =
+    format === 'events'
+      ?'events'
+      :'social';
+
+  if (
+    names.length &&
+    typeof zeigeDatenschutzAusgabeSperre ===
+      'function'
+  ) {
+    const allowed =
+      await zeigeDatenschutzAusgabeSperre(
+        names,
+        channel,
+        {
+          requiresPhoto: false
+        }
+      );
+
+    if (!allowed) {
+      return;
+    }
+  }
+
+  const manifestId =
+    'slzb_broadcast_result_' +
+    Date.now() +
+    '_' +
+    Math.random()
+      .toString(36)
+      .slice(2,9);
+
+  const participants =
+    names.map(name => ({
+      participant_role: name
+    }));
+
+  const manifest = {
+    version: 1,
+    createdAt:
+      new Date().toISOString(),
+    mode: 'result',
+    format,
+    competition: {
+      id:
+        competition.id,
+      name:
+        competition.name,
+      location:
+        competition.location || '',
+      starts_on:
+        competition.starts_on || '',
+      ends_on:
+        competition.ends_on || ''
+    },
+    result: {
+      id:
+        result.id,
+      title:
+        [
+          result.discipline,
+          result.round
+        ]
+          .filter(Boolean)
+          .join(' - ') ||
+        'Aktuelles Ergebnis',
+      sport_id:
+        competition.sport_id ||
+        result.sport_id ||
+        '',
+      event_date:
+        result.event_date || '',
+      placement:
+        result.placement || null,
+      medal:
+        result.medal || '',
+      level:
+        competition.name || '',
+      result_text:
+        result.result_text || '',
+      short_info:
+        [
+          competition.location,
+          competition.name
+        ]
+          .filter(Boolean)
+          .join(' - '),
+      achievement_participants:
+        participants,
+      achievement_media: []
+    }
+  };
+
+  localStorage.setItem(
+    manifestId,
+    JSON.stringify(manifest)
+  );
+
+  console.log(
+    '[Broadcast Result] Manifest:',
+    manifest
+  );
+
+  window.open(
+    'sports-broadcast.html?' +
+      new URLSearchParams({
+        mode:
+          'manifest',
+        manifestId
+      }).toString(),
+    '_blank',
+    'noopener'
+  );
+}
+
 function broadcastTeamVorstellenOeffnen() {
   const competition =
     broadcastAktuelleCompetition();
@@ -1573,7 +2083,12 @@ async function renderBroadcastStudio() {
           'Aktuelle Entwicklungen aus der Veranstaltung darstellen.',
           [
             'Tagesprogramm',
-            'Aktuelle Ergebnisse',
+            {
+              label: 'Aktuelle Ergebnisse',
+              enabled: true,
+              onclick:
+                'broadcastAktuelleErgebnisseOeffnen()'
+            },
             'Finals',
             'Medaillen',
             'Staffeln'
