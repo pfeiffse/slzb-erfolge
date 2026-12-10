@@ -87,10 +87,13 @@ function renderAthlete(a){
       ?a.letzte_erfolge.slice(0,3)
       :[];
 
-  const competitionName=
-    a.competition_name||
-    a.broadcast_text||
-    'Teamvorstellung';
+  const kicker=
+    a.presentation_context==='team'
+      ?(
+          a.competition_name||
+          'Teamvorstellung'
+        )
+      :'Athlet im Fokus';
 
   const competitionHtml=
     competitions.length
@@ -157,7 +160,7 @@ function renderAthlete(a){
 
       <div class="athlete-content">
         <div class="athlete-kicker">
-          ${esc(competitionName)}
+          ${esc(kicker)}
         </div>
 
         <h1 class="athlete-name">
@@ -965,6 +968,9 @@ function loadBroadcastManifestMode(){
       )
         ?athlete.letzte_erfolge
         :[];
+
+    athlete.presentation_context=
+      'team';
 
     athlete.competition_name=
       competition.name||'';
