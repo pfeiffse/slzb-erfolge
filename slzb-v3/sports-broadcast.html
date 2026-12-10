@@ -36,6 +36,103 @@ body[data-broadcast-format="events"] .athlete-content{
 .athlete-previous-wins{
   margin-top:14px;
 }
+
+.result-collage{
+  position:absolute;
+  inset:0;
+  display:grid;
+  gap:3px;
+  overflow:hidden;
+  background:#020b18;
+}
+
+.result-collage-item{
+  position:relative;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+  background:#07182d;
+}
+
+.result-collage-item img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 18%;
+  filter:
+    brightness(.79)
+    saturate(1.05);
+  animation:
+    collageCam 12s linear both;
+}
+
+.result-collage-name{
+  position:absolute;
+  left:10px;
+  bottom:10px;
+  z-index:2;
+  max-width:calc(100% - 20px);
+  padding:5px 9px;
+  border-radius:5px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  background:rgba(2,11,24,.72);
+  color:#fff;
+  font-size:clamp(11px,.9vw,16px);
+  font-weight:750;
+}
+
+.result-collage-two{
+  grid-template-columns:
+    repeat(2,minmax(0,1fr));
+}
+
+.result-collage-three{
+  grid-template-columns:
+    1.35fr 1fr;
+  grid-template-rows:
+    repeat(2,minmax(0,1fr));
+}
+
+.result-collage-three
+.result-collage-item-1{
+  grid-row:1 / 3;
+}
+
+.result-collage-four{
+  grid-template-columns:
+    repeat(2,minmax(0,1fr));
+  grid-template-rows:
+    repeat(2,minmax(0,1fr));
+}
+
+.result-collage-more{
+  position:absolute;
+  right:16px;
+  top:16px;
+  z-index:4;
+  display:grid;
+  place-items:center;
+  min-width:48px;
+  height:48px;
+  padding:0 10px;
+  border-radius:999px;
+  background:#dfb84d;
+  color:#03152d;
+  font-size:18px;
+  font-weight:950;
+  box-shadow:0 8px 25px rgba(0,0,0,.32);
+}
+
+@keyframes collageCam{
+  from{
+    transform:scale(1.01);
+  }
+  to{
+    transform:scale(1.065);
+  }
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -44,7 +141,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function template(e){const h=[e.title,e.short_info,e.result_text,e.level].join(' ').toLowerCase(),n=(e.achievement_participants||[]).length;if(/rekord|bestzeit|bestleistung/.test(h))return'record';if(n>2||/team|mannschaft|staffel/.test(h))return'team';if(/meister|champion|titel/.test(h)||String(e.medal).toLowerCase()==='gold')return'championship';if(e.placement||/silber|bronze|gold/.test(String(e.medal).toLowerCase()))return'podium';return'story'}
 function headlineClass(title){const n=String(title||'').length;return n>62?'very-long':n>38?'long':''}
 function medalClass(e){const m=String(e?.medal??'').trim().toLowerCase(),p=Number(e?.placement);if(m.includes('gold')||p===1)return 'medal-gold';if(m.includes('silber')||m.includes('silver')||p===2)return 'medal-silver';if(m.includes('bronze')||p===3)return 'medal-bronze';return '';}
-function render(e){const t=template(e),people=(e.achievement_participants||[]).map(x=>x.participant_role).filter(Boolean).join(' · '),sport=resolveSportName(e.sport_id),img=image(e),place=e.placement?String(e.placement).replace(/\. Platz$/,''):'';root.innerHTML=`<section class="scene ${t} ${medalClass(e)}">${img?`<img class="photo" src="${esc(img)}">`:''}<div class="scrim"></div><div class="grid"></div><div class="content"><div class="sport">${esc(sport)}</div><h1 class="headline ${headlineClass(e.title)}" data-place="${esc(place)}">${esc(e.title||'Sportlicher Erfolg')}</h1><div class="details">${people?`<div class="detail">${esc(people)}</div>`:''}${e.level?`<div class="detail">${esc(e.level)}</div>`:''}${(e.result_text||e.medal||e.placement)?`<div class="detail result">${esc(e.result_text||e.medal||(e.placement+'. Platz'))}</div>`:''}</div>${e.short_info?`<div class="desc">${esc(e.short_info)}</div>`:''}</div></section>`}
+function render(e){const t=template(e),people=(e.achievement_participants||[]).map(x=>x.participant_role).filter(Boolean).join(' · '),sport=resolveSportName(e.sport_id),img=image(e),visual=resultVisualHtml(e),place=e.placement?String(e.placement).replace(/\. Platz$/,''):'';root.innerHTML=`<section class="scene ${t} ${medalClass(e)}">${visual}<div class="scrim"></div><div class="grid"></div><div class="content"><div class="sport">${esc(sport)}</div><h1 class="headline ${headlineClass(e.title)}" data-place="${esc(place)}">${esc(e.title||'Sportlicher Erfolg')}</h1><div class="details">${people?`<div class="detail">${esc(people)}</div>`:''}${e.level?`<div class="detail">${esc(e.level)}</div>`:''}${(e.result_text||e.medal||e.placement)?`<div class="detail result">${esc(e.result_text||e.medal||(e.placement+'. Platz'))}</div>`:''}</div>${e.short_info?`<div class="desc">${esc(e.short_info)}</div>`:''}</div></section>`}
 async function api(path,params=''){
  const c=window.SLZB_CONFIG||{};
  if(!c.supabaseUrl||!c.supabaseAnonKey||c.supabaseUrl.includes('HIER_')) throw Error('config.js ist noch nicht mit Supabase URL und Anon Key ausgefüllt');
@@ -120,6 +217,127 @@ function image(e){
   return String(
     participantImage
   );
+}
+
+
+function resultParticipantImages(e){
+  const rows=
+    Array.isArray(e?.participant_images)
+      ?e.participant_images
+      :[];
+
+  const images=[];
+  const used=new Set();
+
+  for(const row of rows){
+    const url=
+      String(row?.bild_url||'').trim();
+
+    if(!url||used.has(url)){
+      continue;
+    }
+
+    used.add(url);
+
+    images.push({
+      url,
+      name:
+        String(row?.name||'').trim()
+    });
+  }
+
+  return images;
+}
+
+
+function resultHasCompetitionImage(e){
+  return (
+    Array.isArray(e?.achievement_media) &&
+    e.achievement_media.some(item=>
+      Boolean(item?.storage_path)
+    )
+  );
+}
+
+
+function resultVisualHtml(e){
+  /*
+   * Ein aktuelles Wettkampfbild hat immer Vorrang.
+   */
+  if(resultHasCompetitionImage(e)){
+    const url=image(e);
+
+    return url
+      ?`<img
+          class="photo"
+          src="${esc(url)}"
+          alt="">`
+      :'';
+  }
+
+  const images=
+    resultParticipantImages(e);
+
+  if(!images.length){
+    const fallback=image(e);
+
+    return fallback
+      ?`<img
+          class="photo"
+          src="${esc(fallback)}"
+          alt="">`
+      :'';
+  }
+
+  if(images.length===1){
+    return `<img
+      class="photo"
+      src="${esc(images[0].url)}"
+      alt="${esc(images[0].name)}">`;
+  }
+
+  const visible=
+    images.slice(0,4);
+
+  const countClass=
+    visible.length===2
+      ?'result-collage-two'
+      :visible.length===3
+        ?'result-collage-three'
+        :'result-collage-four';
+
+  return `
+    <div
+      class="result-collage ${countClass}">
+
+      ${visible.map((item,index)=>`
+        <div
+          class="result-collage-item
+            result-collage-item-${index+1}">
+
+          <img
+            src="${esc(item.url)}"
+            alt="${esc(item.name)}">
+
+          ${item.name
+            ?`<div
+                class="result-collage-name">
+                ${esc(item.name)}
+              </div>`
+            :''
+          }
+        </div>
+      `).join('')}
+
+      ${images.length>4
+        ?`<div
+            class="result-collage-more">
+            +${images.length-4}
+          </div>`
+        :''
+      }
+    </div>
+  `;
 }
 
 function athleteImage(a){if(a.bild_url)return a.bild_url;if(a.storage_path){const c=window.SLZB_CONFIG||{};return c.supabaseUrl.replace(/\/$/,'')+'/storage/v1/object/public/'+encodeURIComponent(a.storage_bucket||'achievement-media')+'/'+a.storage_path.split('/').map(encodeURIComponent).join('/')}return''}

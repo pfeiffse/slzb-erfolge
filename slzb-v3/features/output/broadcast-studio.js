@@ -2023,7 +2023,8 @@ function broadcastAktuelleErgebnisseOeffnen(
   const isFinalMode =
     mode === 'finals';
 
-  const isRelayMode =
+  const isTeamMode =
+    mode === 'teams' ||
     mode === 'relays';
 
   const dialogTitle =
@@ -2031,8 +2032,8 @@ function broadcastAktuelleErgebnisseOeffnen(
       ? 'Medaillen'
       : isFinalMode
         ? 'Finals'
-        : isRelayMode
-          ? 'Staffeln'
+        : isTeamMode
+          ? 'Staffel / Team'
           : 'Aktuelle Ergebnisse';
 
   const emptyMessage =
@@ -2040,8 +2041,8 @@ function broadcastAktuelleErgebnisseOeffnen(
       ? 'Fuer diese Veranstaltung sind noch keine Medaillen oder Top-3-Platzierungen vorhanden.'
       : isFinalMode
         ? 'Fuer diese Veranstaltung sind noch keine Finalergebnisse vorhanden.'
-        : isRelayMode
-          ? 'Fuer diese Veranstaltung sind noch keine Staffelergebnisse vorhanden.'
+        : isTeamMode
+          ? 'Fuer diese Veranstaltung sind noch keine Staffel- oder Teamergebnisse vorhanden.'
           : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
 
   const results =
@@ -2052,14 +2053,17 @@ function broadcastAktuelleErgebnisseOeffnen(
         broadcastErgebnisHatInhalt
       )
       .filter(result => {
-        if (isRelayMode) {
-          return (
+        if (isTeamMode) {
+          const resultType =
             String(
               result.result_type || ''
             )
               .trim()
-              .toLowerCase() ===
-            'relay'
+              .toLowerCase();
+
+          return (
+            resultType === 'relay' ||
+            resultType === 'team'
           );
         }
 
@@ -2591,8 +2595,10 @@ async function broadcastErgebnisAusgabeStarten() {
         [
           result.discipline ||
             (
-              result.result_type === 'relay'
-                ? 'Staffel'
+              ['relay', 'team'].includes(
+                result.result_type
+              )
+                ? 'Staffel / Team'
                 : ''
             ),
           result.round
@@ -2600,8 +2606,10 @@ async function broadcastErgebnisAusgabeStarten() {
           .filter(Boolean)
           .join(' - ') ||
         (
-          result.result_type === 'relay'
-            ? 'Staffelergebnis'
+          ['relay', 'team'].includes(
+            result.result_type
+          )
+            ? 'Staffel- / Teamergebnis'
             : 'Aktuelles Ergebnis'
         ),
       sport_id:
@@ -2656,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=resultmedia3&' +
+    'sports-broadcast.html?v=teams2&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -3592,10 +3600,10 @@ async function renderBroadcastStudio() {
                 "broadcastAktuelleErgebnisseOeffnen('medals')"
             },
             {
-              label: 'Staffeln',
+              label: 'Staffel / Team',
               enabled: true,
               onclick:
-                "broadcastAktuelleErgebnisseOeffnen('relays')"
+                "broadcastAktuelleErgebnisseOeffnen('teams')"
             }
           ]
         )}
