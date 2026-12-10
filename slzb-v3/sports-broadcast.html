@@ -457,6 +457,28 @@ body[data-broadcast-format="story"] .program-progress{
   cursor:not-allowed;
   opacity:.55;
 }
+
+
+.broadcast-video-ready-download{
+  display:block;
+  margin-top:10px;
+  padding:10px 14px;
+  border-radius:8px;
+  background:#78d5ff;
+  color:#03152d;
+  font-weight:900;
+  text-align:center;
+  text-decoration:none;
+  cursor:pointer;
+}
+
+.broadcast-video-ready-download:hover,
+.broadcast-video-ready-download:focus{
+  background:#a6e5ff;
+  color:#03152d;
+  outline:2px solid #fff;
+  outline-offset:2px;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -2013,6 +2035,8 @@ let broadcastVideoExpectedEnd=0;
 let broadcastVideoStopping=false;
 let broadcastVideoFinalizing=false;
 let broadcastVideoStopFallbackTimer=null;
+let broadcastVideoDownloadUrl=null;
+let broadcastVideoDownloadName='';
 
 
 
@@ -2551,6 +2575,104 @@ async function broadcastVideoMp4Konvertieren(
 }
 
 
+
+function broadcastVideoFertigenDownloadEntfernen(){
+  const existing=
+    document.getElementById(
+      'broadcast-video-ready-download'
+    );
+
+  if(existing){
+    existing.remove();
+  }
+
+  if(broadcastVideoDownloadUrl){
+    try{
+      URL.revokeObjectURL(
+        broadcastVideoDownloadUrl
+      );
+    }catch(error){
+      console.debug(
+        '[Videoexport] Blob-URL freigeben:',
+        error
+      );
+    }
+  }
+
+  broadcastVideoDownloadUrl=null;
+  broadcastVideoDownloadName='';
+}
+
+
+function broadcastVideoFertigenDownloadAnzeigen(
+  blob,
+  filename
+){
+  broadcastVideoFertigenDownloadEntfernen();
+
+  broadcastVideoDownloadUrl=
+    URL.createObjectURL(
+      blob
+    );
+
+  broadcastVideoDownloadName=
+    filename;
+
+  const panel=
+    document.getElementById(
+      'broadcast-video-export'
+    );
+
+  if(!panel){
+    return;
+  }
+
+  const button=
+    document.createElement('a');
+
+  button.id=
+    'broadcast-video-ready-download';
+
+  button.className=
+    'broadcast-video-ready-download';
+
+  button.href=
+    broadcastVideoDownloadUrl;
+
+  button.download=
+    filename;
+
+  button.rel=
+    'noopener';
+
+  button.textContent=
+    'Fertiges Video herunterladen';
+
+  button.addEventListener(
+    'click',
+    function(){
+      console.info(
+        '[Videoexport] Manueller Download angeklickt:',
+        {
+          filename:
+            filename,
+
+          size:
+            blob.size
+        }
+      );
+    }
+  );
+
+  panel.appendChild(
+    button
+  );
+
+  broadcastVideoStatus(
+    'Video ist fertig. Falls der Download nicht automatisch startet, bitte auf „Fertiges Video herunterladen“ klicken.'
+  );
+}
+
 function broadcastVideoDownload(
   blob,
   extension
@@ -2564,11 +2686,6 @@ function broadcastVideoDownload(
     );
   }
 
-  /*
-   * Dateinamen vor dem Diagnoseprotokoll erzeugen.
-   * Bisher wurde hier auf eine nicht definierte Variable
-   * "filename" zugegriffen.
-   */
   const filename=
     broadcastVideoDateiname(
       extension
@@ -2588,59 +2705,62 @@ function broadcastVideoDownload(
     }
   );
 
-  const url=
-    URL.createObjectURL(
-      blob
-    );
+  /*
+   * Dauerhaften sichtbaren Downloadlink erzeugen.
+   * Dieser funktioniert auch dann, wenn der Browser einen
+   * automatischen Download nach langer Konvertierung blockiert.
+   */
+  broadcastVideoFertigenDownloadAnzeigen(
+    blob,
+    filename
+  );
 
-  const link=
+  /*
+   * Automatischen Download weiterhin versuchen.
+   */
+  const autoLink=
     document.createElement('a');
 
-  link.href=
-    url;
+  autoLink.href=
+    broadcastVideoDownloadUrl;
 
-  link.download=
+  autoLink.download=
     filename;
 
-  link.rel=
+  autoLink.rel=
     'noopener';
 
-  link.style.display=
+  autoLink.style.display=
     'none';
 
   document.body.appendChild(
-    link
+    autoLink
   );
 
-  /*
-   * Der programmgesteuerte Download wird unmittelbar
-   * ausgelöst. Der Link bleibt bis nach click() im DOM.
-   */
-  link.click();
+  try{
+    autoLink.click();
 
-  setTimeout(function(){
-    link.remove();
-  },1000);
+    console.info(
+      '[Videoexport] Automatischer Download ausgelöst:',
+      {
+        filename:
+          filename,
 
-  /*
-   * Blob-URL mit deutlicher Verzögerung freigeben.
-   */
-  setTimeout(function(){
-    URL.revokeObjectURL(
-      url
+        size:
+          blob.size
+      }
     );
-  },30000);
 
-  console.info(
-    '[Videoexport] Download ausgelöst:',
-    {
-      filename:
-        filename,
+  }catch(error){
+    console.warn(
+      '[Videoexport] Automatischer Download wurde blockiert. Der manuelle Downloadbutton bleibt verfügbar.',
+      error
+    );
+  }
 
-      size:
-        blob.size
-    }
-  );
+  setTimeout(function(){
+    autoLink.remove();
+  },1000);
 
   return filename;
 }
@@ -3515,6 +3635,8 @@ async function broadcastVideoExportStarten(){
 
     broadcastVideoFinalizing=false;
     broadcastVideoStopping=false;
+
+    broadcastVideoFertigenDownloadEntfernen();
 
     if(broadcastVideoStopFallbackTimer){
       clearTimeout(
