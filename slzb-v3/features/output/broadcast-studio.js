@@ -1938,6 +1938,35 @@ async function broadcastResultMediaLoeschen(
 }
 
 
+
+function broadcastIstFinalErgebnis(
+  result
+) {
+  const round =
+    String(
+      result?.round || ''
+    )
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  if (!round) {
+    return false;
+  }
+
+  return (
+    /(^|\s|[-_/])(a|b|c)?-?final(e)?($|\s|[-_/])/
+      .test(round) ||
+    round.includes('endrunde') ||
+    round.includes('endlauf') ||
+    round.includes('platzierungslauf') ||
+    round.includes('medaillenlauf') ||
+    round.includes('gold medal') ||
+    round.includes('bronze medal')
+  );
+}
+
 function broadcastMedailleAusErgebnis(
   result
 ) {
@@ -1991,15 +2020,22 @@ function broadcastAktuelleErgebnisseOeffnen(
   const isMedalMode =
     mode === 'medals';
 
+  const isFinalMode =
+    mode === 'finals';
+
   const dialogTitle =
     isMedalMode
       ? 'Medaillen'
-      : 'Aktuelle Ergebnisse';
+      : isFinalMode
+        ? 'Finals'
+        : 'Aktuelle Ergebnisse';
 
   const emptyMessage =
     isMedalMode
       ? 'Fuer diese Veranstaltung sind noch keine Medaillen oder Top-3-Platzierungen vorhanden.'
-      : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
+      : isFinalMode
+        ? 'Fuer diese Veranstaltung sind noch keine Finalergebnisse vorhanden.'
+        : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
 
   const results =
     (
@@ -2009,6 +2045,12 @@ function broadcastAktuelleErgebnisseOeffnen(
         broadcastErgebnisHatInhalt
       )
       .filter(result => {
+        if (isFinalMode) {
+          return broadcastIstFinalErgebnis(
+            result
+          );
+        }
+
         if (!isMedalMode) {
           return true;
         }
@@ -3510,7 +3552,12 @@ async function renderBroadcastStudio() {
               onclick:
                 'broadcastAktuelleErgebnisseOeffnen()'
             },
-            'Finals',
+            {
+              label: 'Finals',
+              enabled: true,
+              onclick:
+                "broadcastAktuelleErgebnisseOeffnen('finals')"
+            },
             {
               label: 'Medaillen',
               enabled: true,
