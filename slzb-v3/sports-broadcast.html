@@ -96,6 +96,109 @@ body[data-broadcast-format="events"] .athlete-content{
     transform:scale(1.055);
   }
 }
+
+.broadcast-video-export{
+  position:fixed;
+  top:18px;
+  right:18px;
+  z-index:1000;
+  width:min(340px,calc(100vw - 36px));
+  padding:14px;
+  border:1px solid rgba(120,213,255,.32);
+  border-radius:12px;
+  background:rgba(2,11,24,.92);
+  color:#fff;
+  box-shadow:0 12px 40px rgba(0,0,0,.38);
+  backdrop-filter:blur(12px);
+  font-family:Segoe UI,Arial,sans-serif;
+}
+
+.broadcast-video-export.is-recording{
+  border-color:#ef4444;
+}
+
+.broadcast-video-export-title{
+  font-size:12px;
+  font-weight:900;
+  letter-spacing:.13em;
+  text-transform:uppercase;
+  color:#78d5ff;
+}
+
+.broadcast-video-export-info{
+  margin-top:5px;
+  font-size:13px;
+  line-height:1.35;
+  color:#d5e8f4;
+}
+
+.broadcast-video-export-status{
+  min-height:18px;
+  margin-top:8px;
+  font-size:12px;
+  color:#bad5e7;
+}
+
+.broadcast-video-export-actions{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+}
+
+.broadcast-video-export button{
+  appearance:none;
+  border:0;
+  border-radius:7px;
+  padding:9px 13px;
+  cursor:pointer;
+  font:inherit;
+  font-size:13px;
+  font-weight:850;
+}
+
+.broadcast-video-export-start{
+  flex:1;
+  background:#78d5ff;
+  color:#03152d;
+}
+
+.broadcast-video-export-start:hover{
+  background:#a3e4ff;
+}
+
+.broadcast-video-export-start:disabled{
+  cursor:not-allowed;
+  opacity:.55;
+}
+
+.broadcast-video-export-hide{
+  background:rgba(255,255,255,.10);
+  color:#fff;
+}
+
+.broadcast-video-countdown{
+  position:fixed;
+  inset:0;
+  z-index:1100;
+  display:grid;
+  place-items:center;
+  pointer-events:none;
+  background:rgba(2,11,24,.25);
+  color:#fff;
+  font-family:Segoe UI,Arial,sans-serif;
+  font-size:clamp(90px,18vw,260px);
+  font-weight:950;
+  text-shadow:0 10px 40px rgba(0,0,0,.55);
+}
+
+.broadcast-video-countdown[hidden]{
+  display:none;
+}
+
+body.broadcast-video-recording
+.broadcast-video-export{
+  display:none;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -1304,6 +1407,570 @@ function loadBroadcastManifestMode(){
 }
 
 
+
+let broadcastVideoRecorder=null;
+let broadcastVideoStream=null;
+let broadcastVideoChunks=[];
+let broadcastVideoStopTimer=null;
+let broadcastVideoSceneTimer=null;
+let broadcastVideoStartedAt=0;
+let broadcastVideoClockTimer=null;
+
+
+function broadcastVideoSlug(value){
+  return String(value||'slzb-broadcast')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g,'')
+    .replace(/\u00df/g,'ss')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-')
+    .replace(/^-+|-+$/g,'')
+    .slice(0,90)||
+    'slzb-broadcast';
+}
+
+
+function broadcastVideoMimeType(){
+  const candidates=[
+    'video/mp4;codecs=avc1.42E01E',
+    'video/mp4',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm'
+  ];
+
+  for(const type of candidates){
+    if(
+      typeof MediaRecorder!=='undefined' &&
+      MediaRecorder.isTypeSupported(type)
+    ){
+      return type;
+    }
+  }
+
+  return '';
+}
+
+
+function broadcastVideoExtension(type){
+  return String(type||'')
+    .toLowerCase()
+    .includes('mp4')
+      ?'mp4'
+      :'webm';
+}
+
+
+function broadcastVideoStatus(text){
+  const el=document.getElementById(
+    'broadcast-video-export-status'
+  );
+
+  if(el){
+    el.textContent=text||'';
+  }
+}
+
+
+function broadcastVideoExportDauer(){
+  /*
+   * Teammanifest: jede Szene genau einmal.
+   * Eine Szene bzw. Ergebnis/Athlet: ca. 9 Sekunden.
+   */
+  if(
+    Array.isArray(teamScenes) &&
+    teamScenes.length>1
+  ){
+    return Math.max(
+      9000,
+      teamScenes.length*D
+    );
+  }
+
+  return 9000;
+}
+
+
+function broadcastVideoDateiname(extension){
+  const competitionName=
+    teamScenes?.[0]?.competition?.name||
+    document.querySelector(
+      '.athlete-kicker'
+    )?.textContent||
+    document.querySelector(
+      '.desc'
+    )?.textContent||
+    'slzb-broadcast';
+
+  const headline=
+    document.querySelector(
+      '.headline,.athlete-name'
+    )?.textContent||
+    '';
+
+  const format=
+    document.body.dataset.broadcastFormat||
+    broadcastTargetFormat()||
+    'events';
+
+  return [
+    'slzb',
+    competitionName,
+    headline,
+    format
+  ]
+    .filter(Boolean)
+    .map(broadcastVideoSlug)
+    .join('-')
+    .slice(0,170)+
+    '.'+
+    extension;
+}
+
+
+function broadcastVideoExportOberflaeche(){
+  if(
+    document.getElementById(
+      'broadcast-video-export'
+    )
+  ){
+    return;
+  }
+
+  const panel=document.createElement('div');
+
+  panel.id='broadcast-video-export';
+  panel.className='broadcast-video-export';
+
+  panel.innerHTML=
+    '<div class="broadcast-video-export-title">'+
+      'Videoexport'+
+    '</div>'+
+    '<div class="broadcast-video-export-info">'+
+      'Nimmt diesen Broadcast einmal vollständig auf. '+
+      'Im Browserdialog bitte diesen Tab auswählen.'+
+    '</div>'+
+    '<div '+
+      'id="broadcast-video-export-status" '+
+      'class="broadcast-video-export-status">'+
+      'Bereit zur Aufnahme'+
+    '</div>'+
+    '<div class="broadcast-video-export-actions">'+
+      '<button '+
+        'id="broadcast-video-export-start" '+
+        'type="button" '+
+        'class="broadcast-video-export-start">'+
+        'Video exportieren'+
+      '</button>'+
+      '<button '+
+        'type="button" '+
+        'class="broadcast-video-export-hide">'+
+        'Ausblenden'+
+      '</button>'+
+    '</div>';
+
+  const countdown=document.createElement('div');
+
+  countdown.id='broadcast-video-countdown';
+  countdown.className='broadcast-video-countdown';
+  countdown.hidden=true;
+
+  document.body.appendChild(panel);
+  document.body.appendChild(countdown);
+
+  panel.querySelector(
+    '.broadcast-video-export-start'
+  )?.addEventListener(
+    'click',
+    broadcastVideoExportStarten
+  );
+
+  panel.querySelector(
+    '.broadcast-video-export-hide'
+  )?.addEventListener(
+    'click',
+    function(){
+      panel.remove();
+    }
+  );
+}
+
+
+async function broadcastVideoCountdown(){
+  const el=document.getElementById(
+    'broadcast-video-countdown'
+  );
+
+  if(!el){
+    return;
+  }
+
+  el.hidden=false;
+
+  for(const value of ['3','2','1']){
+    el.textContent=value;
+
+    await new Promise(function(resolve){
+      setTimeout(resolve,700);
+    });
+  }
+
+  el.textContent='START';
+
+  await new Promise(function(resolve){
+    setTimeout(resolve,450);
+  });
+
+  el.hidden=true;
+}
+
+
+function broadcastVideoTeamZuruecksetzen(){
+  if(
+    Array.isArray(teamScenes) &&
+    teamScenes.length
+  ){
+    teamSceneIndex=0;
+    renderTeamScene(teamScenes[0]);
+  }
+}
+
+
+function broadcastVideoTeamEinmalStarten(){
+  if(
+    !Array.isArray(teamScenes) ||
+    teamScenes.length<=1
+  ){
+    return;
+  }
+
+  let nextIndex=1;
+
+  broadcastVideoSceneTimer=
+    setInterval(function(){
+      if(nextIndex>=teamScenes.length){
+        clearInterval(
+          broadcastVideoSceneTimer
+        );
+
+        broadcastVideoSceneTimer=null;
+        return;
+      }
+
+      wipe.classList.remove('go');
+      void wipe.offsetWidth;
+      wipe.classList.add('go');
+
+      setTimeout(function(){
+        teamSceneIndex=nextIndex;
+
+        renderTeamScene(
+          teamScenes[nextIndex]
+        );
+
+        nextIndex++;
+      },480);
+
+      setTimeout(function(){
+        wipe.classList.remove('go');
+      },1050);
+
+    },D);
+}
+
+
+function broadcastVideoAufraeumen(){
+  if(broadcastVideoStopTimer){
+    clearTimeout(
+      broadcastVideoStopTimer
+    );
+    broadcastVideoStopTimer=null;
+  }
+
+  if(broadcastVideoSceneTimer){
+    clearInterval(
+      broadcastVideoSceneTimer
+    );
+    broadcastVideoSceneTimer=null;
+  }
+
+  if(broadcastVideoClockTimer){
+    clearInterval(
+      broadcastVideoClockTimer
+    );
+    broadcastVideoClockTimer=null;
+  }
+
+  if(broadcastVideoStream){
+    for(
+      const track of
+      broadcastVideoStream.getTracks()
+    ){
+      track.stop();
+    }
+  }
+
+  broadcastVideoStream=null;
+  broadcastVideoRecorder=null;
+
+  document.body.classList.remove(
+    'broadcast-video-recording'
+  );
+
+  const startButton=
+    document.getElementById(
+      'broadcast-video-export-start'
+    );
+
+  if(startButton){
+    startButton.disabled=false;
+    startButton.textContent=
+      'Video exportieren';
+  }
+}
+
+
+function broadcastVideoStoppen(){
+  if(
+    broadcastVideoRecorder &&
+    broadcastVideoRecorder.state!=='inactive'
+  ){
+    broadcastVideoRecorder.stop();
+  }
+}
+
+
+async function broadcastVideoExportStarten(){
+  const startButton=
+    document.getElementById(
+      'broadcast-video-export-start'
+    );
+
+  if(
+    !navigator.mediaDevices?.getDisplayMedia ||
+    typeof MediaRecorder==='undefined'
+  ){
+    broadcastVideoStatus(
+      'Dieser Browser unterstützt die Videoaufnahme nicht.'
+    );
+    return;
+  }
+
+  if(startButton){
+    startButton.disabled=true;
+    startButton.textContent=
+      'Browserdialog öffnen ...';
+  }
+
+  try{
+    broadcastVideoStatus(
+      'Bitte im Browserdialog diesen Broadcast-Tab auswählen.'
+    );
+
+    broadcastVideoStream=
+      await navigator.mediaDevices.getDisplayMedia({
+        video:{
+          frameRate:{
+            ideal:30,
+            max:30
+          }
+        },
+        audio:false,
+        preferCurrentTab:true,
+        selfBrowserSurface:'include',
+        surfaceSwitching:'exclude'
+      });
+
+    const videoTrack=
+      broadcastVideoStream
+        .getVideoTracks()[0];
+
+    if(!videoTrack){
+      throw Error(
+        'Keine Videoquelle ausgewählt.'
+      );
+    }
+
+    videoTrack.addEventListener(
+      'ended',
+      broadcastVideoStoppen,
+      {
+        once:true
+      }
+    );
+
+    if(window._sceneTimer){
+      clearInterval(
+        window._sceneTimer
+      );
+
+      window._sceneTimer=null;
+    }
+
+    broadcastVideoTeamZuruecksetzen();
+
+    await broadcastVideoCountdown();
+
+    const mimeType=
+      broadcastVideoMimeType();
+
+    const recorderOptions={
+      videoBitsPerSecond:8000000
+    };
+
+    if(mimeType){
+      recorderOptions.mimeType=
+        mimeType;
+    }
+
+    broadcastVideoChunks=[];
+
+    broadcastVideoRecorder=
+      new MediaRecorder(
+        broadcastVideoStream,
+        recorderOptions
+      );
+
+    broadcastVideoRecorder.addEventListener(
+      'dataavailable',
+      function(event){
+        if(
+          event.data &&
+          event.data.size
+        ){
+          broadcastVideoChunks.push(
+            event.data
+          );
+        }
+      }
+    );
+
+    broadcastVideoRecorder.addEventListener(
+      'stop',
+      function(){
+        const actualType=
+          broadcastVideoRecorder?.mimeType||
+          mimeType||
+          'video/webm';
+
+        const blob=
+          new Blob(
+            broadcastVideoChunks,
+            {
+              type:actualType
+            }
+          );
+
+        if(!blob.size){
+          broadcastVideoStatus(
+            'Die Aufnahme enthält keine Videodaten.'
+          );
+
+          broadcastVideoAufraeumen();
+          return;
+        }
+
+        const extension=
+          broadcastVideoExtension(
+            actualType
+          );
+
+        const url=
+          URL.createObjectURL(blob);
+
+        const link=
+          document.createElement('a');
+
+        link.href=url;
+        link.download=
+          broadcastVideoDateiname(
+            extension
+          );
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(function(){
+          URL.revokeObjectURL(url);
+        },30000);
+
+        broadcastVideoStatus(
+          'Video wurde heruntergeladen ('+
+          extension.toUpperCase()+
+          ').'
+        );
+
+        broadcastVideoAufraeumen();
+      },
+      {
+        once:true
+      }
+    );
+
+    const duration=
+      broadcastVideoExportDauer();
+
+    document.body.classList.add(
+      'broadcast-video-recording'
+    );
+
+    broadcastVideoStartedAt=
+      Date.now();
+
+    broadcastVideoRecorder.start(250);
+
+    broadcastVideoTeamEinmalStarten();
+
+    broadcastVideoClockTimer=
+      setInterval(function(){
+        const elapsed=
+          Math.max(
+            0,
+            Date.now()-
+            broadcastVideoStartedAt
+          );
+
+        const remaining=
+          Math.max(
+            0,
+            duration-elapsed
+          );
+
+        broadcastVideoStatus(
+          'Aufnahme läuft · '+
+          Math.ceil(
+            remaining/1000
+          )+
+          ' s verbleibend'
+        );
+      },500);
+
+    broadcastVideoStopTimer=
+      setTimeout(
+        broadcastVideoStoppen,
+        duration
+      );
+
+  }catch(error){
+    console.error(
+      '[Videoexport]',
+      error
+    );
+
+    broadcastVideoStatus(
+      error?.name==='NotAllowedError'
+        ?'Aufnahme wurde abgebrochen oder nicht erlaubt.'
+        :(
+          error?.message||
+          'Videoexport fehlgeschlagen.'
+        )
+    );
+
+    broadcastVideoAufraeumen();
+  }
+}
+
 async function broadcastBootstrap(){
   const mode=broadcastParam('mode');
 
@@ -1377,4 +2044,9 @@ async function load(){
  }catch(e){console.error(e);root.innerHTML=`<div class="empty"><div><strong>Sportdaten nicht erreichbar</strong><small>${esc(e.message)}</small></div></div>`}
 }
 function next(){if(!items.length)return;wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go');setTimeout(()=>{sceneCount++;if(athletes.length&&(sceneCount===1||(sceneCount-1)%4===0)){{if(athleteIndex>0&&athleteIndex%athletes.length===0)athletes=shuffledAthletes(athletes);renderAthlete(athletes[athleteIndex++%athletes.length])}}else{i=(i+1)%items.length;render(items[i])}},480);setTimeout(()=>wipe.classList.remove('go'),1050)}broadcastBootstrap();
+
+setTimeout(
+  broadcastVideoExportOberflaeche,
+  700
+);
 </script></body></html>
