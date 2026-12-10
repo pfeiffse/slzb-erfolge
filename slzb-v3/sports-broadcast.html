@@ -2743,19 +2743,63 @@ function broadcastVideoTeamZuruecksetzen(){
 
 
 
+
 function broadcastVideoTeamEinmalStarten(){
   if(
     !Array.isArray(teamScenes) ||
     teamScenes.length<=1
   ){
+    broadcastVideoSceneTimer=
+      setTimeout(function(){
+        broadcastVideoSceneTimer=null;
+        broadcastVideoStoppen();
+      },broadcastVideoExportDauer());
+
     return;
   }
 
   let nextIndex=1;
 
+  function finalSceneStopPlanen(){
+    const finalScene=
+      teamScenes[
+        teamScenes.length-1
+      ];
+
+    const finalDuration=
+      broadcastTeamSceneDuration(
+        finalScene
+      );
+
+    console.info(
+      '[Videoexport] Letzte Szene erreicht.',
+      {
+        finalSceneType:
+          finalScene?.type || '',
+
+        finalSceneDuration:
+          finalDuration,
+
+        sceneCount:
+          teamScenes.length
+      }
+    );
+
+    /*
+     * Schlussfolie vollständig anzeigen und
+     * danach mit 400 ms Auslauf stoppen.
+     */
+    broadcastVideoSceneTimer=
+      setTimeout(function(){
+        broadcastVideoSceneTimer=null;
+        broadcastVideoStoppen();
+      },finalDuration+400);
+  }
+
+
   function scheduleNext(){
     if(nextIndex>=teamScenes.length){
-      broadcastVideoSceneTimer=null;
+      finalSceneStopPlanen();
       return;
     }
 
@@ -2877,6 +2921,30 @@ function broadcastVideoAufraeumen(){
 }
 
 
+
+function broadcastVideoStreamSofortStoppen(){
+  if(!broadcastVideoStream){
+    return;
+  }
+
+  try{
+    for(
+      const track of
+      broadcastVideoStream.getTracks()
+    ){
+      if(track.readyState!=='ended'){
+        track.stop();
+      }
+    }
+  }catch(error){
+    console.warn(
+      '[Videoexport] Capture-Stream konnte nicht vollständig beendet werden.',
+      error
+    );
+  }
+}
+
+
 function broadcastVideoStoppen(){
   if(broadcastVideoStopping){
     return;
@@ -2886,9 +2954,12 @@ function broadcastVideoStoppen(){
     broadcastVideoRecorder;
 
   if(!recorder){
+    broadcastVideoStreamSofortStoppen();
+
     broadcastVideoStatus(
       'Keine aktive Aufnahme vorhanden.'
     );
+
     return;
   }
 
@@ -2896,19 +2967,58 @@ function broadcastVideoStoppen(){
     recorder.state!=='recording' &&
     recorder.state!=='paused'
   ){
+    broadcastVideoStreamSofortStoppen();
     return;
   }
 
   broadcastVideoStopping=true;
 
+  if(broadcastVideoStopTimer){
+    clearTimeout(
+      broadcastVideoStopTimer
+    );
+
+    broadcastVideoStopTimer=null;
+  }
+
+  if(broadcastVideoWatchdogTimer){
+    clearInterval(
+      broadcastVideoWatchdogTimer
+    );
+
+    broadcastVideoWatchdogTimer=null;
+  }
+
+  if(broadcastVideoClockTimer){
+    clearInterval(
+      broadcastVideoClockTimer
+    );
+
+    broadcastVideoClockTimer=null;
+  }
+
+  broadcastVideoExpectedEnd=0;
+
   broadcastVideoStatus(
     'Aufnahme wird beendet ...'
   );
 
-  /*
-   * Letzten Datenblock ausdrücklich anfordern,
-   * bevor MediaRecorder gestoppt wird.
-   */
+  console.info(
+    '[Videoexport] Automatischer Stopp wird ausgeführt.',
+    {
+      recorderState:
+        recorder.state,
+
+      sceneIndex:
+        teamSceneIndex,
+
+      sceneCount:
+        Array.isArray(teamScenes)
+          ?teamScenes.length
+          :0
+    }
+  );
+
   try{
     recorder.requestData();
   }catch(error){
@@ -2918,10 +3028,6 @@ function broadcastVideoStoppen(){
     );
   }
 
-  /*
-   * Kleiner Abstand stellt sicher, dass der letzte
-   * dataavailable-Block verarbeitet werden kann.
-   */
   setTimeout(function(){
     try{
       if(
@@ -2930,12 +3036,16 @@ function broadcastVideoStoppen(){
       ){
         recorder.stop();
       }
+
+      broadcastVideoStreamSofortStoppen();
+
     }catch(error){
       console.error(
         '[Videoexport Stop]',
         error
       );
 
+      broadcastVideoStreamSofortStoppen();
       broadcastVideoStopping=false;
 
       broadcastVideoStatus(
@@ -2944,7 +3054,6 @@ function broadcastVideoStoppen(){
     }
   },150);
 }
-
 
 function broadcastVideoExportVerfuegbarkeitAktualisieren(){
   const button=
@@ -3197,6 +3306,7 @@ async function broadcastVideoExportStarten(){
     broadcastVideoRecorder.addEventListener(
       'stop',
       async function(){
+        broadcastVideoStreamSofortStoppen();
         if(broadcastVideoStopTimer){
           clearTimeout(
             broadcastVideoStopTimer
@@ -3365,8 +3475,12 @@ async function broadcastVideoExportStarten(){
      * 900 ms Auslaufzeit nach der letzten Szene.
      * So wird kein Übergang am Ende abgeschnitten.
      */
+    /*
+     * Der Szenenlauf stoppt normalerweise selbst.
+     * Der Gesamttimer ist nur noch der Sicherheits-Watchdog.
+     */
     const finalDuration=
-      duration + 900;
+      duration + 2000;
 
     document.body.classList.add(
       'broadcast-video-recording'
