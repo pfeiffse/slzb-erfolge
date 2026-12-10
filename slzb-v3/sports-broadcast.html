@@ -199,6 +199,173 @@ body.broadcast-video-recording
 .broadcast-video-export{
   display:none;
 }
+
+
+/*
+ * Instagram-Reel-Modus
+ * Ziel: 9:16, 1080 x 1920.
+ *
+ * Wichtige Inhalte bleiben innerhalb eines sicheren
+ * Bereichs, damit die Instagram-Bedienelemente sie
+ * nicht überdecken.
+ */
+body[data-broadcast-format="story"]{
+  background:#020b18;
+}
+
+body[data-broadcast-format="story"] .scene,
+body[data-broadcast-format="story"] .athlete-scene{
+  width:100%;
+  height:100%;
+  aspect-ratio:9 / 16;
+  margin:0 auto;
+  overflow:hidden;
+  background:#020b18;
+}
+
+body[data-broadcast-format="story"] .photo,
+body[data-broadcast-format="story"] .athlete-photo{
+  inset:-1%;
+  width:102%;
+  height:102%;
+  object-position:center 22%;
+}
+
+body[data-broadcast-format="story"] .content{
+  left:7.5vw;
+  right:7.5vw;
+  bottom:13vh;
+  max-width:none;
+}
+
+body[data-broadcast-format="story"] .headline{
+  max-width:100%;
+  margin-top:22px;
+  margin-bottom:22px;
+  font-size:clamp(48px,9.5vw,116px);
+  line-height:.91;
+}
+
+body[data-broadcast-format="story"] .headline.long{
+  font-size:clamp(42px,8.2vw,96px);
+  line-height:.94;
+}
+
+body[data-broadcast-format="story"] .headline.very-long{
+  font-size:clamp(36px,7.2vw,82px);
+  line-height:.97;
+}
+
+body[data-broadcast-format="story"] .sport{
+  padding:10px 20px;
+  font-size:clamp(16px,2.4vw,27px);
+}
+
+body[data-broadcast-format="story"] .details{
+  display:grid;
+  gap:12px;
+  max-width:100%;
+  font-size:clamp(21px,3.5vw,38px);
+}
+
+body[data-broadcast-format="story"] .detail{
+  width:fit-content;
+  max-width:100%;
+}
+
+body[data-broadcast-format="story"] .result{
+  padding:14px 18px;
+  border-left-width:7px;
+  font-size:clamp(27px,4.6vw,52px);
+}
+
+body[data-broadcast-format="story"] .desc{
+  max-width:100%;
+  margin-top:18px;
+  font-size:clamp(18px,2.8vw,31px);
+  line-height:1.35;
+}
+
+body[data-broadcast-format="story"] .athlete-content{
+  left:7.5vw;
+  right:7.5vw;
+  bottom:12.5vh;
+}
+
+body[data-broadcast-format="story"] .athlete-kicker{
+  padding:10px 17px;
+  font-size:clamp(14px,2.2vw,25px);
+}
+
+body[data-broadcast-format="story"] .athlete-name{
+  margin:22px 0 16px;
+  font-size:clamp(49px,10vw,120px);
+  line-height:.9;
+}
+
+body[data-broadcast-format="story"] .athlete-meta{
+  font-size:clamp(20px,3.4vw,38px);
+  line-height:1.28;
+}
+
+body[data-broadcast-format="story"] .athlete-text{
+  max-width:100%;
+  font-size:clamp(18px,2.8vw,31px);
+}
+
+body[data-broadcast-format="story"] .athlete-wins{
+  max-width:100%;
+  gap:10px;
+  margin-top:20px;
+}
+
+body[data-broadcast-format="story"] .athlete-win{
+  padding:11px 14px;
+  font-size:clamp(17px,2.6vw,29px);
+}
+
+body[data-broadcast-format="story"] .athlete-win small{
+  margin-top:5px;
+  font-size:.82em;
+}
+
+body[data-broadcast-format="story"] .result-collage-name{
+  left:6px;
+  right:6px;
+  bottom:6px;
+  padding:5px 7px;
+  font-size:clamp(9px,1.7vw,18px);
+}
+
+body[data-broadcast-format="story"] .team .content{
+  left:7vw;
+  right:7vw;
+}
+
+/*
+ * Exportpanel im Hochformat kompakter darstellen.
+ */
+body[data-broadcast-format="story"] .broadcast-video-export{
+  top:14px;
+  left:14px;
+  right:14px;
+  width:auto;
+  max-width:520px;
+  margin:0 auto;
+}
+
+
+/*
+ * Exportfläche für Reel-Aufnahmen.
+ * Der Tab bleibt bildschirmfüllend; FFmpeg normalisiert
+ * das fertige Video anschließend exakt auf 1080 x 1920.
+ */
+body[data-reel-export="true"]{
+  width:100vw;
+  height:100vh;
+  overflow:hidden;
+  background:#020b18;
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -1430,6 +1597,42 @@ function broadcastVideoSlug(value){
 }
 
 
+
+function broadcastVideoIstReel(){
+  const format=
+    String(
+      document.body.dataset.broadcastFormat ||
+      broadcastTargetFormat() ||
+      ''
+    )
+      .trim()
+      .toLowerCase();
+
+  return (
+    format==='story' ||
+    format==='reel'
+  );
+}
+
+
+function broadcastVideoZielInfo(){
+  if(broadcastVideoIstReel()){
+    return {
+      width:1080,
+      height:1920,
+      aspect:'9:16',
+      label:'Instagram Reel'
+    };
+  }
+
+  return {
+    width:1920,
+    height:1080,
+    aspect:'16:9',
+    label:'Broadcast'
+  };
+}
+
 function broadcastVideoMimeType(){
   const candidates=[
     'video/mp4;codecs=avc1.42E01E',
@@ -1689,33 +1892,60 @@ async function broadcastVideoMp4Konvertieren(
     inputData
   );
 
+  const reelMode=
+    broadcastVideoIstReel();
+
+  const reelFilter=
+    'scale=1080:1920:'+
+    'force_original_aspect_ratio=decrease,'+
+    'pad=1080:1920:'+
+    '(ow-iw)/2:(oh-ih)/2:'+
+    'color=0x020b18,'+
+    'setsar=1';
+
   let exitCode=-1;
 
   try{
+    const h264Args=[
+      '-i',
+      inputName,
+
+      '-an'
+    ];
+
+    if(reelMode){
+      h264Args.push(
+        '-vf',
+        reelFilter
+      );
+    }
+
+    h264Args.push(
+      '-c:v',
+      'libx264',
+
+      '-preset',
+      'veryfast',
+
+      '-crf',
+      '22',
+
+      '-pix_fmt',
+      'yuv420p',
+
+      '-r',
+      '30',
+
+      '-movflags',
+      '+faststart',
+
+      outputName
+    );
+
     exitCode=
-      await ffmpeg.exec([
-        '-i',
-        inputName,
-
-        '-an',
-
-        '-c:v',
-        'libx264',
-
-        '-preset',
-        'veryfast',
-
-        '-crf',
-        '22',
-
-        '-pix_fmt',
-        'yuv420p',
-
-        '-movflags',
-        '+faststart',
-
-        outputName
-      ]);
+      await ffmpeg.exec(
+        h264Args
+      );
 
   }catch(h264Error){
     console.warn(
@@ -1728,27 +1958,43 @@ async function broadcastVideoMp4Konvertieren(
       outputName
     );
 
+    const fallbackArgs=[
+      '-i',
+      inputName,
+
+      '-an'
+    ];
+
+    if(reelMode){
+      fallbackArgs.push(
+        '-vf',
+        reelFilter
+      );
+    }
+
+    fallbackArgs.push(
+      '-c:v',
+      'mpeg4',
+
+      '-q:v',
+      '4',
+
+      '-pix_fmt',
+      'yuv420p',
+
+      '-r',
+      '30',
+
+      '-movflags',
+      '+faststart',
+
+      outputName
+    );
+
     exitCode=
-      await ffmpeg.exec([
-        '-i',
-        inputName,
-
-        '-an',
-
-        '-c:v',
-        'mpeg4',
-
-        '-q:v',
-        '4',
-
-        '-pix_fmt',
-        'yuv420p',
-
-        '-movflags',
-        '+faststart',
-
-        outputName
-      ]);
+      await ffmpeg.exec(
+        fallbackArgs
+      );
   }
 
   if(exitCode!==0){
@@ -1916,7 +2162,9 @@ function broadcastVideoDateiname(extension){
     'slzb',
     competitionName,
     headline,
-    format
+    broadcastVideoIstReel()
+      ?'reel-1080x1920'
+      :format
   ]
     .filter(Boolean)
     .map(broadcastVideoSlug)
@@ -1946,10 +2194,23 @@ function broadcastVideoExportOberflaeche(){
       'Videoexport'+
     '</div>'+
     '<div class="broadcast-video-export-info">'+
-      'Exportiert diesen Broadcast als MP4. '+
-      'Falls der Browser nur WebM aufnehmen kann, '+
-      'wird die Aufnahme lokal in MP4 umgewandelt. '+
-      'Im Browserdialog bitte diesen Tab auswählen.'+
+      (
+      function(){
+        const target=
+          broadcastVideoZielInfo();
+
+        return (
+          target.label+
+          ' · '+
+          target.aspect+
+          ' · '+
+          target.width+
+          ' × '+
+          target.height+
+          '. Im Browserdialog bitte diesen Tab auswählen.'
+        );
+      }
+    )()+
     '</div>'+
     '<div '+
       'id="broadcast-video-export-status" '+
@@ -2171,6 +2432,27 @@ async function broadcastVideoExportStarten(){
     broadcastVideoStream=
       await navigator.mediaDevices.getDisplayMedia({
         video:{
+          width:{
+            ideal:
+              broadcastVideoIstReel()
+                ?1080
+                :1920
+          },
+
+          height:{
+            ideal:
+              broadcastVideoIstReel()
+                ?1920
+                :1080
+          },
+
+          aspectRatio:{
+            ideal:
+              broadcastVideoIstReel()
+                ?9/16
+                :16/9
+          },
+
           frameRate:{
             ideal:30,
             max:30
@@ -2280,7 +2562,13 @@ async function broadcastVideoExportStarten(){
               .toLowerCase()
               .includes('mp4');
 
-          if(directMp4){
+          const reelMode=
+            broadcastVideoIstReel();
+
+          if(
+            directMp4 &&
+            !reelMode
+          ){
             broadcastVideoDownload(
               sourceBlob,
               'mp4'
@@ -2415,6 +2703,21 @@ async function broadcastVideoExportStarten(){
 }
 
 async function broadcastBootstrap(){
+
+  const initialFormat=
+    broadcastTargetFormat();
+
+  document.body.dataset.broadcastFormat=
+    initialFormat;
+
+  document.body.dataset.reelExport=
+    (
+      initialFormat==='story' ||
+      initialFormat==='reel'
+    )
+      ?'true'
+      :'false';
+
   const mode=broadcastParam('mode');
 
   if(mode==='manifest'){

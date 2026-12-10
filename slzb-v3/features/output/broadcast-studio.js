@@ -658,7 +658,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=mp4export3&' +
+    'sports-broadcast.html?v=reel1080x1920-1&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -2664,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=mp4export3&' +
+    'sports-broadcast.html?v=reel1080x1920-1&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -3465,7 +3465,7 @@ async function broadcastTeamAusgabeErzeugen() {
   );
 
   window.open(
-    'sports-broadcast.html?v=mp4export3&' +
+    'sports-broadcast.html?v=reel1080x1920-1&' +
       params.toString(),
     '_blank',
     'noopener'
