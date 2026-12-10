@@ -658,7 +658,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=program3&' +
+    'sports-broadcast.html?v=teamprivacy1&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -2664,7 +2664,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=program3&' +
+    'sports-broadcast.html?v=teamprivacy1&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -2867,7 +2867,7 @@ async function broadcastProgrammAusgabeStarten(){
   localStorage.setItem(manifestId,JSON.stringify(manifest));
   console.log('[Broadcast Programm] Manifest:',manifest);
   const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
-  window.open('sports-broadcast.html?v=program3&'+params.toString(),'_blank','noopener');
+  window.open('sports-broadcast.html?v=teamprivacy1&'+params.toString(),'_blank','noopener');
 }
 
 function broadcastTeamVorstellenOeffnen() {
@@ -3381,7 +3381,117 @@ async function broadcastTeamAusgabeErzeugen() {
       }
     );
 
-  if (privacy.blocked) {
+  /*
+   * Datenschutz wird pro Person und pro Ausgabekanal
+   * ausgewertet.
+   *
+   * Namenssperre:
+   * Person wird aus dieser Ausgabe ausgeschlossen.
+   *
+   * Reine Fotosperre:
+   * Person bleibt in der Ausgabe, aber ohne Profilbild.
+   *
+   * Veranstaltung und Profile werden nicht verändert.
+   */
+  const privacyByName =
+    new Map(
+      (privacy.decisions || [])
+        .map(decision => [
+          String(
+            decision.name || ''
+          )
+            .trim()
+            .toLocaleLowerCase('de-DE'),
+
+          decision
+        ])
+    );
+
+  const excludedParticipants = [];
+  const participantsWithoutPhoto = [];
+  const outputParticipants = [];
+
+  for (const profile of participants) {
+    const normalizedName =
+      String(profile.name || '')
+        .trim()
+        .toLocaleLowerCase('de-DE');
+
+    const decision =
+      privacyByName.get(
+        normalizedName
+      ) || null;
+
+    /*
+     * Fail closed:
+     * Wenn für eine angefragte Person keine Entscheidung
+     * zurückgegeben wurde, wird sie nicht ausgegeben.
+     */
+    if (!decision) {
+      excludedParticipants.push({
+        profile,
+        reasons: [
+          'Keine eindeutige Datenschutzentscheidung verfügbar'
+        ]
+      });
+
+      continue;
+    }
+
+    if (decision.nameBlocked) {
+      excludedParticipants.push({
+        profile,
+        reasons:
+          Array.isArray(decision.reasons) &&
+          decision.reasons.length
+            ?decision.reasons
+            :[
+              'Namensnennung für diesen Kanal gesperrt'
+            ]
+      });
+
+      continue;
+    }
+
+    /*
+     * Die Entscheidung kann eine Fotosperre enthalten,
+     * obwohl die Namensnennung zulässig ist.
+     */
+    if (
+      decision.photoBlocked &&
+      profile.bild_url
+    ) {
+      participantsWithoutPhoto.push({
+        profile,
+        reasons:
+          Array.isArray(decision.reasons) &&
+          decision.reasons.length
+            ?decision.reasons
+            :[
+              'Foto für diesen Kanal gesperrt'
+            ]
+      });
+
+      outputParticipants.push({
+        ...profile,
+        bild_url: '',
+        storage_path: '',
+        storage_bucket: ''
+      });
+
+      continue;
+    }
+
+    outputParticipants.push(
+      profile
+    );
+  }
+
+  if (!outputParticipants.length) {
+    toast(
+      'Für den gewählten Ausgabekanal bleibt keine zulässige Person übrig.',
+      'danger'
+    );
 
     if (
       typeof zeigeDatenschutzAusgabeSperre ===
@@ -3398,6 +3508,88 @@ async function broadcastTeamAusgabeErzeugen() {
     }
 
     return;
+  }
+
+  if (
+    excludedParticipants.length ||
+    participantsWithoutPhoto.length
+  ) {
+    const channelLabel =
+      privacy.channelLabel ||
+      (
+        channel === 'social'
+          ?'Social Media'
+          :'Bildschirm / Veranstaltung'
+      );
+
+    const messageParts = [
+      'Datenschutzanpassung für '+
+      channelLabel+
+      ':',
+      '',
+      outputParticipants.length+
+      ' von '+
+      participants.length+
+      ' Personen können in der Teamvorstellung verwendet werden.'
+    ];
+
+    if (excludedParticipants.length) {
+      messageParts.push(
+        '',
+        'Aus der Ausgabe ausgeschlossen:'
+      );
+
+      for (
+        const item of
+        excludedParticipants
+      ) {
+        messageParts.push(
+          '• '+
+          (
+            item.profile.name ||
+            'Unbekannte Person'
+          )+
+          ' – '+
+          item.reasons.join(', ')
+        );
+      }
+    }
+
+    if (participantsWithoutPhoto.length) {
+      messageParts.push(
+        '',
+        'In der Ausgabe, aber ohne Profilbild:'
+      );
+
+      for (
+        const item of
+        participantsWithoutPhoto
+      ) {
+        messageParts.push(
+          '• '+
+          (
+            item.profile.name ||
+            'Unbekannte Person'
+          )+
+          ' – '+
+          item.reasons.join(', ')
+        );
+      }
+    }
+
+    messageParts.push(
+      '',
+      'Mit den zulässigen Personen fortfahren?'
+    );
+
+    const continueAllowed =
+      window.confirm(
+        messageParts.join('\n')
+      );
+
+    if (!continueAllowed) {
+      return;
+    }
   }
 
   const manifestId =
@@ -3417,7 +3609,7 @@ async function broadcastTeamAusgabeErzeugen() {
   ) {
     const historyRows =
       await Promise.all(
-        participants.map(
+        outputParticipants.map(
           async profile => {
             const rows =
               await ladeErfolgeDesProfils(
@@ -3455,7 +3647,7 @@ async function broadcastTeamAusgabeErzeugen() {
     '[Broadcast Team] historische Erfolge:',
     {
       athletes:
-        participants.length,
+        outputParticipants.length,
       loaded:
         [...historicalAchievements.values()]
           .reduce(
@@ -3477,6 +3669,34 @@ async function broadcastTeamAusgabeErzeugen() {
 
     format,
 
+    privacy: {
+      channel:
+        channel,
+
+      originalCount:
+        participants.length,
+
+      includedCount:
+        outputParticipants.length,
+
+      excludedNames:
+        excludedParticipants
+          .map(item =>
+            item.profile.name || ''
+          )
+          .filter(Boolean),
+
+      withoutPhotoNames:
+        participantsWithoutPhoto
+          .map(item =>
+            item.profile.name || ''
+          )
+          .filter(Boolean),
+
+      checkedAt:
+        new Date().toISOString()
+    },
+
     competition: {
       id:
         competition.id,
@@ -3495,7 +3715,7 @@ async function broadcastTeamAusgabeErzeugen() {
     },
 
     athletes:
-      participants.map(profile => ({
+      outputParticipants.map(profile => ({
         id:
           profile.id,
 
@@ -3660,7 +3880,7 @@ async function broadcastTeamAusgabeErzeugen() {
   );
 
   window.open(
-    'sports-broadcast.html?v=program3&' +
+    'sports-broadcast.html?v=teamprivacy1&' +
       params.toString(),
     '_blank',
     'noopener'
