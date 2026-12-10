@@ -1317,11 +1317,35 @@ async function broadcastTeamAusgabeErzeugen() {
               String(profile.id)
             ) || []
           )
-            .filter(item =>
-              String(item.status || '')
-                .toLowerCase() !==
-              'abgelehnt'
-            )
+            .filter(item => {
+              if (
+                String(item.status || '')
+                  .toLowerCase() ===
+                'abgelehnt'
+              ) {
+                return false;
+              }
+
+              const eventDate =
+                String(
+                  item.event_date || ''
+                ).slice(0,10);
+
+              const competitionStart =
+                String(
+                  competition.starts_on || ''
+                ).slice(0,10);
+
+              if (
+                eventDate &&
+                competitionStart &&
+                eventDate >= competitionStart
+              ) {
+                return false;
+              }
+
+              return true;
+            })
             .slice(0,3)
             .map(item => ({
               id:

@@ -103,12 +103,7 @@ function renderAthlete(a){
               ${esc(item.title||'Wettkampf')}
               <small>
                 ${[
-                  item.round,
-                  item.result_text,
-                  item.medal,
-                  item.placement
-                    ?item.placement+'. Platz'
-                    :null
+                  item.round
                 ]
                   .filter(Boolean)
                   .map(esc)
