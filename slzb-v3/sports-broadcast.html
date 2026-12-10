@@ -54,29 +54,51 @@ async function api(path,params=''){
  return r.json();
 }
 function image(e){
-  /*
-   * 1. Direktes Wettkampfbild
-   * 2. Profilbild-Fallback aus dem Manifest
-   * 3. Kein Bild
-   */
-  const mediaPath=
-    e?.achievement_media?.[0]
-      ?.storage_path||
-    '';
+  const media=
+    (
+      Array.isArray(e?.achievement_media)
+        ?e.achievement_media
+        :[]
+    )
+      .filter(item=>
+        item&&item.storage_path
+      )
+      .sort((a,b)=>
+        Number(a?.sort_order||0)-
+        Number(b?.sort_order||0)
+      )[0]||
+    null;
 
-  if(mediaPath){
-    const c=
+  if(media?.storage_path){
+    const config=
       window.SLZB_CONFIG||{};
 
-    return (
-      String(c.supabaseUrl||'')
-        .replace(/\/$/,'')+
-      '/storage/v1/object/public/achievement-media/'+
-      String(mediaPath)
+    const base=
+      String(
+        config.supabaseUrl||''
+      ).replace(/\/$/,'');
+
+    const bucket=
+      String(
+        media.storage_bucket||
+        'achievement-media'
+      );
+
+    const encodedPath=
+      String(media.storage_path)
         .split('/')
         .map(encodeURIComponent)
-        .join('/')
-    );
+        .join('/');
+
+    if(base){
+      return (
+        base+
+        '/storage/v1/object/public/'+
+        encodeURIComponent(bucket)+
+        '/'+
+        encodedPath
+      );
+    }
   }
 
   if(e?.bild_url){
@@ -86,8 +108,12 @@ function image(e){
   }
 
   const participantImage=
-    e?.participant_images?.find(
-      item=>item?.bild_url
+    (
+      Array.isArray(e?.participant_images)
+        ?e.participant_images
+        :[]
+    ).find(item=>
+      item?.bild_url
     )?.bild_url||
     '';
 

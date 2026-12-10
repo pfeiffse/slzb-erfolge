@@ -1236,6 +1236,65 @@ async function broadcastErgebnisAusgabeStarten() {
     result
   } = selection;
 
+  /*
+   * Wettkampfmedien haben Vorrang vor Profilbildern.
+   * Beide Feldnamen werden unterst?tzt, damit ?ltere
+   * und neu geladene Ergebnisobjekte funktionieren.
+   */
+  const resultMediaSource =
+    Array.isArray(
+      result.achievement_media
+    ) &&
+    result.achievement_media.length
+      ? result.achievement_media
+      : Array.isArray(result.media)
+        ? result.media
+        : [];
+
+  const resultMedia =
+    resultMediaSource
+      .filter(item =>
+        item &&
+        item.storage_path
+      )
+      .map((item, index) => ({
+        id:
+          item.id || '',
+
+        storage_bucket:
+          item.storage_bucket ||
+          'achievement-media',
+
+        storage_path:
+          item.storage_path,
+
+        media_type:
+          item.media_type ||
+          'image',
+
+        caption:
+          item.caption || '',
+
+        alt_text:
+          item.alt_text || '',
+
+        sort_order:
+          Number.isFinite(
+            Number(item.sort_order)
+          )
+            ? Number(item.sort_order)
+            : index
+      }))
+      .sort((a, b) =>
+        Number(a.sort_order || 0) -
+        Number(b.sort_order || 0)
+      );
+
+  console.log(
+    '[Broadcast Result] Medien:',
+    resultMedia
+  );
+
   const names =
     broadcastErgebnisTeilnehmerNamen(
       result
@@ -1288,6 +1347,7 @@ async function broadcastErgebnisAusgabeStarten() {
         channel,
         {
           requiresPhoto:
+            resultMedia.length > 0 ||
             participantImages.length > 0
         }
       );
@@ -1368,11 +1428,7 @@ async function broadcastErgebnisAusgabeStarten() {
        * erste freigegebene Profilbild.
        */
       achievement_media:
-        Array.isArray(
-          result.achievement_media
-        )
-          ?result.achievement_media
-          :[],
+        resultMedia,
 
       bild_url:
         primaryProfileImage,
@@ -1393,7 +1449,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?' +
+    'sports-broadcast.html?v=resultmedia3&' +
       new URLSearchParams({
         mode:
           'manifest',
