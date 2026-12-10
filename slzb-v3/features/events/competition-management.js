@@ -54,6 +54,7 @@ async function ladeCompetitionVerwaltung() {
     achievementsResult,
     resultsResult,
     participantsResult,
+    resultMediaResult,
     profilesResult
   ] = await Promise.all([
     Backend.client
@@ -91,6 +92,16 @@ async function ladeCompetitionVerwaltung() {
       .order('position'),
 
     Backend.client
+      .from('competition_result_media')
+      .select(
+        'id,result_id,storage_bucket,storage_path,' +
+        'media_type,caption,alt_text,sort_order,' +
+        'created_at'
+      )
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+
+    Backend.client
       .from('athleten_profile')
       .select(
         'id,name,sportart,klasse,kader,aktiv,bild_url'
@@ -104,6 +115,7 @@ async function ladeCompetitionVerwaltung() {
     ['Meldungen', achievementsResult],
     ['Ergebnisse', resultsResult],
     ['Ergebnisteilnehmer', participantsResult],
+    ['Ergebnismedien', resultMediaResult],
     ['Athletenprofile', profilesResult]
   ];
 
@@ -149,6 +161,55 @@ async function ladeCompetitionVerwaltung() {
       });
   }
 
+  const mediaByResult = new Map();
+
+  for (
+    const media of
+    resultMediaResult.data || []
+  ) {
+    const resultId =
+      String(media.result_id || '');
+
+    if (!resultId) {
+      continue;
+    }
+
+    if (
+      !mediaByResult.has(resultId)
+    ) {
+      mediaByResult.set(
+        resultId,
+        []
+      );
+    }
+
+    mediaByResult
+      .get(resultId)
+      .push(media);
+  }
+
+  for (
+    const mediaRows of
+    mediaByResult.values()
+  ) {
+    mediaRows.sort((a, b) => {
+      const orderDifference =
+        Number(a.sort_order || 0) -
+        Number(b.sort_order || 0);
+
+      if (orderDifference !== 0) {
+        return orderDifference;
+      }
+
+      return String(
+        a.created_at || ''
+      ).localeCompare(
+        String(b.created_at || '')
+      );
+    });
+  }
+
+
   const resultsByCompetition = new Map();
 
   for (const result of resultsResult.data || []) {
@@ -190,7 +251,22 @@ async function ladeCompetitionVerwaltung() {
       .get(result.competition_id)
       .push({
         ...result,
-        participants
+
+        participants,
+
+        media:
+          mediaByResult.get(
+            String(result.id)
+          ) || [],
+
+        /*
+         * Kompatibler Name f?r den vorhandenen
+         * Broadcast-Renderer.
+         */
+        achievement_media:
+          mediaByResult.get(
+            String(result.id)
+          ) || []
       });
   }
 

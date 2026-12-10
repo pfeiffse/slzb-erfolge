@@ -451,6 +451,63 @@ async function renderErgebnisErfassung() {
             </div>
 
             <div
+              class="form-group"
+              style="
+                margin-top:18px;
+                padding:16px;
+                border:1px solid var(--slzb-border);
+                border-radius:10px;
+                background:var(--slzb-bg-secondary)">
+
+              <div
+                style="
+                  display:flex;
+                  align-items:flex-start;
+                  justify-content:space-between;
+                  gap:14px;
+                  flex-wrap:wrap">
+
+                <div>
+                  <label
+                    for="result-media-files"
+                    style="margin:0">
+                    Wettkampfbilder
+                  </label>
+
+                  <div class="text-muted text-xs mt-1">
+                    Bis zu 8 Bilder, jeweils maximal 12 MB.
+                    Das erste Bild wird als Hauptbild verwendet.
+                  </div>
+                </div>
+
+                <label
+                  class="btn btn-outline btn-sm"
+                  for="result-media-files"
+                  style="cursor:pointer">
+                  Bilder ausw?hlen
+                </label>
+              </div>
+
+              <input
+                id="result-media-files"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onchange="ergebnisWettkampfbilderAuswaehlen(this)"
+                style="display:none">
+
+              <div
+                id="result-media-preview"
+                style="
+                  display:grid;
+                  grid-template-columns:
+                    repeat(auto-fill,minmax(150px,1fr));
+                  gap:10px;
+                  margin-top:12px">
+              </div>
+            </div>
+
+            <div
               id="result-error"
               class="alert alert-danger"
               style="display:none;margin-bottom:16px">
@@ -951,6 +1008,427 @@ function ergebnisVeranstaltungWechseln(competitionId) {
 }
 
 
+
+window._ergebnisWettkampfbilder =
+  window._ergebnisWettkampfbilder || [];
+
+
+function ergebnisDateinameBereinigen(name) {
+  const raw =
+    String(name || 'bild')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u00df/g, 'ss')
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+
+  return (
+    raw ||
+    'wettkampfbild.jpg'
+  ).slice(-120);
+}
+
+
+function ergebnisDateigroesseFormatieren(bytes) {
+  const value =
+    Number(bytes || 0);
+
+  if (value < 1024) {
+    return value + ' B';
+  }
+
+  if (value < 1024 * 1024) {
+    return (
+      value / 1024
+    ).toFixed(1) + ' KB';
+  }
+
+  return (
+    value / 1024 / 1024
+  ).toFixed(1) + ' MB';
+}
+
+
+function ergebnisWettkampfbilderAuswaehlen(
+  input
+) {
+  const allowedTypes = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp'
+  ]);
+
+  const maxFileSize =
+    12 * 1024 * 1024;
+
+  const current =
+    window._ergebnisWettkampfbilder || [];
+
+  const selected =
+    [...(input?.files || [])];
+
+  const errors = [];
+
+  for (const file of selected) {
+    if (!allowedTypes.has(file.type)) {
+      errors.push(
+        file.name +
+        ': Dateityp nicht unterst?tzt.'
+      );
+      continue;
+    }
+
+    if (file.size > maxFileSize) {
+      errors.push(
+        file.name +
+        ': gr??er als 12 MB.'
+      );
+      continue;
+    }
+
+    const duplicate =
+      current.some(item =>
+        item.name === file.name &&
+        item.size === file.size &&
+        item.lastModified ===
+          file.lastModified
+      );
+
+    if (!duplicate) {
+      current.push(file);
+    }
+  }
+
+  window._ergebnisWettkampfbilder =
+    current.slice(0, 8);
+
+  if (
+    current.length + selected.length >
+    8
+  ) {
+    errors.push(
+      'Es k?nnen h?chstens 8 Bilder gespeichert werden.'
+    );
+  }
+
+  if (input) {
+    input.value = '';
+  }
+
+  ergebnisWettkampfbilderVorschau();
+
+  if (errors.length) {
+    ergebnisFehler(
+      errors.join(' ')
+    );
+  } else {
+    ergebnisFehler('');
+  }
+}
+
+
+function ergebnisWettkampfbildEntfernen(
+  index
+) {
+  const all =
+    window._ergebnisWettkampfbilder || [];
+
+  const removed =
+    all.splice(index, 1)[0];
+
+  const previewUrl =
+    removed?._previewUrl;
+
+  if (previewUrl) {
+    URL.revokeObjectURL(
+      previewUrl
+    );
+  }
+
+  window._ergebnisWettkampfbilder =
+    all;
+
+  ergebnisWettkampfbilderVorschau();
+}
+
+
+function ergebnisWettkampfbilderVorschau() {
+  const target =
+    document.getElementById(
+      'result-media-preview'
+    );
+
+  if (!target) {
+    return;
+  }
+
+  const files =
+    window._ergebnisWettkampfbilder || [];
+
+  if (!files.length) {
+    target.innerHTML = `
+      <div
+        class="text-muted text-sm"
+        style="grid-column:1/-1;padding:8px 0">
+        Noch keine Wettkampfbilder ausgew?hlt.
+      </div>
+    `;
+    return;
+  }
+
+  target.innerHTML =
+    files.map((file, index) => {
+      if (!file._previewUrl) {
+        file._previewUrl =
+          URL.createObjectURL(file);
+      }
+
+      return `
+        <div
+          style="
+            position:relative;
+            overflow:hidden;
+            border:1px solid var(--slzb-border);
+            border-radius:9px;
+            background:var(--slzb-bg-primary)">
+
+          <div
+            style="
+              position:relative;
+              aspect-ratio:4/3;
+              overflow:hidden;
+              background:#07182d">
+
+            <img
+              src="${esc(file._previewUrl)}"
+              alt=""
+              style="
+                width:100%;
+                height:100%;
+                object-fit:cover">
+
+            ${index === 0
+              ?`<div
+                  style="
+                    position:absolute;
+                    left:6px;
+                    top:6px;
+                    padding:4px 7px;
+                    border-radius:5px;
+                    background:#dfb84d;
+                    color:#03152d;
+                    font-size:.66rem;
+                    font-weight:900;
+                    text-transform:uppercase">
+                  Hauptbild
+                </div>`
+              :''
+            }
+          </div>
+
+          <div style="padding:8px">
+            <div
+              title="${esc(file.name)}"
+              style="
+                overflow:hidden;
+                text-overflow:ellipsis;
+                white-space:nowrap;
+                font-size:.78rem;
+                font-weight:700">
+              ${esc(file.name)}
+            </div>
+
+            <div
+              class="text-muted text-xs"
+              style="margin-top:2px">
+              ${ergebnisDateigroesseFormatieren(
+                file.size
+              )}
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              onclick="ergebnisWettkampfbildEntfernen(${index})"
+              style="
+                width:100%;
+                margin-top:6px;
+                color:var(--slzb-danger)">
+              Entfernen
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+}
+
+
+async function ergebnisWettkampfbilderHochladen(
+  resultId
+) {
+  const files =
+    window._ergebnisWettkampfbilder || [];
+
+  if (!files.length) {
+    return {
+      uploaded: 0,
+      errors: []
+    };
+  }
+
+  if (!resultId) {
+    throw new Error(
+      'Die Ergebnis-ID f?r den Bildupload fehlt.'
+    );
+  }
+
+  const uploadedMedia = [];
+  const errors = [];
+
+  for (
+    let index = 0;
+    index < files.length;
+    index++
+  ) {
+    const file =
+      files[index];
+
+    const safeName =
+      ergebnisDateinameBereinigen(
+        file.name
+      );
+
+    const storagePath =
+      'competition-results/' +
+      resultId +
+      '/' +
+      Date.now() +
+      '-' +
+      index +
+      '-' +
+      safeName;
+
+    try {
+      const {
+        error: uploadError
+      } =
+        await Backend.client.storage
+          .from('achievement-media')
+          .upload(
+            storagePath,
+            file,
+            {
+              cacheControl: '3600',
+              upsert: false,
+              contentType:
+                file.type
+            }
+          );
+
+      if (uploadError) {
+        throw new Error(
+          uploadError.message
+        );
+      }
+
+      const {
+        data: mediaRow,
+        error: mediaError
+      } =
+        await Backend.client
+          .from(
+            'competition_result_media'
+          )
+          .insert([{
+            result_id:
+              resultId,
+
+            storage_bucket:
+              'achievement-media',
+
+            storage_path:
+              storagePath,
+
+            media_type:
+              'image',
+
+            caption:
+              null,
+
+            alt_text:
+              null,
+
+            sort_order:
+              index,
+
+            created_by:
+              Auth.id()
+          }])
+          .select()
+          .single();
+
+      if (mediaError) {
+        await Backend.client.storage
+          .from('achievement-media')
+          .remove([
+            storagePath
+          ]);
+
+        throw new Error(
+          mediaError.message
+        );
+      }
+
+      uploadedMedia.push(
+        mediaRow
+      );
+
+    } catch (error) {
+      console.error(
+        '[Ergebnisbilder] Upload fehlgeschlagen:',
+        file.name,
+        error
+      );
+
+      errors.push(
+        file.name +
+        ': ' +
+        (
+          error.message ||
+          'Upload fehlgeschlagen'
+        )
+      );
+    }
+  }
+
+  return {
+    uploaded:
+      uploadedMedia.length,
+    media:
+      uploadedMedia,
+    errors
+  };
+}
+
+
+function ergebnisWettkampfbilderZuruecksetzen() {
+  for (
+    const file of
+    window._ergebnisWettkampfbilder || []
+  ) {
+    if (file._previewUrl) {
+      URL.revokeObjectURL(
+        file._previewUrl
+      );
+    }
+  }
+
+  window._ergebnisWettkampfbilder = [];
+}
+
+
 function ergebnisFehler(text) {
   const el = document.getElementById('result-error');
   if (!el) return;
@@ -1235,17 +1713,88 @@ async function speichereZentralesErgebnis() {
       throw new Error(error.message);
     }
 
-    toast(
-      'Ergebnis gespeichert',
-      'success'
-    );
+    const savedResultId =
+      data?.id ||
+      data?.result_id ||
+      data?.[0]?.id ||
+      data?.[0]?.result_id ||
+      null;
+
+    let mediaUploadResult = {
+      uploaded: 0,
+      errors: []
+    };
+
+    const selectedMediaCount =
+      (
+        window._ergebnisWettkampfbilder ||
+        []
+      ).length;
+
+    if (
+      selectedMediaCount &&
+      savedResultId
+    ) {
+      mediaUploadResult =
+        await ergebnisWettkampfbilderHochladen(
+          savedResultId
+        );
+    }
+
+    if (
+      selectedMediaCount &&
+      !savedResultId
+    ) {
+      mediaUploadResult.errors.push(
+        'Das Ergebnis wurde gespeichert, aber die Ergebnis-ID f?r den Bildupload fehlt.'
+      );
+    }
+
+    if (mediaUploadResult.errors.length) {
+      toast(
+        'Ergebnis gespeichert. ' +
+        mediaUploadResult.uploaded +
+        ' Bild(er) hochgeladen; ' +
+        mediaUploadResult.errors.length +
+        ' Upload(s) fehlgeschlagen.',
+        'warning',
+        7000
+      );
+
+      console.warn(
+        '[Ergebnisbilder]',
+        mediaUploadResult.errors
+      );
+
+    } else if (mediaUploadResult.uploaded) {
+      toast(
+        'Ergebnis und ' +
+        mediaUploadResult.uploaded +
+        ' Wettkampfbild(er) gespeichert.',
+        'success'
+      );
+
+    } else {
+      toast(
+        'Ergebnis gespeichert',
+        'success'
+      );
+    }
 
     console.info(
       '[Ergebnisse] Gespeichert:',
-      data?.id,
+      savedResultId,
       resultType,
-      participantRows.length
+      participantRows.length,
+      {
+        media:
+          mediaUploadResult.uploaded,
+        mediaErrors:
+          mediaUploadResult.errors.length
+      }
     );
+
+    ergebnisWettkampfbilderZuruecksetzen();
 
     navigateTo('dashboard');
 
