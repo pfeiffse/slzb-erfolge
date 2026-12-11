@@ -988,8 +988,7 @@ async function startsVerwaltungOeffnen(
             type="button"
             class="btn btn-outline"
             id="start-management-import"
-            disabled
-            title="Der Import folgt im nächsten Ausbauschritt">
+            onclick="startImportOeffnen()">
             Importieren
           </button>
 
