@@ -1945,7 +1945,7 @@ function startImportOeffnen() {
           <input
             id="start-import-file"
             type="file"
-            accept=".txt,.csv,.tsv,text/plain,text/csv"
+            accept=".xlsx,.xls,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,text/csv"
             hidden>
         </label>
 
