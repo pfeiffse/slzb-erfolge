@@ -479,6 +479,103 @@ body[data-broadcast-format="story"] .program-progress{
   outline:2px solid #fff;
   outline-offset:2px;
 }
+
+
+/*
+ * Fertiger Videoexport.
+ * Wird erst nach Ende der Aufnahme eingeblendet und
+ * befindet sich unabhängig vom Exportpanel über dem
+ * Broadcast.
+ */
+.broadcast-video-ready-download{
+  position:fixed;
+  right:22px;
+  bottom:22px;
+  z-index:999999;
+
+  width:min(330px,calc(100vw - 32px));
+
+  padding:14px;
+
+  border:1px solid rgba(120,213,255,.7);
+  border-radius:14px;
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(3,58,114,.98),
+      rgba(2,11,24,.98)
+    );
+
+  box-shadow:
+    0 14px 42px rgba(0,0,0,.45);
+
+  color:#fff;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+.broadcast-video-ready-download-info{
+  margin-bottom:8px;
+
+  color:#78d5ff;
+
+  font-size:12px;
+  font-weight:900;
+
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+
+.broadcast-video-ready-download-link{
+  display:block;
+
+  padding:12px 14px;
+
+  border-radius:9px;
+
+  background:#78d5ff;
+  color:#03152d;
+
+  font-size:14px;
+  font-weight:950;
+
+  text-align:center;
+  text-decoration:none;
+
+  cursor:pointer;
+}
+
+.broadcast-video-ready-download-link:hover,
+.broadcast-video-ready-download-link:focus{
+  background:#b4ebff;
+  color:#03152d;
+
+  outline:2px solid #fff;
+  outline-offset:2px;
+}
+
+.broadcast-video-ready-download-meta{
+  margin-top:8px;
+
+  color:rgba(255,255,255,.7);
+
+  font-size:11px;
+  text-align:center;
+}
+
+@media(max-width:600px){
+  .broadcast-video-ready-download{
+    right:12px;
+    bottom:12px;
+    width:calc(100vw - 24px);
+  }
+}
 </style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
@@ -2618,32 +2715,19 @@ function broadcastVideoFertigenDownloadAnzeigen(
   broadcastVideoDownloadName=
     filename;
 
-  const panel=
-    document.getElementById(
-      'broadcast-video-export'
-    );
+  /*
+   * Download bewusst direkt an document.body hängen.
+   * Dadurch bleibt er sichtbar, selbst wenn das
+   * Videoexport-Bedienfeld ausgeblendet wird.
+   */
+  const wrapper=
+    document.createElement('div');
 
-  if(!panel){
-    return;
-  }
-
-  const button=
-    document.createElement('a');
-
-  button.id=
+  wrapper.id=
     'broadcast-video-ready-download';
 
-  button.className=
+  wrapper.className=
     'broadcast-video-ready-download';
-
-  button.href=
-    broadcastVideoDownloadUrl;
-
-  button.download=
-    filename;
-
-  button.rel=
-    'noopener';
 
   const extension=
     String(filename || '')
@@ -2651,12 +2735,38 @@ function broadcastVideoFertigenDownloadAnzeigen(
       .pop()
       .toUpperCase();
 
-  button.textContent=
-    extension
-      ?extension+'-Video herunterladen'
-      :'Fertiges Video herunterladen';
+  const info=
+    document.createElement('div');
 
-  button.addEventListener(
+  info.className=
+    'broadcast-video-ready-download-info';
+
+  info.textContent=
+    'Video fertig';
+
+  const link=
+    document.createElement('a');
+
+  link.className=
+    'broadcast-video-ready-download-link';
+
+  link.href=
+    broadcastVideoDownloadUrl;
+
+  link.download=
+    filename;
+
+  link.rel=
+    'noopener';
+
+  link.textContent=
+    (
+      extension ||
+      'VIDEO'
+    )+
+    '-Video herunterladen';
+
+  link.addEventListener(
     'click',
     function(){
       console.info(
@@ -2672,14 +2782,56 @@ function broadcastVideoFertigenDownloadAnzeigen(
     }
   );
 
-  panel.appendChild(
-    button
+  const meta=
+    document.createElement('div');
+
+  meta.className=
+    'broadcast-video-ready-download-meta';
+
+  meta.textContent=
+    (
+      blob.size /
+      1024 /
+      1024
+    ).toFixed(1)+
+    ' MB';
+
+  wrapper.appendChild(
+    info
+  );
+
+  wrapper.appendChild(
+    link
+  );
+
+  wrapper.appendChild(
+    meta
+  );
+
+  document.body.appendChild(
+    wrapper
   );
 
   broadcastVideoStatus(
-    'Video ist fertig. Falls der Download nicht automatisch startet, bitte auf „Fertiges Video herunterladen“ klicken.'
+    'Video ist fertig. Downloadbutton unten rechts verwenden.'
+  );
+
+  console.info(
+    '[Videoexport] Downloadbutton sichtbar.',
+    {
+      filename:
+        filename,
+
+      size:
+        blob.size,
+
+      extension:
+        extension
+    }
   );
 }
+
+
 
 function broadcastVideoDownload(
   blob,
