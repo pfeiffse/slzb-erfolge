@@ -1643,63 +1643,74 @@ async function startImportSave() {
           Auth.id()
       };
 
-      const entryResult =
+      const existingResult =
         await Backend.client
-          .from(
-            'competition_entries'
+          .from('competition_entries')
+          .select('id')
+          .eq(
+            'competition_id',
+            competition.id
           )
-          .upsert(
-            [payload],
-            {
-              onConflict:
-                'competition_id,source_type,source_key',
-
-              ignoreDuplicates:
-                true
-            }
+          .eq(
+            'source_type',
+            item.sourceType
           )
-          .select()
+          .eq(
+            'source_key',
+            item.sourceKey
+          )
           .maybeSingle();
 
+      if (existingResult.error) {
+        throw existingResult.error;
+      }
+
+      if (existingResult.data?.id) {
+        item.existingStatus =
+          'duplicate';
+
+        item.selected =
+          false;
+
+        console.info(
+          '[Startimport] Bereits vorhanden:',
+          item.athleteName
+        );
+
+        continue;
+      }
+
+      const entryResult =
+        await Backend.client
+          .from('competition_entries')
+          .insert([payload])
+          .select('id')
+          .single();
+
       if (entryResult.error) {
+        if (
+          String(
+            entryResult.error.code || ''
+          ) === '23505'
+        ) {
+          item.existingStatus =
+            'duplicate';
+
+          item.selected =
+            false;
+
+          continue;
+        }
+
         throw entryResult.error;
       }
 
-      let entry =
+      const entry =
         entryResult.data;
 
-      if (!entry) {
-        const lookup =
-          await Backend.client
-            .from(
-              'competition_entries'
-            )
-            .select('id')
-            .eq(
-              'competition_id',
-              competition.id
-            )
-            .eq(
-              'source_type',
-              item.sourceType
-            )
-            .eq(
-              'source_key',
-              item.sourceKey
-            )
-            .maybeSingle();
-
-        if (lookup.error) {
-          throw lookup.error;
-        }
-
-        entry =
-          lookup.data;
-      }
-
       if (!entry?.id) {
-        throw new Error(
-          'Der gespeicherte Start konnte nicht ermittelt werden.'
+        throw Error(
+          'Gespeicherter Start besitzt keine ID.'
         );
       }
 
@@ -1708,38 +1719,59 @@ async function startImportSave() {
           .from(
             'competition_entry_participants'
           )
-          .upsert(
-            [{
-              entry_id:
-                entry.id,
+          .insert([{
+            entry_id:
+              entry.id,
 
-              athlete_profile_id:
-                item.profile.id,
+            athlete_profile_id:
+              item.profile.id,
 
-              participant_role:
-                'Athlet',
+            participant_role:
+              'Athlet',
 
-              position:
-                1,
+            position:
+              1,
 
-              is_reserve:
-                false,
+            is_reserve:
+              false,
 
-              created_by:
-                Auth.id()
-            }],
-            {
-              onConflict:
-                'entry_id,athlete_profile_id',
-
-              ignoreDuplicates:
-                true
-            }
-          );
+            created_by:
+              Auth.id()
+          }]);
 
       if (participantResult.error) {
+        const rollback =
+          await Backend.client
+            .from('competition_entries')
+            .delete()
+            .eq(
+              'id',
+              entry.id
+            );
+
+        if (rollback.error) {
+          console.error(
+            '[Startimport Rollback]',
+            rollback.error
+          );
+        }
+
         throw participantResult.error;
       }
+
+      console.info(
+        '[Startimport] Gespeichert:',
+        {
+          entryId:
+            entry.id,
+
+          athlete:
+            item.athleteName,
+
+          sourceKey:
+            item.sourceKey
+        }
+      );
 
       imported++;
 
