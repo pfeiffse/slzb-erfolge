@@ -4,7 +4,7 @@
 // ============================================================
 
 const CACHE_NAME = 'slzb-erfolge-v3';
-const CACHE_VERSION = '1.8.0-202611281200'; // Montserrat lokal, VP-Cache, Splitscreen
+const CACHE_VERSION = '1.9.0-20261210-sw-cache-fix'; // Montserrat lokal, VP-Cache, Splitscreen
 const FULL_CACHE_NAME = `${CACHE_NAME}-${CACHE_VERSION}`;
 
 // Dateien die beim Installieren gecacht werden (App-Shell)
@@ -93,69 +93,326 @@ self.addEventListener('message', (event) => {
     // VP-Dateien manuell cachen (nach erfolgreichem Laden)
     caches.open(FULL_CACHE_NAME + '-vp').then(cache => {
       VP_FILES.forEach(url => {
-        fetch(url).then(r => { if(r.ok) cache.put(url, r); }).catch(() => {});
+        fetch(url)
+          .then(response => {
+            if (
+              response &&
+              response.ok
+            ) {
+              return cache
+                .put(
+                  url,
+                  response.clone()
+                )
+                .catch(error => {
+                  console.warn(
+                    '[SW] VP-Cache wurde übersprungen:',
+                    url,
+                    error?.message || error
+                  );
+                });
+            }
+          })
+          .catch(() => {});
       });
     });
   }
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const request =
+    event.request;
 
-  // Supabase-Anfragen: IMMER online (nie cachen)
-  if (url.hostname.includes('supabase.co') ||
-      url.hostname.includes('supabase.io')) {
-    return; // Netzwerk direkt nutzen
-  }
+  let url;
 
-  // Google Fonts: Cache-First
-  if (url.hostname.includes('fonts.googleapis.com') ||
-      url.hostname.includes('fonts.gstatic.com')) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        if (cached) return cached;
-        return fetch(event.request).then(response => {
-          const clone = response.clone();
-          caches.open(FULL_CACHE_NAME).then(cache => cache.put(event.request, clone));
-          return response;
-        }).catch(() => cached);
-      })
-    );
+  try {
+    url =
+      new URL(request.url);
+  } catch (error) {
     return;
   }
 
-  // App-Shell & statische Dateien: Cache-First mit Netzwerk-Fallback
-  if (event.request.method === 'GET') {
+  /*
+   * Nur GET-Anfragen können sinnvoll über die Cache API
+   * verarbeitet werden.
+   */
+  if (request.method !== 'GET') {
+    return;
+  }
+
+  /*
+   * Blob-, data- und Browser-interne Ressourcen niemals
+   * über den Service Worker cachen.
+   */
+  if (
+    ![
+      'http:',
+      'https:'
+    ].includes(url.protocol)
+  ) {
+    return;
+  }
+
+  /*
+   * Supabase-Anfragen bleiben immer online und werden
+   * niemals in den PWA-Cache aufgenommen.
+   */
+  if (
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('supabase.io')
+  ) {
+    return;
+  }
+
+  /*
+   * Dynamische Broadcast-Manifeste existieren nur im
+   * localStorage des jeweiligen Browser-Tabs.
+   *
+   * Diese URLs dürfen weder gelesen noch geschrieben
+   * werden, da jede manifestId temporär und individuell ist.
+   */
+  const isBroadcastPage =
+    url.pathname.endsWith(
+      '/sports-broadcast.html'
+    );
+
+  const isDynamicBroadcast =
+    isBroadcastPage &&
+    (
+      url.searchParams.has('manifestId') ||
+      url.searchParams.get('mode') ===
+        'manifest'
+    );
+
+  if (isDynamicBroadcast) {
     event.respondWith(
-      caches.match(event.request).then(cached => {
-        if (cached) {
-          // Im Hintergrund aktualisieren (Stale-While-Revalidate)
-          fetch(event.request).then(response => {
-            if (response && response.status === 200) {
-              caches.open(FULL_CACHE_NAME).then(cache =>
-                cache.put(event.request, response)
-              );
-            }
-          }).catch(() => {});
-          return cached;
-        }
-        // Nicht im Cache: Netzwerk versuchen
-        return fetch(event.request).then(response => {
-          if (response && response.status === 200 && event.request.method === 'GET') {
-            const clone = response.clone();
-            caches.open(FULL_CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
-          return response;
-        }).catch(() => {
-          // Offline-Fallback: Hauptseite zurückgeben
-          if (event.request.destination === 'document') {
-            return caches.match('./index.html');
-          }
-        });
-      })
+      fetch(request)
+    );
+
+    return;
+  }
+
+  /*
+   * Cross-Origin-Inhalte nicht in den App-Cache schreiben.
+   * Google-Fonts werden in dieser Installation ohnehin
+   * durch lokale Montserrat-Dateien ersetzt.
+   */
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  /*
+   * Nur sichere, vollständige Antworten cachen.
+   */
+  function responseKannGecachtWerden(
+    response
+  ) {
+    return Boolean(
+      response &&
+      response.ok &&
+      response.status === 200 &&
+      response.type !== 'opaque' &&
+      response.type !== 'error'
     );
   }
+
+  /*
+   * Cachefehler dürfen niemals den eigentlichen
+   * Netzwerkabruf oder die Navigation beschädigen.
+   */
+  async function sicherImCacheSpeichern(
+    cacheName,
+    cacheRequest,
+    response
+  ) {
+    if (
+      !responseKannGecachtWerden(
+        response
+      )
+    ) {
+      return false;
+    }
+
+    try {
+      const cache =
+        await caches.open(
+          cacheName
+        );
+
+      await cache.put(
+        cacheRequest,
+        response.clone()
+      );
+
+      return true;
+
+    } catch (error) {
+      console.warn(
+        '[SW] Cache-Schreibvorgang übersprungen:',
+        {
+          url:
+            cacheRequest.url ||
+            String(cacheRequest),
+
+          error:
+            error?.message ||
+            String(error)
+        }
+      );
+
+      return false;
+    }
+  }
+
+  /*
+   * HTML-Navigationen:
+   * Network First, damit Broadcast-Studio und Anwendung
+   * nach Deployments nicht auf einer alten HTML-Version
+   * hängen bleiben.
+   */
+  if (
+    request.mode === 'navigate' ||
+    request.destination === 'document'
+  ) {
+    event.respondWith(
+      (async () => {
+        try {
+          const networkResponse =
+            await fetch(request);
+
+          if (
+            responseKannGecachtWerden(
+              networkResponse
+            ) &&
+            !isBroadcastPage
+          ) {
+            event.waitUntil(
+              sicherImCacheSpeichern(
+                FULL_CACHE_NAME,
+                request,
+                networkResponse
+              )
+            );
+          }
+
+          return networkResponse;
+
+        } catch (networkError) {
+          const cachedPage =
+            await caches.match(
+              request
+            );
+
+          if (cachedPage) {
+            return cachedPage;
+          }
+
+          const cachedIndex =
+            await caches.match(
+              BASE_URL + 'index.html'
+            ) ||
+            await caches.match(
+              BASE_URL
+            );
+
+          if (cachedIndex) {
+            return cachedIndex;
+          }
+
+          return new Response(
+            'Die Anwendung ist derzeit offline und die angeforderte Seite ist nicht im Cache verfügbar.',
+            {
+              status: 503,
+              statusText:
+                'Service Unavailable',
+
+              headers: {
+                'Content-Type':
+                  'text/plain; charset=utf-8'
+              }
+            }
+          );
+        }
+      })()
+    );
+
+    return;
+  }
+
+  /*
+   * Statische Ressourcen:
+   * Cache First mit sicherem Hintergrund-Update.
+   */
+  event.respondWith(
+    (async () => {
+      const cachedResponse =
+        await caches.match(
+          request
+        );
+
+      if (cachedResponse) {
+        event.waitUntil(
+          (async () => {
+            try {
+              const networkResponse =
+                await fetch(request);
+
+              await sicherImCacheSpeichern(
+                FULL_CACHE_NAME,
+                request,
+                networkResponse
+              );
+
+            } catch (error) {
+              /*
+               * Hintergrundaktualisierung ist optional.
+               * Der vorhandene Cache bleibt verwendbar.
+               */
+            }
+          })()
+        );
+
+        return cachedResponse;
+      }
+
+      try {
+        const networkResponse =
+          await fetch(request);
+
+        if (
+          responseKannGecachtWerden(
+            networkResponse
+          )
+        ) {
+          event.waitUntil(
+            sicherImCacheSpeichern(
+              FULL_CACHE_NAME,
+              request,
+              networkResponse
+            )
+          );
+        }
+
+        return networkResponse;
+
+      } catch (networkError) {
+        /*
+         * respondWith muss immer eine gültige Response
+         * erhalten. Niemals undefined zurückgeben.
+         */
+        return new Response(
+          '',
+          {
+            status: 503,
+            statusText:
+              'Service Unavailable'
+          }
+        );
+      }
+    })()
+  );
 });
+
 
 // ── Offline-Seite bei Netzwerkfehler ─────────────────────────
 self.addEventListener('message', (event) => {
