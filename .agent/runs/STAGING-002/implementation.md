@@ -23,6 +23,11 @@
 - Added manual-dispatch CI preparation with repository safety/public smoke
   first and opt-in authenticated tests afterward. CI does not seed/reset
   fixtures.
+- Repair 01 addresses independent review finding HIGH: Playwright now rejects
+  service-role/secret keys and permits only structurally valid `role: anon`
+  legacy JWTs or `sb_publishable_` keys before browser config injection.
+  Dedicated unit tests cover both accepted formats and malformed/privileged
+  key cases.
 
 ## Blockers
 
@@ -33,8 +38,9 @@
   remain blocked.
 - No staging credentials, Auth user/profile, schema, or fixture readiness are
   available in this local checkout.
-- Independent `slzb-reviewer` review is intentionally pending; this developer
-  did not review its own implementation.
+- Independent review 01 returned CHANGES_REQUIRED (HIGH); repair 01 is
+  implemented and awaits independent re-review. This developer did not review
+  its own implementation.
 
 ## Not performed
 

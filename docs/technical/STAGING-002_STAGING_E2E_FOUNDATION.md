@@ -108,6 +108,12 @@ fail on any `pageerror` or unexpected `console.error`.
 Tracing is disabled for authentication/setup and authenticated E2Es so failed
 login traces cannot persist credential request payloads.
 
+Before returning gates or injecting the key, Playwright accepts only a
+structurally valid legacy JWT whose parsed payload has exactly `role: anon`,
+or the `sb_publishable_` public-key format. Service-role JWTs, secret-key
+prefixes, malformed JWTs, and missing/unrecognized roles are rejected without
+logging the supplied key.
+
 The following environment variable names are used; values remain outside Git:
 
 - `STAGING_SUPABASE_URL`

@@ -1,12 +1,15 @@
-# STAGING-002 verification
+# STAGING-002 verification / repair 01
 
 ## Passed
 
-- `node scripts/dev/verify.mjs`: all 23 tests passed, JavaScript syntax and
+- `node scripts/dev/verify.mjs` after repair 01: all 26 tests passed, JavaScript syntax and
   diff checks passed, repository smoke test passed (97 local resources).
-- `node --test scripts/staging/*.test.mjs`: 6 passed, including fail-closed
+- `node --test scripts/staging/*.test.mjs`: 9 passed, including fail-closed
   target checks, sequence semantics, schema-gap reporting and synthetic
-  fixture guard checks.
+-  fixture guard checks plus public-key type validation.
+- `scripts/staging/public-key.test.mjs`: accepted legacy `role: anon` JWT and
+  `sb_publishable_` format; rejected service-role, other/missing roles,
+  malformed JWTs, secret prefix, short publishable key and unknown format.
 - `node scripts/staging/target.mjs --self-test`: passed without network
   access.
 - `node scripts/staging/fixtures.mjs --check`: passed; 26 fixed synthetic
@@ -19,6 +22,7 @@
   six workspace flows.
 - `npm run test:e2e`: public smoke passed; auth setup and all six authenticated
   E2Es clearly SKIP because staging target/credentials/human gates are absent.
+- JSON/YAML config checks and `npx playwright test --list` passed.
 - Playwright browser configuration parsed and Chromium smoke executed.
 
 ## Blocked/not run

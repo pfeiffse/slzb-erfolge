@@ -10,4 +10,6 @@ The requested schema-needs analysis document is absent from the checkout.
 This discrepancy and the additional missing workspace relation definitions
 are recorded in the implementation docs and state; neither was fabricated.
 
-Independent `slzb-reviewer` review remains for the parent/coordinator.
+Independent review 01 returned CHANGES_REQUIRED (HIGH) for browser key
+validation. Repair 01 is implemented, with re-review still required by the
+parent/coordinator.

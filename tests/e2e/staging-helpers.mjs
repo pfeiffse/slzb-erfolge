@@ -4,6 +4,7 @@ import {
   APPROVED_STAGING_REF,
   assertStagingTarget
 } from "../../scripts/staging/target.mjs";
+import { assertSupabasePublicKey } from "../../scripts/staging/public-key.mjs";
 
 export const FIXTURE_COMPETITION_ID = "STAGING-002-E2E-COMPETITION";
 export const FIXTURE_COMPETITION_NAME =
@@ -27,6 +28,10 @@ export function requireStagingGates() {
     env.STAGING_SUPABASE_URL,
     env.STAGING_SUPABASE_REF
   );
+
+  if (env.STAGING_SUPABASE_ANON_KEY) {
+    assertSupabasePublicKey(env.STAGING_SUPABASE_ANON_KEY);
+  }
 
   const missing = [
     ["STAGING_SUPABASE_ANON_KEY", env.STAGING_SUPABASE_ANON_KEY],
@@ -66,6 +71,7 @@ export function requireStagingGates() {
 }
 
 export async function installSafeStagingNetwork(page, gates) {
+  assertSupabasePublicKey(gates.anonKey);
   const localOrigin = new URL(
     test.info().project.use.baseURL
   ).origin;
