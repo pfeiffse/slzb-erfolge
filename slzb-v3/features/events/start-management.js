@@ -216,7 +216,6 @@ function startManagementDetails(
   return details;
 }
 
-
 async function startManagementDatenLaden(
   competitionId
 ) {
@@ -232,6 +231,13 @@ async function startManagementDatenLaden(
       .eq(
         'competition_id',
         competitionId
+      )
+      .order(
+        'start_date',
+        {
+          ascending: true,
+          nullsFirst: false
+        }
       )
       .order(
         'starts_at',
@@ -545,6 +551,7 @@ function startManagementListeHtml() {
       );
 
     const key =
+      entry.start_date ||
       dateInfo.date ||
       'without-date';
 
@@ -1319,6 +1326,7 @@ function startManagementFormOeffnen(
               type="date"
               class="form-control"
               value="${startManagementEsc(
+                entry?.start_date ||
                 dateInfo.date
               )}">
           </div>
@@ -1647,6 +1655,9 @@ async function startManagementSpeichern(
       document.getElementById(
         'start-round'
       )?.value.trim() || null,
+
+    start_date:
+      date || null,
 
     starts_at:
       startsAt,

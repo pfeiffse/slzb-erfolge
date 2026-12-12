@@ -1107,10 +1107,10 @@ function startImportBuildPreview(
           row.round || '',
 
         startsAt:
-          startImportStartsAt(
-            row.date,
-            row.time
-          ),
+          startImportStartsAtSafe(
+          row.date,
+          row.time
+        ),
 
         date:
           row.date || '',
@@ -1587,6 +1587,9 @@ async function startImportSave() {
 
         round:
           item.round || null,
+        start_date:
+          item.date || null,
+
 
         starts_at:
           item.startsAt,
@@ -1616,7 +1619,9 @@ async function startImportSave() {
           null,
 
         sequence_number:
-          null,
+      startImportSequenceNumber(
+        item.heatLabel
+      ),
 
         source_type:
           item.sourceType,
@@ -2086,5 +2091,62 @@ function startImportOeffnen() {
         startImportPreviewRender();
       }
     }
+  );
+}
+
+
+function startImportSequenceNumber(
+  value
+) {
+  const text =
+    String(value || '')
+      .trim();
+
+  if (!text) {
+    return null;
+  }
+
+  const match =
+    text.match(
+      /\b(\d+)\b/
+    );
+
+  if (!match) {
+    return null;
+  }
+
+  const number =
+    Number(match[1]);
+
+  return Number.isInteger(number) &&
+    number > 0
+      ? number
+      : null;
+}
+
+
+function startImportStartsAtSafe(
+  dateValue,
+  timeValue
+) {
+  const date =
+    String(dateValue || '')
+      .trim();
+
+  const time =
+    String(timeValue || '')
+      .trim();
+
+  /*
+   * Keine bekannte Uhrzeit:
+   * kein künstliches 00:00 erzeugen.
+   */
+  if (!date || !time) {
+    return null;
+  }
+
+  return startImportStartsAt(
+    date,
+    time
   );
 }
