@@ -168,7 +168,7 @@
       ]
     }
   ],
-  "integrationStatus": "IMPLEMENTING",
+  "integrationStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
   "humanGate": {
     "required": true,
     "conditions": [
