@@ -1042,7 +1042,7 @@ function broadcastTargetBlocked(){
       <div>
         <strong>Ausgabe gesperrt</strong>
         <small>
-          F?r diese personenbezogene Ausgabe liegt
+          Für diese personenbezogene Ausgabe liegt
           ein Datenschutz-Widerspruch vor.
         </small>
       </div>
@@ -1224,7 +1224,7 @@ async function loadTargetAthleteMode(){
   if(!athlete.letzte_erfolge.length){
     athlete.broadcast_text=[
       athlete.broadcast_text,
-      'Startet f?r das SLZB'
+      'Startet für das SLZB'
     ]
       .filter(Boolean)
       .join(' ? ');
@@ -1943,7 +1943,7 @@ function loadBroadcastManifestMode(){
     manifest=JSON.parse(raw);
   }catch(error){
     throw Error(
-      'Broadcast-Manifest ist ung?ltig.'
+      'Broadcast-Manifest ist ungültig.'
     );
   }
 
@@ -2027,7 +2027,7 @@ function loadBroadcastManifestMode(){
 
   if(!athletes.length){
     throw Error(
-      'Das Manifest enth?lt keine Athleten.'
+      'Das Manifest enthält keine Athleten.'
     );
   }
 

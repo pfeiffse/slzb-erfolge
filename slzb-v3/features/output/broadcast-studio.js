@@ -116,7 +116,7 @@ function broadcastStudioAktualisieren() {
   if (!c) {
     summary.innerHTML = `
       <div class="alert alert-info">
-        Bitte zuerst eine Veranstaltung ausw?hlen.
+        Bitte zuerst eine Veranstaltung auswählen.
       </div>
     `;
 
@@ -247,7 +247,7 @@ function broadcastAthletVorstellenOeffnen() {
 
   if (!competition) {
     toast(
-      'Bitte zuerst eine Veranstaltung ausw?hlen.',
+      'Bitte zuerst eine Veranstaltung auswählen.',
       'warning'
     );
     return;
@@ -258,7 +258,7 @@ function broadcastAthletVorstellenOeffnen() {
 
   if (!participants.length) {
     toast(
-      'F?r diese Veranstaltung sind keine Athletenprofile verkn?pft.',
+      'Für diese Veranstaltung sind keine Athletenprofile verknüpft.',
       'warning'
     );
     return;
@@ -307,7 +307,7 @@ function broadcastAthletVorstellenOeffnen() {
         type="button"
         class="btn btn-ghost btn-sm"
         onclick="this.closest('.modal-overlay').remove()">
-        Schlie?en
+        Schließen
       </button>
     </div>
 
@@ -366,8 +366,8 @@ function broadcastAthletVorstellenOeffnen() {
             class="alert alert-info"
             style="margin-top:16px">
 
-            Vor der tats?chlichen Ausgabe wird der aktuelle
-            Datenschutzstatus f?r das gew?hlte Medium gepr?ft.
+            Vor der tatsächlichen Ausgabe wird der aktuelle
+            Datenschutzstatus für das gewählte Medium geprüft.
 
           </div>
         </div>
@@ -625,7 +625,7 @@ async function broadcastAthletAusgabeErzeugen() {
     'function'
   ) {
     toast(
-      'Datenschutzpr?fung nicht verf?gbar. Ausgabe abgebrochen.',
+      'Datenschutzprüfung nicht verfügbar. Ausgabe abgebrochen.',
       'danger'
     );
     return;
@@ -1126,7 +1126,7 @@ function broadcastResultMediaOeffnen() {
               )
               ?.remove()
           ">
-          Schlie?en
+          Schließen
         </button>
       </div>
 
@@ -1149,7 +1149,7 @@ function broadcastResultMediaOeffnen() {
             for="broadcast-result-media-files"
             class="btn btn-primary"
             style="cursor:pointer">
-            Bilder hinzuf?gen
+            Bilder hinzufügen
           </label>
 
           <input
@@ -1406,7 +1406,7 @@ async function broadcastResultMediaRendern() {
                         '${esc(item.storage_path)}'
                       )
                     ">
-                    Bild l?schen
+                    Bild löschen
                   </button>
                 </div>
               </div>
@@ -1467,7 +1467,7 @@ async function broadcastResultMediaHochladen(
 
   if (!validFiles.length) {
     broadcastResultMediaStatus(
-      'Keine zul?ssigen Bilder ausgew?hlt.',
+      'Keine zulässigen Bilder ausgewählt.',
       'warning'
     );
     return;
@@ -1643,7 +1643,7 @@ async function broadcastResultMediaAlsHauptbild(
   }
 
   broadcastResultMediaStatus(
-    'Hauptbild wird ge?ndert ...',
+    'Hauptbild wird geändert ...',
     'info'
   );
 
@@ -1661,12 +1661,12 @@ async function broadcastResultMediaAlsHauptbild(
 
     if (!selected) {
       throw new Error(
-        'Das ausgew?hlte Bild wurde nicht gefunden.'
+        'Das ausgewählte Bild wurde nicht gefunden.'
       );
     }
 
     /*
-     * Zun?chst alle Bilder in einen freien
+     * Zunächst alle Bilder in einen freien
      * Sortierbereich verschieben.
      */
     for (
@@ -1753,7 +1753,7 @@ async function broadcastResultMediaAlsHauptbild(
 
     broadcastResultMediaStatus(
       error.message ||
-      'Hauptbild konnte nicht ge?ndert werden.',
+      'Hauptbild konnte nicht geändert werden.',
       'danger'
     );
   }
@@ -1835,14 +1835,14 @@ async function broadcastResultMediaLoeschen(
 ) {
   if (
     !confirm(
-      'Dieses Wettkampfbild wirklich l?schen?'
+      'Dieses Wettkampfbild wirklich löschen?'
     )
   ) {
     return;
   }
 
   broadcastResultMediaStatus(
-    'Bild wird gel?scht ...',
+    'Bild wird gelöscht ...',
     'info'
   );
 
@@ -1917,7 +1917,7 @@ async function broadcastResultMediaLoeschen(
     await broadcastResultMediaRendern();
 
     broadcastResultMediaStatus(
-      'Bild wurde gel?scht.',
+      'Bild wurde gelöscht.',
       'success'
     );
 
@@ -1925,13 +1925,13 @@ async function broadcastResultMediaLoeschen(
 
   } catch (error) {
     console.error(
-      '[Ergebnismedien l?schen]',
+      '[Ergebnismedien löschen]',
       error
     );
 
     broadcastResultMediaStatus(
       error.message ||
-      'Bild konnte nicht gel?scht werden.',
+      'Bild konnte nicht gelöscht werden.',
       'danger'
     );
   }
@@ -2438,7 +2438,7 @@ async function broadcastErgebnisAusgabeStarten() {
 
   /*
    * Wettkampfmedien haben Vorrang vor Profilbildern.
-   * Beide Feldnamen werden unterst?tzt, damit ?ltere
+   * Beide Feldnamen werden unterstützt, damit ältere
    * und neu geladene Ergebnisobjekte funktionieren.
    */
   const resultMediaSource =
@@ -2876,7 +2876,7 @@ function broadcastTeamVorstellenOeffnen() {
 
   if (!competition) {
     toast(
-      'Bitte zuerst eine Veranstaltung ausw?hlen.',
+      'Bitte zuerst eine Veranstaltung auswählen.',
       'warning'
     );
     return;
@@ -2886,7 +2886,7 @@ function broadcastTeamVorstellenOeffnen() {
     String(competition.id || '');
 
   console.log(
-    '[Broadcast Team] Dialog ge?ffnet:',
+    '[Broadcast Team] Dialog geöffnet:',
     {
       id: competition.id,
       name: competition.name
@@ -2898,7 +2898,7 @@ function broadcastTeamVorstellenOeffnen() {
 
   if (!participants.length) {
     toast(
-      'F?r diese Veranstaltung sind keine Athletenprofile verkn?pft.',
+      'Für diese Veranstaltung sind keine Athletenprofile verknüpft.',
       'warning'
     );
     return;
@@ -3066,7 +3066,7 @@ function broadcastTeamVorstellenOeffnen() {
           this.closest('.modal-overlay')
             .remove()
         ">
-        Schlie?en
+        Schließen
       </button>
 
     </div>
@@ -3164,8 +3164,8 @@ function broadcastTeamVorstellenOeffnen() {
             <strong>
               ${participants.length}
             </strong>
-            Profile f?r das gew?hlte
-            Ausgabemedium gepr?ft.
+            Profile für das gewählte
+            Ausgabemedium geprüft.
 
           </div>
 
@@ -3173,8 +3173,8 @@ function broadcastTeamVorstellenOeffnen() {
             class="alert alert-warning">
 
             Sobald ein beteiligtes Profil
-            f?r diesen Kanal gesperrt ist,
-            wird die vollst?ndige
+            für diesen Kanal gesperrt ist,
+            wird die vollständige
             Teamsequenz nicht erzeugt.
 
           </div>
@@ -3360,7 +3360,7 @@ async function broadcastTeamAusgabeErzeugen() {
     'function'
   ) {
     toast(
-      'Datenschutzpr?fung nicht verf?gbar. Ausgabe abgebrochen.',
+      'Datenschutzprüfung nicht verfügbar. Ausgabe abgebrochen.',
       'danger'
     );
     return;
@@ -3639,7 +3639,7 @@ async function broadcastTeamAusgabeErzeugen() {
   } else {
     console.warn(
       '[Broadcast Team] ' +
-      'ladeErfolgeDesProfils ist nicht verf?gbar.'
+      'ladeErfolgeDesProfils ist nicht verfügbar.'
     );
   }
 
@@ -3924,7 +3924,7 @@ async function renderBroadcastStudio() {
           <p class="text-muted">
             Ausgaben rund um eine Veranstaltung
             vorbereiten, live darstellen und
-            anschlie?end zusammenfassen.
+            anschließend zusammenfassen.
           </p>
         </div>
 
@@ -3954,7 +3954,7 @@ async function renderBroadcastStudio() {
           style="margin-top:7px">
 
           <option value="">
-            Veranstaltung ausw?hlen ...
+            Veranstaltung auswählen ...
           </option>
 
           ${options}
@@ -3971,7 +3971,7 @@ async function renderBroadcastStudio() {
 
         ${broadcastPhaseCard(
           'Vor der Veranstaltung',
-          'Teilnehmer, Starts und Veranstaltung ank?ndigen.',
+          'Teilnehmer, Starts und Veranstaltung ankündigen.',
           [
             'Veranstaltungsvorschau',
             {
@@ -4004,7 +4004,7 @@ async function renderBroadcastStudio() {
         )}
 
         ${broadcastPhaseCard(
-          'Live / w?hrenddessen',
+          'Live / währenddessen',
           'Aktuelle Entwicklungen aus der Veranstaltung darstellen.',
           [
             {
@@ -4044,11 +4044,11 @@ async function renderBroadcastStudio() {
           'Nach der Veranstaltung',
           'Ergebnisse und Teamleistung zusammenfassen.',
           [
-            'Gesamt-R?ckblick',
-            'Athleten-R?ckblick',
+            'Gesamt-Rückblick',
+            'Athleten-Rückblick',
             'Team-Ergebnisse',
             'Medaillenspiegel',
-            'Staffel-R?ckblick'
+            'Staffel-Rückblick'
           ]
         )}
       </div>
@@ -4057,7 +4057,7 @@ async function renderBroadcastStudio() {
         class="alert alert-info"
         style="margin-top:16px">
 
-        In der n?chsten Ausbaustufe wird nach Auswahl
+        In der nächsten Ausbaustufe wird nach Auswahl
         eines Inhalts das Zielmedium bestimmt:
         Instagram, Story/Reel, SLZB-Bildschirm,
         Print oder Web.
