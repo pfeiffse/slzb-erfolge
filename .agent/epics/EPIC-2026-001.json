@@ -108,7 +108,7 @@
         "Gezielte statische Graph-/Relationstest-Pruefung",
         "Relevante Playwright-Workflows manuell oder deterministisch"
       ],
-      "status": "blocked"
+      "status": "completed"
     },
     {
       "id": "EPIC-2026-001-D",
@@ -143,7 +143,7 @@
         "node scripts/dev/verify.mjs",
         "npm run test:e2e"
       ],
-      "status": "blocked"
+      "status": "completed"
     }
   ],
   "parallelizationGroups": [
@@ -167,7 +167,7 @@
       ]
     }
   ],
-  "integrationStatus": "blocked",
+  "integrationStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
   "humanGate": {
     "required": true,
     "conditions": [

@@ -348,15 +348,49 @@ async function zeigeZusammenfassungBildschirm() {
   }
 }
 
-async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
+async function ladeAthletenProfilNachId(profileId) {
+  if (!profileId) return null;
+
+  try {
+    const { data, error } = await Backend.client
+      .from('athleten_profile')
+      .select('*')
+      .eq('id', profileId)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data || null;
+  } catch (error) {
+    console.warn('[Workspace] Athletenprofil konnte nicht geladen werden:', error);
+    return null;
+  }
+}
+
+
+async function zeigeZusammenfassungsAusgaben(
+  athletName,
+  veranstaltungsId,
+  participantProfileId = ''
+) {
   const _wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
+  const requestedProfileId = String(participantProfileId || '');
+  const profile = requestedProfileId
+    ? await ladeAthletenProfilNachId(requestedProfileId)
+    : null;
+  const profileId = requestedProfileId || String(profile?.id || '');
+
+  if (!profileId) {
+    toast('Keine stabile Teilnehmer-ID gefunden.', 'warning');
+    return;
+  }
+
   // Meldungen werden ausschließlich über die stabile Veranstaltungs-ID geladen.
   const { data: alleMeldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,sport_id,event_date,achievement_participants(participant_role)')
+    .select('id,competition_id,title,placement,medal,result_text,sport_id,event_date,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null)
     .order('event_date', { ascending: false })
@@ -364,24 +398,14 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
   const alleMeldungenKombiniert = alleMeldungen || [];
 
-  // Filtere nach dem spezifischen Athleten
-  // Eine Meldung gehört zum Athleten wenn:
-  // 1. Sein Name in achievement_participants.participant_role vorkommt, ODER
-  // 2. Es eine Teamerfolg-Meldung ist wo er dabei ist
-  const athletVorname = athletName.split(' ')[0].toLowerCase();
-  const athletNachname = athletName.split(' ').slice(-1)[0].toLowerCase();
-
-  const meldungen = alleMeldungenKombiniert.filter(m => {
-    const beteiligte = (m.achievement_participants||[]).map(b => (b.participant_role||'').toLowerCase());
-    // Prüfe ob Athlet in Beteiligten vorkommt
-    return beteiligte.some(b => 
-      b.includes(athletVorname) || b.includes(athletNachname) ||
-      athletName.toLowerCase().split(' ').some(teil => b.includes(teil))
-    );
-  });
-
-  // Kein Namens-Fallback: ohne passende Zuordnung werden keine Meldungen übernommen.
-  const meldungenFinal = meldungen;
+  // Meldungen werden nur ueber eine stabile Teilnehmer-/Profil-ID zugeordnet.
+  const meldungenFinal = profileId
+    ? alleMeldungenKombiniert.filter(m =>
+        (m.achievement_participants || []).some(b =>
+          String(b.student_id || '') === profileId
+        )
+      )
+    : [];
 
   // Erfolge strukturiert aufbauen
   const erfolge = (meldungenFinal||[]).map(m => {
@@ -416,8 +440,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   }
 
   // Profil für Bild laden (Fallback)
-  const profile = await ladeAthletenProfile(athletName);
-  const profil = profile[0] || null;
+  const profil = profile;
   if (alleBilder.length === 0 && profil?.bild_url) {
     alleBilder = [{ signedUrl: profil.bild_url }];
   }
@@ -426,15 +449,24 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   const alleBeteiligte = new Map();
   for (const m of (meldungenFinal||[])) {
     for (const b of (m.achievement_participants||[])) {
+      const participantProfileId = String(b.student_id || '');
       const name = b.participant_role;
-      if (name && !alleBeteiligte.has(name)) {
-        alleBeteiligte.set(name, { anzeigename: name, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+      if (participantProfileId && !alleBeteiligte.has(participantProfileId)) {
+        alleBeteiligte.set(participantProfileId, {
+          anzeigename: name || athletName,
+          rolle: 'Athlet',
+          einwilligungsstatus: 'Nicht geprüft'
+        });
       }
     }
   }
   // Sicherstellen dass der aktuelle Athlet dabei ist
-  if (!alleBeteiligte.has(athletName)) {
-    alleBeteiligte.set(athletName, { anzeigename: athletName, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+  if (!alleBeteiligte.has(profileId)) {
+    alleBeteiligte.set(profileId, {
+      anzeigename: profil?.name || athletName,
+      rolle: 'Athlet',
+      einwilligungsstatus: 'Nicht geprüft'
+    });
   }
 
   // Datum aus erster Meldung
@@ -520,7 +552,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
           <span style="font-size:1.3rem">🖥️</span><span style="font-size:.8rem">Bildschirm</span>
         </button>
         <button class="btn btn-primary" style="height:64px;flex-direction:column;gap:4px"
-          onclick="this.closest('.modal-overlay').remove();erstelleAthletenZusammenfassungPoster('${esc(athletName)}','${veranstaltungsId}')">
+          onclick="this.closest('.modal-overlay').remove();erstelleAthletenZusammenfassungPoster('${esc(athletName)}','${veranstaltungsId}','${esc(profileId)}')">
           <span style="font-size:1.3rem">🎬</span><span style="font-size:.8rem">Athleten-Vorstellung</span>
         </button>
       </div>
@@ -546,27 +578,45 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
   // Lade alle Meldungen dieser Veranstaltung aus Supabase
   const { data: meldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(participant_role)')
+    .select('id,competition_id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null)
     .order('event_date', { ascending: false });
   const uniqueMeldungen = meldungen || [];
 
   // Gruppiere nach Athlet
-  const athletenMap = {};
+  const athletenMap = new Map();
   for (const m of uniqueMeldungen) {
-    const beteiligte = (m.achievement_participants||[]).map(b => b.participant_role).filter(Boolean);
-    const athleten = beteiligte.length ? beteiligte : ['Unbekannt'];
-    for (const athlet of athleten) {
-      if (!athletenMap[athlet]) athletenMap[athlet] = [];
-      athletenMap[athlet].push(m);
+    const beteiligte = m.achievement_participants || [];
+    for (const beteiligter of beteiligte) {
+      const profileId = String(beteiligter.student_id || '');
+      if (!profileId) continue;
+      const name = beteiligter.participant_role || 'Teilnehmende Person';
+      const key = `profile:${profileId}`;
+      if (!athletenMap.has(key)) {
+        athletenMap.set(key, {
+          name,
+          profileId,
+          meldungen: []
+        });
+      }
+      athletenMap.get(key).meldungen.push(m);
     }
   }
 
   // Auch Athleten aus dem Workspace die keine Meldung haben
   for (const a of (v.athleten||[])) {
     const name = a.name || (a.vorname+' '+a.nachname).trim();
-    if (!athletenMap[name]) athletenMap[name] = [];
+    const profileId = String(a.athlete_profile_id || a.profile_id || '');
+    if (!profileId) continue;
+    const key = `profile:${profileId}`;
+    if (!athletenMap.has(key)) {
+      athletenMap.set(key, {
+        name,
+        profileId,
+        meldungen: []
+      });
+    }
   }
 
   const overlay = document.createElement('div');
@@ -586,13 +636,13 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
       <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
     </div>
     <div class="modal-body">
-      ${Object.keys(athletenMap).length === 0 ? '<p class="text-muted">Keine Meldungen für diese Veranstaltung gefunden.</p>' :
-        Object.entries(athletenMap).map(([athlet, meldungenList]) => `
+      ${athletenMap.size === 0 ? '<p class="text-muted">Keine Meldungen für diese Veranstaltung gefunden.</p>' :
+        [...athletenMap.values()].map(({name: athlet, profileId, meldungen: meldungenList}) => `
           <div style="border:1px solid var(--slzb-border);border-radius:10px;padding:14px;margin-bottom:12px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
               <div style="font-weight:700;font-size:.95rem">👤 ${esc(athlet)}</div>
               <div style="display:flex;gap:6px">
-                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" onclick=\"zeigeZusammenfassungsAusgaben(this.dataset.athlet,this.dataset.vid)\">
+                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" data-profile-id=\"${esc(profileId)}\" onclick=\"zeigeZusammenfassungsAusgaben(this.dataset.athlet,this.dataset.vid,this.dataset.profileId)\">
                   🖼️ Poster
                 </button>
               </div>
@@ -621,24 +671,39 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
 }
 
 // Erstellt ein Zusammenfassungs-Poster für einen Athleten einer Veranstaltung
-async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsId) {
+async function erstelleAthletenZusammenfassungPoster(
+  athletName,
+  veranstaltungsId,
+  participantProfileId = ''
+) {
   const _wsListe2 = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe2.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
-  // Lade Athleten-Profil für Bild
-  const profile = await ladeAthletenProfile(athletName);
-  const profil = profile[0] || null;
+  const requestedProfileId = String(participantProfileId || '');
+  const profil = requestedProfileId
+    ? await ladeAthletenProfilNachId(requestedProfileId)
+    : null;
+  const profileId = requestedProfileId || String(profil?.id || '');
+
+  if (!profileId) {
+    toast('Keine stabile Teilnehmer-ID gefunden.', 'warning');
+    return;
+  }
 
   // Lade Meldungen des Athleten
   const { data: meldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,sport_id')
+    .select('id,competition_id,title,placement,medal,result_text,sport_id,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null);
 
   const erfolge = (meldungen||[])
-    .filter(m => m.title?.includes(athletName) || true)
+    .filter(m => profileId
+      ? (m.achievement_participants || []).some(b =>
+          String(b.student_id || '') === profileId
+        )
+      : false)
     .map(m => {
       const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
       return `${mi[m.medal]||''} ${m.placement ? m.placement+'. Platz' : ''} ${m.title||''}`.trim();
@@ -3127,916 +3192,9 @@ function competitionWorkspaceSelectBroadcastCompetition(
 }
 
 
-async function competitionWorkspaceOpen(
-  area,
-  competitionId
-) {
-  if (!competitionId) {
-    toast(
-      'Keine Veranstaltung ausgewählt.',
-      'warning'
-    );
-
-    return;
-  }
-
-
-  const id =
-    String(competitionId);
-
-
-  switch (area) {
-
-    /*
-     * Veranstaltungsdetail ist aktuell der zentrale
-     * Einstieg in Teilnehmer- und Veranstaltungsdaten.
-     */
-    case 'participants':
-
-      competitionWorkspaceCloseOverlay();
-
-      if (
-        typeof zeigeCompetitionDetail ===
-        'function'
-      ) {
-        await zeigeCompetitionDetail(
-          id
-        );
-
-        return;
-      }
-
-      break;
-
-
-    /*
-     * Strukturierte Startverwaltung.
-     */
-    case 'starts':
-
-      competitionWorkspaceCloseOverlay();
-
-      if (
-        typeof startsVerwaltungOeffnen ===
-        'function'
-      ) {
-        await startsVerwaltungOeffnen(
-          id
-        );
-
-        return;
-      }
-
-      break;
-
-
-    /*
-     * Neues Ergebnis mit Veranstaltungskontext.
-     */
-    case 'result-new':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'ergebnis-erfassen',
-        {
-          competitionId:
-            id
-        }
-      );
-
-      return;
-
-
-    /*
-     * Ergebnisprotokoll importieren.
-     */
-    case 'result-import':
-
-      competitionWorkspaceCloseOverlay();
-
-      if (
-        typeof zeigeErgebnisImport ===
-        'function'
-      ) {
-        zeigeErgebnisImport(
-          id
-        );
-
-        return;
-      }
-
-      break;
-
-
-    /*
-     * Neue Meldung.
-     *
-     * competitionId wird bereits als Kontext
-     * an navigateTo übergeben. Die Meldungsseite
-     * kann diesen Kontext später noch stärker nutzen.
-     */
-    case 'message-new':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'neue-meldung',
-        {
-          competitionId:
-            id
-        }
-      );
-
-      return;
-
-
-    /*
-     * Broadcast-Studio öffnen.
-     */
-    case 'outputs':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'broadcast',
-        {
-          competitionId: id,
-          returnToCompetitionWorkspace: true
-        }
-      );
-
-      return;
-
-
-    /*
-     * Teamvorstellung.
-     */
-    case 'output-team':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'broadcast',
-        {
-          competitionId: id,
-          returnToCompetitionWorkspace: true,
-          broadcastAction: 'team'
-        }
-      );
-
-      return;
-
-
-    /*
-     * Starts & Strecken.
-     */
-    case 'output-starts':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'broadcast',
-        {
-          competitionId: id,
-          returnToCompetitionWorkspace: true,
-          broadcastAction: 'starts'
-        }
-      );
-
-      return;
-
-
-    /*
-     * Tagesprogramm.
-     */
-    case 'output-schedule':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'broadcast',
-        {
-          competitionId: id,
-          returnToCompetitionWorkspace: true,
-          broadcastAction: 'day'
-        }
-      );
-
-      return;
-
-
-    /*
-     * Ergebnis-Broadcast.
-     */
-    case 'output-results':
-
-      competitionWorkspaceCloseOverlay();
-
-      navigateTo(
-        'broadcast',
-        {
-          competitionId: id,
-          returnToCompetitionWorkspace: true,
-          broadcastAction: 'results'
-        }
-      );
-
-      return;
-  }
-
-
-  console.warn(
-    '[Competition Workspace] Aktion nicht verfügbar:',
-    {
-      area:
-        area,
-
-      competitionId:
-        id
-    }
-  );
-
-  toast(
-    'Diese Aktion ist noch nicht verfügbar.',
-    'warning'
-  );
-}
-
-
-function competitionWorkspaceMetricActionHtml(
-  competitionId,
-  area,
-  title,
-  value,
-  subtitle,
-  status,
-  actionLabel
-) {
-  const meta =
-    competitionWorkspaceStatusMeta(
-      status
-    );
-
-  return `
-    <button
-      type="button"
-      onclick="
-        competitionWorkspaceOpen(
-          '${esc(area)}',
-          '${esc(competitionId)}'
-        )
-      "
-      style="
-        width:100%;
-        text-align:left;
-        border:1px solid var(--slzb-border);
-        border-radius:12px;
-        padding:16px;
-        background:var(--slzb-bg-secondary);
-        color:inherit;
-        cursor:pointer;
-        min-width:0">
-
-      <div style="
-        font-size:.72rem;
-        font-weight:800;
-        text-transform:uppercase;
-        color:var(--slzb-text-muted)">
-        ${esc(title)}
-      </div>
-
-      <div style="
-        font-size:2rem;
-        font-weight:900;
-        margin-top:5px">
-        ${esc(value)}
-      </div>
-
-      <div style="
-        font-size:.8rem;
-        margin-top:4px;
-        color:${meta.color}">
-        ${meta.icon}
-        ${esc(subtitle)}
-      </div>
-
-      <div style="
-        margin-top:11px;
-        font-size:.76rem;
-        font-weight:800;
-        color:var(--slzb-primary)">
-        ${esc(actionLabel)} →
-      </div>
-
-    </button>
-  `;
-}
-
-
-function competitionWorkspaceOutputActionHtml(
-  competitionId,
-  title,
-  output,
-  area,
-  actionLabel = 'Erstellen'
-) {
-  const meta =
-    competitionWorkspaceStatusMeta(
-      output.status
-    );
-
-  const blocked =
-    output.status ===
-    'blocked';
-
-  return `
-    <div style="
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:14px;
-      padding:12px 0;
-      border-bottom:1px solid var(--slzb-border)">
-
-      <div style="min-width:0">
-
-        <div style="
-          font-weight:800">
-          ${esc(title)}
-        </div>
-
-        <div style="
-          font-size:.78rem;
-          color:var(--slzb-text-muted);
-          margin-top:2px">
-          ${esc(output.reason)}
-        </div>
-
-      </div>
-
-      ${
-        blocked
-          ? `
-            <div style="
-              white-space:nowrap;
-              color:${meta.color};
-              font-size:.76rem;
-              font-weight:800">
-              ${meta.icon}
-              ${meta.label}
-            </div>
-          `
-          : `
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              onclick="
-                competitionWorkspaceOpen(
-                  '${esc(area)}',
-                  '${esc(competitionId)}'
-                )
-              ">
-              ${esc(actionLabel)} →
-            </button>
-          `
-      }
-
-    </div>
-  `;
-}
-
-
-function competitionWorkspaceActionButtonHtml(
-  competitionId,
-  action
-) {
-  let area =
-    null;
-
-  let label =
-    null;
-
-
-  if (
-    action.area ===
-    'participants'
-  ) {
-    area =
-      'participants';
-
-    label =
-      'Teilnehmende öffnen';
-  }
-
-
-  if (
-    action.area ===
-    'starts'
-  ) {
-    area =
-      'starts';
-
-    label =
-      'Starts verwalten';
-  }
-
-
-  if (
-    action.area ===
-    'results'
-  ) {
-    area =
-      'result-new';
-
-    label =
-      'Ergebnis erfassen';
-  }
-
-
-  const content =
-    competitionWorkspaceActionHtml(
-      action
-    );
-
-
-  if (
-    !area ||
-    !label
-  ) {
-    return content;
-  }
-
-
-  return `
-    <div style="
-      margin-bottom:12px">
-
-      ${content}
-
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm"
-        style="margin-top:4px"
-        onclick="
-          competitionWorkspaceOpen(
-            '${esc(area)}',
-            '${esc(competitionId)}'
-          )
-        ">
-        ${esc(label)} →
-      </button>
-
-    </div>
-  `;
-}
-
-
-function competitionWorkspaceDashboardHtmlV3(
-  data
-) {
-  const q =
-    data.quality;
-
-  const competition =
-    data.competition || {};
-
-  const competitionId =
-    String(
-      competition.id || ''
-    );
-
-  const name =
-    competition.name ||
-    competition.veranstaltung ||
-    'Veranstaltung';
-
-  const phase =
-    competitionWorkspacePhase(
-      data
-    );
-
-  const actions =
-    competitionWorkspaceVisibleActions(
-      data
-    )
-      .filter(action =>
-        action.level !== 'success'
-      )
-      .slice(0,5);
-
-
-  return `
-    <div style="
-      display:flex;
-      flex-direction:column;
-      gap:20px">
-
-      <section>
-
-        <div style="
-          font-size:.72rem;
-          text-transform:uppercase;
-          font-weight:800;
-          color:var(--slzb-text-muted)">
-          Veranstaltungs-Workspace
-        </div>
-
-        <h2 style="
-          margin:4px 0 14px">
-          ${esc(name)}
-        </h2>
-
-        ${competitionWorkspacePhaseHtml(
-          phase
-        )}
-
-      </section>
-
-
-      <section>
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:8px;
-          margin-bottom:10px">
-          <span style="
-            width:8px;
-            height:8px;
-            border-radius:50%;
-            background:var(--slzb-primary)">
-          </span>
-          <h3 style="margin:0">Wettkampf</h3>
-        </div>
-
-        <div style="
-          display:grid;
-          grid-template-columns:
-            repeat(auto-fit,minmax(160px,1fr));
-          gap:10px">
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'participants',
-            'Teilnehmende',
-            q.participants.total,
-            q.participants.missing
-              ? q.participants.missing +
-                ' Zuordnungen offen'
-              : q.participants.matched +
-                ' Profile zugeordnet',
-            q.participants.status,
-            'Teilnehmende öffnen'
-          )}
-
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'starts',
-            'Starts',
-            q.starts.total,
-            q.starts.withoutTime
-              ? q.starts.withoutTime +
-                ' ohne genaue Uhrzeit'
-              : 'Startdaten vollständig',
-            q.starts.status,
-            'Starts verwalten'
-          )}
-
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'result-new',
-            'Ergebnisse',
-            q.results.total,
-            q.results.total
-              ? 'Ergebnisse vorhanden'
-              : phase === 'preparation'
-                ? 'Nach dem Wettkampf'
-                : 'Noch ausstehend',
-            q.results.status,
-            'Ergebnis erfassen'
-          )}
-        </div>
-      </section>
-
-
-      <section class="card">
-
-        <div class="card-header">
-          <strong>
-            Nächste Schritte
-          </strong>
-        </div>
-
-        <div class="card-body">
-
-          ${
-            actions.length
-              ? actions
-                  .map(action =>
-                    competitionWorkspaceActionButtonHtml(
-                      competitionId,
-                      action
-                    )
-                  )
-                  .join('')
-              : `
-                <div class="text-muted">
-                  Für die aktuelle Phase besteht
-                  kein unmittelbarer Handlungsbedarf.
-                </div>
-              `
-          }
-
-        </div>
-
-      </section>
-
-
-      <section>
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:8px;
-          margin-bottom:10px">
-          <span style="
-            width:8px;
-            height:8px;
-            border-radius:50%;
-            background:#7c3aed">
-          </span>
-          <h3 style="margin:0">Kommunikation</h3>
-        </div>
-
-        <div style="
-          display:grid;
-          grid-template-columns:
-            repeat(auto-fit,minmax(280px,1fr));
-          gap:16px">
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'message-new',
-            'Medien & Meldungen',
-            q.achievements.total,
-            q.achievements.total
-              ? 'Meldungen verknüpft'
-              : 'Noch keine Meldungen verknüpft',
-            q.achievements.status,
-            'Meldungen öffnen'
-          )}
-
-          <div class="card">
-
-            <div class="card-header"
-              style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center">
-
-              <strong>
-                Ausgaben
-              </strong>
-
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm"
-                onclick="
-                  competitionWorkspaceOpen(
-                    'outputs',
-                    '${esc(competitionId)}'
-                  )
-                ">
-                Alle →
-              </button>
-
-            </div>
-
-            <div class="card-body">
-
-              ${competitionWorkspaceOutputActionHtml(
-                competitionId,
-                'Team vorstellen',
-                q.outputs.team,
-                'output-team'
-              )}
-
-              ${competitionWorkspaceOutputActionHtml(
-                competitionId,
-                'Starts & Strecken',
-                q.outputs.starts,
-                'output-starts'
-              )}
-
-              ${competitionWorkspaceOutputActionHtml(
-                competitionId,
-                'Tagesprogramm',
-                q.outputs.schedule,
-                'output-schedule',
-                q.outputs.schedule.status ===
-                  'partial'
-                  ? 'Öffnen'
-                  : 'Erstellen'
-              )}
-
-              ${competitionWorkspaceOutputActionHtml(
-                competitionId,
-                'Ergebnisse',
-                q.outputs.results,
-                'output-results'
-              )}
-
-              ${competitionWorkspaceOutputActionHtml(
-                competitionId,
-                'Rückblick',
-                q.outputs.review,
-                'outputs'
-              )}
-
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-
-      <section style="
-        display:flex;
-        flex-wrap:wrap;
-        gap:8px;
-        padding-top:2px">
-
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          onclick="
-            competitionWorkspaceOpen(
-              'participants',
-              '${esc(competitionId)}'
-            )
-          ">
-          Teilnehmende
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          onclick="
-            competitionWorkspaceOpen(
-              'starts',
-              '${esc(competitionId)}'
-            )
-          ">
-          Starts
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          onclick="
-            competitionWorkspaceOpen(
-              'result-new',
-              '${esc(competitionId)}'
-            )
-          ">
-          Ergebnisse
-        </button>
-
-      </section>
-
-    </div>
-  `;
-}
-
-
-async function competitionWorkspaceDashboardTestV3(
-  competitionId
-) {
-  const data =
-    await competitionWorkspaceQualityLoad(
-      competitionId
-    );
-
-  const overlay =
-    document.createElement('div');
-
-  overlay.className =
-    'modal-overlay';
-
-  overlay.innerHTML = `
-    <div class="modal"
-      style="
-        max-width:1040px;
-        width:min(1040px,96vw)">
-
-      <div class="modal-header">
-
-        <h3>
-          Veranstaltungsübersicht
-        </h3>
-
-        <button
-          type="button"
-          class="btn btn-ghost"
-          data-close-dashboard>
-          Schließen
-        </button>
-
-      </div>
-
-      <div class="modal-body">
-
-        ${competitionWorkspaceDashboardHtmlV3(
-          data
-        )}
-
-      </div>
-
-    </div>
-  `;
-
-  document.body.appendChild(
-    overlay
-  );
-
-  overlay
-    .querySelector(
-      '[data-close-dashboard]'
-    )
-    ?.addEventListener(
-      'click',
-      () => overlay.remove()
-    );
-}
-
-
-async function competitionWorkspaceEnsureCompetition(
-  competitionId
-) {
-  const id =
-    String(
-      competitionId || ''
-    );
-
-  if (!id) {
-    return null;
-  }
-
-
-  /*
-   * Zuerst vorhandenen Verwaltungszustand nutzen.
-   */
-  let competition =
-    (
-      window._competitionsVerwaltung ||
-      []
-    ).find(
-      item =>
-        String(item.id) === id
-    );
-
-
-  if (competition) {
-    return competition;
-  }
-
-
-  /*
-   * Falls Veranstaltungen noch nicht über die
-   * Veranstaltungsverwaltung geladen wurden,
-   * laden wir deren vollständigen Zustand nach.
-   */
-  if (
-    typeof ladeCompetitionVerwaltung ===
-    'function'
-  ) {
-    await ladeCompetitionVerwaltung();
-
-    competition =
-      (
-        window._competitionsVerwaltung ||
-        []
-      ).find(
-        item =>
-          String(item.id) === id
-      );
-  }
-
-
-  if (competition) {
-    return competition;
-  }
-
-
-  console.warn(
-    '[Competition Workspace] ' +
-    'Veranstaltung nach Nachladen nicht gefunden:',
-    id
-  );
-
-  return null;
-}
+// Historische Namen sind ausschliesslich Kompatibilitaets-Aliase.
+competitionWorkspaceOpenLegacy =
+  competitionWorkspaceOpen;
 
 
 async function competitionWorkspaceOpenV2(
@@ -4251,13 +3409,6 @@ async function competitionWorkspaceOpenV2(
 
 
 /*
- * Bestehende Dashboard-Buttons auf Router V2 umleiten.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV2;
-
-
-/*
  * ============================================================
  * WORKSPACE NAVIGATION CONTEXT
  * ============================================================
@@ -4320,7 +3471,7 @@ async function competitionWorkspaceReturn() {
         overlay.remove()
     );
 
-  await competitionWorkspaceDashboardTestV3(
+  await competitionWorkspaceDashboardTest(
     context.competitionId
   );
 
@@ -4332,26 +3483,14 @@ async function competitionWorkspaceOpenV3(
   area,
   competitionId
 ) {
-
-  competitionWorkspaceContextSet(
-    competitionId
-  );
-
-  return await competitionWorkspaceOpenV2(
+  return await competitionWorkspaceOpen(
     area,
     competitionId
   );
 }
 
 
-/*
- * Dashboard benutzt ab jetzt Router V3.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV3;
-
-
-async function competitionWorkspaceOpenV4(
+async function competitionWorkspaceOpen(
   area,
   competitionId
 ) {
@@ -4501,10 +3640,24 @@ async function competitionWorkspaceOpenV4(
     area === 'output-schedule' ||
     area === 'output-results'
   ) {
-    return await competitionWorkspaceOpenV2(
-      area,
-      id
+    const broadcastAction =
+      area === 'output-team' ? 'team' :
+      area === 'output-starts' ? 'starts' :
+      area === 'output-schedule' ? 'day' :
+      area === 'output-results' ? 'results' :
+      null;
+
+    navigateTo(
+      'broadcast',
+      {
+        competitionId: id,
+        returnToCompetitionWorkspace: true,
+        ...(broadcastAction
+          ? { broadcastAction }
+          : {})
+      }
     );
+    return;
   }
 
 
@@ -4515,8 +3668,16 @@ async function competitionWorkspaceOpenV4(
 }
 
 
-/*
- * V4 wird ab jetzt vom Dashboard verwendet.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV4;
+// Legacy-Namen bleiben als Kompatibilitaets-Aliase auf dem kanonischen Pfad.
+competitionWorkspaceOpenV2 =
+  competitionWorkspaceOpen;
+competitionWorkspaceOpenV3 =
+  competitionWorkspaceOpen;
+competitionWorkspaceOpenV4 =
+  competitionWorkspaceOpen;
+competitionWorkspaceOpenLegacy =
+  competitionWorkspaceOpen;
+competitionWorkspaceDashboardTestV3 =
+  competitionWorkspaceDashboardTest;
+competitionWorkspaceDashboardTestV2 =
+  competitionWorkspaceDashboardTest;
