@@ -3981,3 +3981,330 @@ async function competitionWorkspaceDashboardTestV3(
       () => overlay.remove()
     );
 }
+
+
+async function competitionWorkspaceEnsureCompetition(
+  competitionId
+) {
+  const id =
+    String(
+      competitionId || ''
+    );
+
+  if (!id) {
+    return null;
+  }
+
+
+  /*
+   * Zuerst vorhandenen Verwaltungszustand nutzen.
+   */
+  let competition =
+    (
+      window._competitionsVerwaltung ||
+      []
+    ).find(
+      item =>
+        String(item.id) === id
+    );
+
+
+  if (competition) {
+    return competition;
+  }
+
+
+  /*
+   * Falls Veranstaltungen noch nicht über die
+   * Veranstaltungsverwaltung geladen wurden,
+   * laden wir deren vollständigen Zustand nach.
+   */
+  if (
+    typeof ladeCompetitionVerwaltung ===
+    'function'
+  ) {
+    await ladeCompetitionVerwaltung();
+
+    competition =
+      (
+        window._competitionsVerwaltung ||
+        []
+      ).find(
+        item =>
+          String(item.id) === id
+      );
+  }
+
+
+  if (competition) {
+    return competition;
+  }
+
+
+  console.warn(
+    '[Competition Workspace] ' +
+    'Veranstaltung nach Nachladen nicht gefunden:',
+    id
+  );
+
+  return null;
+}
+
+
+async function competitionWorkspaceOpenV2(
+  area,
+  competitionId
+) {
+  if (!competitionId) {
+    toast(
+      'Keine Veranstaltung ausgewählt.',
+      'warning'
+    );
+
+    return;
+  }
+
+
+  const id =
+    String(competitionId);
+
+
+  /*
+   * Für alle veranstaltungsbezogenen Arbeitsbereiche
+   * zunächst den vollständigen Verwaltungszustand laden.
+   */
+  const competition =
+    await competitionWorkspaceEnsureCompetition(
+      id
+    );
+
+
+  if (!competition) {
+    toast(
+      'Veranstaltung konnte nicht geladen werden.',
+      'warning'
+    );
+
+    return;
+  }
+
+
+  switch (area) {
+
+    case 'participants':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof zeigeCompetitionDetail ===
+        'function'
+      ) {
+        zeigeCompetitionDetail(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    case 'starts':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof startsVerwaltungOeffnen ===
+        'function'
+      ) {
+        await startsVerwaltungOeffnen(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    case 'result-new':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'ergebnis-erfassen',
+        {
+          competitionId:
+            id
+        }
+      );
+
+      return;
+
+
+    case 'result-import':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof zeigeErgebnisImport ===
+        'function'
+      ) {
+        zeigeErgebnisImport(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    case 'message-new':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'neue-meldung',
+        {
+          competitionId:
+            id
+        }
+      );
+
+      return;
+
+
+    case 'outputs':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+        },
+        120
+      );
+
+      return;
+
+
+    case 'output-team':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          broadcastTeamVorstellenOeffnen?.();
+
+        },
+        150
+      );
+
+      return;
+
+
+    case 'output-starts':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          broadcastProgrammOeffnen?.(
+            'starts'
+          );
+
+        },
+        150
+      );
+
+      return;
+
+
+    case 'output-schedule':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          broadcastProgrammOeffnen?.(
+            'day'
+          );
+
+        },
+        150
+      );
+
+      return;
+
+
+    case 'output-results':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          broadcastAktuelleErgebnisseOeffnen?.();
+
+        },
+        150
+      );
+
+      return;
+  }
+
+
+  toast(
+    'Diese Aktion ist noch nicht verfügbar.',
+    'warning'
+  );
+}
+
+
+/*
+ * Bestehende Dashboard-Buttons auf Router V2 umleiten.
+ */
+competitionWorkspaceOpen =
+  competitionWorkspaceOpenV2;
