@@ -1,19 +1,19 @@
 {
   "schemaVersion": 2.1,
   "task": "EPIC-2026-001-D",
-  "status": "COMPLETED",
-  "taskStatus": "COMPLETED",
+  "status": "IN_PROGRESS",
+  "taskStatus": "IN_PROGRESS",
   "epicId": "EPIC-2026-001",
-  "epicStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
+  "epicStatus": "IN_PROGRESS",
   "branch": "epic/EPIC-2026-001-integration",
-  "lastCheckpoint": "EPIC_READY_FOR_HUMAN_REVIEW;verify-pass;task-graph-pass;playwright-pass",
-  "repairCycle": 0,
+  "lastCheckpoint": "review-approved;workspace-overlay-routing-fixed;verify-pass;task-graph-pass;playwright-pass;publication-pending",
+  "repairCycle": 1,
   "maxRepairCycles": 2,
   "implementation": "completed",
-  "review": "not_required",
+  "review": "APPROVED",
   "tests": "passed",
-  "remotePublished": true,
+  "remotePublished": false,
   "humanReview": "pending",
   "createdAt": "2026-12-12T13:46:05.171Z",
-  "updatedAt": "2026-12-12T14:13:59Z"
+  "updatedAt": "2026-12-12T14:43:00Z"
 }

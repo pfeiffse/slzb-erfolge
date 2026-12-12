@@ -2333,277 +2333,6 @@ function competitionWorkspaceActionHtml(
 }
 
 
-function competitionWorkspaceDashboardHtml(
-  data
-) {
-  const q =
-    data.quality;
-
-  const competition =
-    data.competition || {};
-
-  const name =
-    competition.name ||
-    competition.veranstaltung ||
-    'Veranstaltung';
-
-  const actions =
-    q.actions.filter(
-      action =>
-        action.level !== 'success'
-    );
-
-  return `
-    <div style="
-      display:flex;
-      flex-direction:column;
-      gap:18px">
-
-      <section>
-        <div style="
-          font-size:.75rem;
-          color:var(--slzb-text-muted);
-          font-weight:800;
-          text-transform:uppercase">
-          Veranstaltungs-Workspace
-        </div>
-
-        <h2 style="margin:4px 0 0">
-          ${esc(name)}
-        </h2>
-      </section>
-
-
-      <section>
-        <div style="
-          display:grid;
-          grid-template-columns:
-            repeat(auto-fit,minmax(160px,1fr));
-          gap:10px">
-
-          ${competitionWorkspaceMetricHtml(
-            'Teilnehmende',
-            q.participants.total,
-            q.participants.missing
-              ? q.participants.missing +
-                ' Zuordnungen offen'
-              : q.participants.matched +
-                ' Profile zugeordnet',
-            q.participants.status
-          )}
-
-          ${competitionWorkspaceMetricHtml(
-            'Starts',
-            q.starts.total,
-            q.starts.withoutTime
-              ? q.starts.withoutTime +
-                ' ohne genaue Uhrzeit'
-              : 'Startdaten vollständig',
-            q.starts.status
-          )}
-
-          ${competitionWorkspaceMetricHtml(
-            'Ergebnisse',
-            q.results.total,
-            q.results.total
-              ? 'Ergebnisse vorhanden'
-              : 'Noch ausstehend',
-            q.results.status
-          )}
-
-          ${competitionWorkspaceMetricHtml(
-            'Meldungen',
-            q.achievements.total,
-            q.achievements.total
-              ? 'Meldungen verknüpft'
-              : 'Noch keine Meldungen',
-            q.achievements.status
-          )}
-
-        </div>
-      </section>
-
-
-      <section>
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:8px;
-          margin-bottom:10px">
-          <span style="
-            width:8px;
-            height:8px;
-            border-radius:50%;
-            background:#7c3aed">
-          </span>
-          <h3 style="margin:0">Kommunikation</h3>
-        </div>
-
-        <div style="
-          display:grid;
-          grid-template-columns:
-            repeat(auto-fit,minmax(220px,1fr));
-          gap:10px">
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'message-new',
-            'Medien & Meldungen',
-            q.achievements.total,
-            q.achievements.total
-              ? 'Meldungen verknüpft'
-              : 'Noch keine Meldung erstellt',
-            'ready',
-            'Meldung erstellen'
-          )}
-
-          ${competitionWorkspaceMetricActionHtml(
-            competitionId,
-            'outputs',
-            'Ausgaben',
-            Object.values(q.outputs).filter(
-              output => output.status === 'ready'
-            ).length,
-            'Verfügbare Ausgabeformate',
-            'ready',
-            'Ausgaben öffnen'
-          )}
-        </div>
-      </section>
-
-
-      <section style="
-        display:grid;
-        grid-template-columns:
-          repeat(auto-fit,minmax(280px,1fr));
-        gap:16px">
-
-        <div class="card">
-          <div class="card-header">
-            <strong>Nächste Schritte</strong>
-          </div>
-
-          <div class="card-body">
-            ${
-              actions.length
-                ? actions
-                    .slice(0,5)
-                    .map(
-                      competitionWorkspaceActionHtml
-                    )
-                    .join('')
-                : `
-                  <div class="text-muted">
-                    Aktuell besteht kein unmittelbarer
-                    Handlungsbedarf.
-                  </div>
-                `
-            }
-          </div>
-        </div>
-
-
-        <div class="card">
-          <div class="card-header">
-            <strong>Ausgaben</strong>
-          </div>
-
-          <div class="card-body">
-
-            ${competitionWorkspaceOutputHtml(
-              'Team vorstellen',
-              q.outputs.team
-            )}
-
-            ${competitionWorkspaceOutputHtml(
-              'Starts & Strecken',
-              q.outputs.starts
-            )}
-
-            ${competitionWorkspaceOutputHtml(
-              'Tagesprogramm',
-              q.outputs.schedule
-            )}
-
-            ${competitionWorkspaceOutputHtml(
-              'Ergebnisse',
-              q.outputs.results
-            )}
-
-            ${competitionWorkspaceOutputHtml(
-              'Rückblick',
-              q.outputs.review
-            )}
-
-          </div>
-        </div>
-
-      </section>
-
-    </div>
-  `;
-}
-
-
-async function competitionWorkspaceDashboardTest(
-  competitionId
-) {
-  const data =
-    await competitionWorkspaceQualityLoad(
-      competitionId
-    );
-
-  const overlay =
-    document.createElement('div');
-
-  overlay.className =
-    'modal-overlay';
-
-  overlay.innerHTML = `
-    <div class="modal"
-      style="
-        max-width:980px;
-        width:min(980px,96vw)">
-
-      <div class="modal-header">
-
-        <h3>
-          Veranstaltungsübersicht
-        </h3>
-
-        <button
-          type="button"
-          class="btn btn-ghost"
-          id="competition-quality-close">
-          Schließen
-        </button>
-
-      </div>
-
-      <div class="modal-body">
-        ${competitionWorkspaceDashboardHtml(
-          data
-        )}
-      </div>
-
-    </div>
-  `;
-
-  document.body.appendChild(
-    overlay
-  );
-
-  overlay
-    .querySelector(
-      '#competition-quality-close'
-    )
-    ?.addEventListener(
-      'click',
-      () => overlay.remove()
-    );
-}
-
-
 function competitionWorkspaceDateValue(
   competition,
   keys
@@ -2877,7 +2606,7 @@ function competitionWorkspaceVisibleActions(
 }
 
 
-function competitionWorkspaceDashboardHtmlV2(
+function competitionWorkspaceDashboardHtml(
   data
 ) {
   const q =
@@ -3000,6 +2729,53 @@ function competitionWorkspaceDashboardHtmlV2(
       </section>
 
 
+      <section>
+        <h3 style="margin:0 0 10px">Kommunikation</h3>
+
+        <div style="
+          display:grid;
+          grid-template-columns:
+            repeat(auto-fit,minmax(220px,1fr));
+          gap:10px">
+
+          <div class="card">
+            <div class="card-header">
+              <strong>Medien &amp; Meldungen</strong>
+            </div>
+            <div class="card-body">
+              <div>${q.achievements.total} Meldungen verknüpft</div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                onclick="competitionWorkspaceOpen('message-new','${esc(competition.id)}')">
+                Meldung erstellen
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <strong>Ausgaben</strong>
+            </div>
+            <div class="card-body">
+              <div>
+                ${Object.values(q.outputs).filter(
+                  output => output.status === 'ready'
+                ).length} verfügbare Ausgabeformate
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                onclick="competitionWorkspaceOpen('outputs','${esc(competition.id)}')">
+                Ausgaben öffnen
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+
       <section style="
         display:grid;
         grid-template-columns:
@@ -3081,7 +2857,7 @@ function competitionWorkspaceDashboardHtmlV2(
 }
 
 
-async function competitionWorkspaceDashboardTestV2(
+async function competitionWorkspaceDashboardTest(
   competitionId
 ) {
   const data =
@@ -3117,7 +2893,7 @@ async function competitionWorkspaceDashboardTestV2(
       </div>
 
       <div class="modal-body">
-        ${competitionWorkspaceDashboardHtmlV2(
+        ${competitionWorkspaceDashboardHtml(
           data
         )}
       </div>
@@ -3640,6 +3416,8 @@ async function competitionWorkspaceOpen(
     area === 'output-schedule' ||
     area === 'output-results'
   ) {
+    competitionWorkspaceCloseOverlay();
+
     const broadcastAction =
       area === 'output-team' ? 'team' :
       area === 'output-starts' ? 'starts' :
@@ -3678,6 +3456,4 @@ competitionWorkspaceOpenV4 =
 competitionWorkspaceOpenLegacy =
   competitionWorkspaceOpen;
 competitionWorkspaceDashboardTestV3 =
-  competitionWorkspaceDashboardTest;
-competitionWorkspaceDashboardTestV2 =
   competitionWorkspaceDashboardTest;

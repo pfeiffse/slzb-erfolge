@@ -141,9 +141,10 @@
       "testRequirements": [
         "node scripts/agent/task-graph.mjs .agent/epics/EPIC-2026-001.json --json",
         "node scripts/dev/verify.mjs",
-        "npm run test:e2e"
+        "npm run test:e2e",
+        "Deterministischer Test fuer den kanonischen Dashboard-Renderer"
       ],
-      "status": "completed"
+      "status": "in_progress"
     }
   ],
   "parallelizationGroups": [
@@ -167,7 +168,7 @@
       ]
     }
   ],
-  "integrationStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
+  "integrationStatus": "IN_PROGRESS",
   "humanGate": {
     "required": true,
     "conditions": [

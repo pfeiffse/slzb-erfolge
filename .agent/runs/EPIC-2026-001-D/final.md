@@ -1,18 +1,24 @@
-# EPIC-2026-001-D Final
+# EPIC-2026-001-D Repair Run
 
-Status: EPIC_READY_FOR_HUMAN_REVIEW
+Status: IN_PROGRESS
 
-## Integration
+## Reparatur
 
-- Green Tasks A, B, and C are included on `epic/EPIC-2026-001-integration`.
-- Task C's approved review and separate Human-Override/release-correction record are preserved.
-- No migration, RLS/Auth, production-data, secret, force-push, or `main` merge was performed.
+- Remote-Integrationsbranch startete bei `1ff6343`.
+- Die alte parallele Dashboard-Implementierung mit undefiniertem Helper wurde entfernt; der phasenbasierte Renderer ist jetzt der einzige Dashboard-Pfad.
+- Der deterministische Renderer-Test deckt die aktiven Helper, Wettkampf- und Kommunikationskarten sowie den fehlenden `ReferenceError`-Pfad ab.
+- Nur der Workspace-Cache-Buster wurde von `workspaceA37` auf `workspaceA38` erhöht. `app.js` und `competition-management.js` bleiben auf `workspaceA36`.
 
-## Verification
+## Verifikation
 
-- `node scripts/dev/verify.mjs`: passed
-- `node scripts/agent/task-graph.mjs .agent/epics/EPIC-2026-001.json --json`: passed; A, B, C completed and D executable before this completion record
-- `node --test scripts/agent/task-graph.test.mjs`: passed
-- `npm run test:e2e`: passed (1/1 public smoke test, no credentials or auth request)
+- `node scripts/dev/verify.mjs`: PASS
+- Task-Graph-CLI: PASS; D ist ausführbar, A–C sind abgeschlossen.
+- `npm run test:e2e`: PASS (1/1 sicherer Public-Smoke-Test).
+- Unabhängiges Review durch `slzb-reviewer`: APPROVED.
+- Commit und Veröffentlichung: ausstehend.
 
-The Epic is ready for human review; no merge to `main` was performed.
+## Abnahme
+
+Der menschliche Browser-Abnahmeplan ist in `browser-acceptance.md` dokumentiert. Die gemeldete 404-Beobachtung für `icons/icon-144x144.png` bleibt außerhalb dieser Reparaturrunde; die Datei ist im Branch vorhanden.
+
+Es wurde nicht nach `main` gemergt.
