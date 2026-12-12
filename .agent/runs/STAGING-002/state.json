@@ -6,13 +6,13 @@
   "epicId": null,
   "epicStatus": "pending",
   "branch": "agent/STAGING-002-staging-e2e-foundation",
-  "lastCheckpoint": "review-02-approved-schema-input-blocker",
+  "lastCheckpoint": "blocked-review-approved-branch-published",
   "repairCycle": 1,
   "maxRepairCycles": 2,
   "implementation": "complete",
   "review": "approved",
   "tests": "passed-with-auth-gates-blocked",
-  "remotePublished": false,
+  "remotePublished": true,
   "humanReview": "blocked",
   "blockers": [
     "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md is absent from the checkout.",
@@ -20,5 +20,5 @@
     "Authenticated E2E and fixture provisioning remain blocked pending authoritative schema sources and human staging provisioning."
   ],
   "createdAt": "2026-12-12T16:43:15.715Z",
-  "updatedAt": "2026-12-12T16:58:38.523Z"
+  "updatedAt": "2026-12-12T16:58:52.444Z"
 }
