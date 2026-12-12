@@ -67,7 +67,19 @@ if(
 
 
 Write-Host ""
-Write-Host "[4/4] Smoke-Test" -ForegroundColor Cyan
+Write-Host "[4/5] Task-Graph Selftest" -ForegroundColor Cyan
+
+node --test ".\scripts\agent\task-graph.test.mjs"
+
+if(
+    $LASTEXITCODE -ne 0
+){
+    throw "Task-Graph Selftest fehlgeschlagen."
+}
+
+
+Write-Host ""
+Write-Host "[5/5] Smoke-Test" -ForegroundColor Cyan
 
 powershell.exe `
     -NoProfile `

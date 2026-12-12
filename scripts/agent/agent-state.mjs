@@ -1,17 +1,18 @@
 ﻿import fs from "node:fs";
 import path from "node:path";
 
-const [command, taskId, value] =
+const [command, taskId, ...values] =
   process.argv.slice(2);
 
 if (!command || !taskId) {
   console.error(
     "Usage: node scripts/agent/agent-state.mjs " +
-    "<init|show|status|cycle> TASK-ID [value]"
+    "<init|show|status|cycle|update> TASK-ID [value]"
   );
   process.exit(1);
 }
 
+const value = values[0];
 const runDir =
   path.join(
     ".agent",
@@ -48,8 +49,14 @@ function writeState(state) {
     }
   );
 
+  state.epicId ??= null;
+  state.epicStatus ??= "pending";
+  state.taskStatus ??= state.status ?? "PLANNED";
+  state.branch ??= null;
+  state.lastCheckpoint ??= null;
   state.updatedAt =
     new Date().toISOString();
+  state.schemaVersion = 2.1;
 
   fs.writeFileSync(
     statePath,
@@ -74,10 +81,14 @@ if (command === "init") {
     new Date().toISOString();
 
   writeState({
-    schemaVersion: 2,
+    schemaVersion: 2.1,
     task: taskId,
     status: "PLANNED",
+    taskStatus: "PLANNED",
+    epicId: null,
+    epicStatus: "pending",
     branch: null,
+    lastCheckpoint: null,
     repairCycle: 0,
     maxRepairCycles: 2,
     implementation: "pending",
@@ -119,11 +130,96 @@ if (command === "status") {
 
   state.status =
     value;
+  state.taskStatus =
+    value;
 
   writeState(state);
 
   console.log(
     `[OK] ${taskId}: ${value}`
+  );
+
+  process.exit(0);
+}
+
+if (command === "update") {
+  if (!value) {
+    throw new Error(
+      "JSON-Objekt mit Run-State-Feldern fehlt."
+    );
+  }
+
+  const updates =
+    JSON.parse(value);
+
+  if (
+    !updates ||
+    typeof updates !== "object" ||
+    Array.isArray(updates)
+  ) {
+    throw new Error(
+      "Update muss ein JSON-Objekt sein."
+    );
+  }
+
+  const allowedFields = new Set([
+    "epicId",
+    "epicStatus",
+    "taskStatus",
+    "status",
+    "branch",
+    "lastCheckpoint",
+    "implementation",
+    "review",
+    "tests",
+    "remotePublished",
+    "humanReview"
+  ]);
+  const unknownFields =
+    Object.keys(updates)
+      .filter(field => !allowedFields.has(field));
+
+  if (unknownFields.length > 0) {
+    throw new Error(
+      `Unbekannte Felder: ${unknownFields.join(", ")}`
+    );
+  }
+
+  for (const field of ["epicId", "branch", "lastCheckpoint"]) {
+    if (
+      field in updates &&
+      updates[field] !== null &&
+      typeof updates[field] !== "string"
+    ) {
+      throw new Error(`${field} muss Text oder null sein.`);
+    }
+  }
+  for (const field of ["epicStatus", "taskStatus", "status", "implementation", "humanReview"]) {
+    if (field in updates && typeof updates[field] !== "string") {
+      throw new Error(`${field} muss Text sein.`);
+    }
+  }
+  if (
+    "remotePublished" in updates &&
+    typeof updates.remotePublished !== "boolean"
+  ) {
+    throw new Error("remotePublished muss true oder false sein.");
+  }
+
+  const state =
+    readState();
+
+  Object.assign(state, updates);
+  if ("taskStatus" in updates) {
+    state.status = updates.taskStatus;
+  } else if ("status" in updates) {
+    state.taskStatus = updates.status;
+  }
+
+  writeState(state);
+
+  console.log(
+    `[OK] ${taskId}: Run-State aktualisiert (${Object.keys(updates).join(", ")})`
   );
 
   process.exit(0);
@@ -140,6 +236,8 @@ if (command === "cycle") {
     state.maxRepairCycles
   ) {
     state.status =
+      "BLOCKED";
+    state.taskStatus =
       "BLOCKED";
 
     writeState(state);

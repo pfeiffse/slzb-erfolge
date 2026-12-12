@@ -1,0 +1,14 @@
+{
+  "name": "slzb-erfolge",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:agent": "node --test scripts/agent/task-graph.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

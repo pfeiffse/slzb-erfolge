@@ -40,12 +40,12 @@ function output(
 
 
 console.log("");
-console.log("SLZB Agent Verify V2");
+console.log("SLZB Agent Verify V2.1");
 console.log("====================");
 
 
 console.log("");
-console.log("[1/4] Git-Status");
+console.log("[1/5] Git-Status");
 
 run(
   "git",
@@ -54,7 +54,7 @@ run(
 
 
 console.log("");
-console.log("[2/4] JavaScript-Syntax");
+console.log("[2/5] JavaScript-Syntax");
 
 const changedFiles =
   new Set();
@@ -119,7 +119,7 @@ for (
 
 
 console.log("");
-console.log("[3/4] Git Diff Check");
+console.log("[3/5] Git Diff Check");
 
 run(
   "git",
@@ -131,7 +131,19 @@ run(
 
 
 console.log("");
-console.log("[4/4] Smoke-Test");
+console.log("[4/5] Task-Graph Selftest");
+
+run(
+  process.execPath,
+  [
+    "--test",
+    "scripts/agent/task-graph.test.mjs"
+  ]
+);
+
+
+console.log("");
+console.log("[5/5] Smoke-Test");
 
 run(
   process.execPath,

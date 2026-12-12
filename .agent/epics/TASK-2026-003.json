@@ -1,0 +1,67 @@
+{
+  "id": "TASK-2026-003",
+  "title": "Agent System V2.1: Epics, Task-Graph und E2E-Grundgerüst",
+  "goal": "Erweitere das Agent-System um maschinenlesbare Epics, einen deterministischen Task-Graph, persistente Fortschrittsfelder und einen sicheren Browser-Smoke-Test.",
+  "nonGoals": [
+    "Änderungen an fachlicher SLZB-Anwendungslogik",
+    "Änderungen an Supabase-Schema, RLS oder Authentifizierungsregeln",
+    "Automatisierter Login mit produktiven Accounts",
+    "Merge nach main"
+  ],
+  "acceptanceCriteria": [
+    "Epic-JSON und Task-Graph validieren fehlende Abhängigkeiten und Zyklen.",
+    "Abgeschlossene Tasks werden berücksichtigt und ausführbare Tasks parallel ausgegeben.",
+    "Run-State 2.1 persistiert Epic-, Task-, Checkpoint-, Review-, Test-, Remote- und Human-Review-Felder.",
+    "Bestehende agent-state init, show, status und cycle Befehle bleiben verfügbar.",
+    "Playwright führt einen öffentlichen Smoke-Test ohne Zugangsdaten aus."
+  ],
+  "tasks": [
+    {
+      "id": "TASK-2026-003-A",
+      "title": "Epic-Format dokumentieren",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-2026-003-B",
+      "title": "Task-Graph implementieren",
+      "dependsOn": [
+        "TASK-2026-003-A"
+      ]
+    },
+    {
+      "id": "TASK-2026-003-C",
+      "title": "Run-State auf Schema 2.1 erweitern",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-2026-003-D",
+      "title": "Öffentliches E2E-Grundgerüst ergänzen",
+      "dependsOn": []
+    }
+  ],
+  "parallelizationGroups": [
+    {
+      "id": "foundation",
+      "taskIds": [
+        "TASK-2026-003-A",
+        "TASK-2026-003-C",
+        "TASK-2026-003-D"
+      ]
+    },
+    {
+      "id": "graph",
+      "taskIds": [
+        "TASK-2026-003-B"
+      ]
+    }
+  ],
+  "integrationStatus": "pending",
+  "humanGate": {
+    "required": true,
+    "conditions": [
+      "Human Review vor Merge nach main",
+      "Keine produktiven Datenänderungen",
+      "Keine Supabase-, RLS- oder Auth-Änderungen"
+    ]
+  }
+}
