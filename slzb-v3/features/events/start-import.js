@@ -1009,7 +1009,11 @@ function startImportExistingStatus(
     window._startManagementState
       ?.entries || [];
 
-  const sameKey =
+
+  /*
+   * Zuerst stabilen source_key verwenden.
+   */
+  let existing =
     entries.find(entry =>
       entry.source_type ===
         item.sourceType &&
@@ -1017,62 +1021,110 @@ function startImportExistingStatus(
         item.sourceKey
     );
 
-  if (sameKey) {
+
+  /*
+   * Fallback:
+   * Person + Disziplin + Wettkampftag.
+   *
+   * Dadurch können auch bestehende Datensätze
+   * aktualisiert werden, deren source_key sich wegen
+   * nachträglich ergänzter Details verändert hat.
+   */
+  if (!existing) {
+
+    existing =
+      entries.find(entry => {
+
+        const profileIds =
+          [
+            entry.athlete_profile_id,
+            ...(
+              entry.entry_participants ||
+              []
+            ).map(link =>
+              link.athlete_profile_id
+            )
+          ]
+            .filter(Boolean)
+            .map(String);
+
+
+        const sameProfile =
+          item.profile?.id &&
+          profileIds.includes(
+            String(item.profile.id)
+          );
+
+
+        const sameDiscipline =
+          startImportNormalize(
+            entry.discipline
+          ) ===
+          startImportNormalize(
+            item.discipline
+          );
+
+
+        const existingDate =
+          String(
+            entry.start_date ||
+            ''
+          );
+
+
+        const incomingDate =
+          String(
+            item.date ||
+            ''
+          );
+
+
+        return (
+          sameProfile &&
+          sameDiscipline &&
+          (
+            !existingDate ||
+            !incomingDate ||
+            existingDate ===
+              incomingDate
+          )
+        );
+      });
+  }
+
+
+  if (!existing) {
     return {
-      status: 'duplicate',
+      status:
+        'new',
+
       entry:
-        sameKey
+        null,
+
+      changes:
+        []
     };
   }
 
-  const sameNatural =
-    entries.find(entry => {
-      const profileIds =
-        [
-          entry.athlete_profile_id,
-          ...(
-            entry.entry_participants ||
-            []
-          ).map(link =>
-            link.athlete_profile_id
-          )
-        ]
-          .filter(Boolean)
-          .map(String);
 
-      return (
-        item.profile?.id &&
-        profileIds.includes(
-          String(item.profile.id)
-        ) &&
-        startImportNormalize(
-          entry.discipline
-        ) ===
-        startImportNormalize(
-          item.discipline
-        ) &&
-        String(
-          entry.starts_at || ''
-        ) ===
-        String(
-          item.startsAt || ''
-        )
-      );
-    });
+  const comparison =
+    startImportExistingComparison(
+      existing,
+      item
+    );
 
-  return sameNatural
-    ? {
-        status: 'duplicate',
-        entry:
-          sameNatural
-      }
-    : {
-        status: 'new',
-        entry:
-          null
-      };
+
+  return {
+    status:
+      comparison.status,
+
+    entry:
+      existing,
+
+    changes:
+      comparison.changes
+  };
 }
-
 
 function startImportBuildPreview(
   rows,
@@ -1168,6 +1220,16 @@ function startImportBuildPreview(
       item.existingEntry =
         existing.entry;
 
+      item.changes =
+        existing.changes || [];
+
+      if (
+        item.existingStatus ===
+        'changed'
+      ) {
+        item.selected = true;
+      }
+
       if (
         item.existingStatus ===
         'duplicate'
@@ -1184,6 +1246,19 @@ function startImportBuildPreview(
 function startImportStatusInfo(
   item
 ) {
+  if (
+    item.existingStatus ===
+    'changed'
+  ) {
+    return {
+      label:
+        'Geändert',
+
+      color:
+        '#b54708'
+    };
+  }
+
   if (
     item.existingStatus ===
     'duplicate'
@@ -1233,6 +1308,56 @@ function startImportStatusInfo(
       '#b42318'
   };
 }
+
+function startImportChangesHtml(
+  item
+) {
+  const changes =
+    item.changes || [];
+
+  if (
+    item.existingStatus !==
+      'changed' ||
+    !changes.length
+  ) {
+    return '';
+  }
+
+  return (
+    '<div style="' +
+      'margin-top:8px;' +
+      'padding:8px 10px;' +
+      'border-radius:7px;' +
+      'background:#fff7ed;' +
+      'color:#9a3412;' +
+      'font-size:.78rem">' +
+
+      changes.map(change =>
+        '<div>' +
+          '<strong>' +
+            startImportEsc(
+              change.label
+            ) +
+          ':</strong> ' +
+
+          startImportEsc(
+            change.oldValue ||
+            '—'
+          ) +
+
+          ' → ' +
+
+          startImportEsc(
+            change.newValue ||
+            '—'
+          ) +
+        '</div>'
+      ).join('') +
+
+    '</div>'
+  );
+}
+
 
 function startImportPreviewHtml() {
   const preview =
@@ -1348,6 +1473,8 @@ function startImportPreviewHtml() {
                 </strong>
               </div>
             </div>
+
+            ${startImportChangesHtml(item)}
 
             <span
               style="
@@ -1571,6 +1698,8 @@ async function startImportSave() {
   }
 
   let imported = 0;
+  let createdCount = 0;
+  let updatedCount = 0;
   const errors = [];
 
   for (const item of selected) {
@@ -1647,6 +1776,42 @@ async function startImportSave() {
         created_by:
           Auth.id()
       };
+
+      if (
+        item.existingStatus === 'changed' &&
+        item.existingEntry?.id
+      ) {
+        const updatePayload =
+          startImportUpdatePayload(
+            item
+          );
+
+        const updateResult =
+          await Backend.client
+            .from('competition_entries')
+            .update(updatePayload)
+            .eq(
+              'id',
+              item.existingEntry.id
+            )
+            .select('id')
+            .single();
+
+        if (updateResult.error) {
+          throw updateResult.error;
+        }
+
+        console.info(
+          '[Startimport] Aktualisiert:',
+          item.athleteName,
+          item.changes
+        );
+
+        imported++;
+        updatedCount++;
+
+        continue;
+      }
 
       const existingResult =
         await Backend.client
@@ -1779,6 +1944,7 @@ async function startImportSave() {
       );
 
       imported++;
+      createdCount++;
 
     } catch (error) {
       errors.push(
@@ -1805,9 +1971,22 @@ async function startImportSave() {
       'start-import-overlay'
     )?.remove();
 
+    const successParts = [];
+
+    if(createdCount){
+      successParts.push(
+        createdCount+' neu'
+      );
+    }
+
+    if(updatedCount){
+      successParts.push(
+        updatedCount+' aktualisiert'
+      );
+    }
+
     toast(
-      imported +
-      ' Starts wurden importiert.',
+      successParts.join(' · ')+'.',
       'success'
     );
 
@@ -2149,4 +2328,411 @@ function startImportStartsAtSafe(
     date,
     time
   );
+}
+
+
+function startImportComparableValue(
+  value
+) {
+  if (
+    value === null ||
+    value === undefined
+  ) {
+    return '';
+  }
+
+  return String(value)
+    .trim();
+}
+
+
+function startImportExistingChanges(
+  existing,
+  item
+) {
+  if (
+    !existing ||
+    !item
+  ) {
+    return [];
+  }
+
+  const incomingSequence =
+    startImportSequenceNumber(
+      item.heatLabel
+    );
+
+
+  const fields = [
+    {
+      key:
+        'start_date',
+
+      label:
+        'Datum',
+
+      oldValue:
+        existing.start_date,
+
+      newValue:
+        item.date
+    },
+
+    {
+      key:
+        'starts_at',
+
+      label:
+        'Startzeit',
+
+      oldValue:
+        existing.starts_at,
+
+      newValue:
+        item.startsAt
+    },
+
+    {
+      key:
+        'round',
+
+      label:
+        'Runde',
+
+      oldValue:
+        existing.round,
+
+      newValue:
+        item.round
+    },
+
+    {
+      key:
+        'heat_label',
+
+      label:
+        'Paar / Lauf',
+
+      oldValue:
+        existing.heat_label,
+
+      newValue:
+        item.heatLabel
+    },
+
+    {
+      key:
+        'lane_label',
+
+      label:
+        'Bahn',
+
+      oldValue:
+        existing.lane_label,
+
+      newValue:
+        item.laneLabel
+    },
+
+    {
+      key:
+        'start_number',
+
+      label:
+        'Startnummer',
+
+      oldValue:
+        existing.start_number,
+
+      newValue:
+        item.startNumber
+    },
+
+    {
+      key:
+        'group_label',
+
+      label:
+        'Gruppe',
+
+      oldValue:
+        existing.group_label,
+
+      newValue:
+        item.groupLabel
+    },
+
+    {
+      key:
+        'sequence_number',
+
+      label:
+        'Reihenfolge',
+
+      oldValue:
+        existing.sequence_number,
+
+      newValue:
+        incomingSequence
+    }
+  ];
+
+
+  return fields
+    .filter(field => {
+
+      const oldValue =
+        startImportComparableValue(
+          field.oldValue
+        );
+
+      const newValue =
+        startImportComparableValue(
+          field.newValue
+        );
+
+
+      /*
+       * Leere Werte des Imports überschreiben zunächst
+       * keine bestehenden Informationen.
+       *
+       * Beispiel:
+       * Eine spätere Datei ohne Bahnangabe darf eine
+       * bereits bekannte Bahn nicht löschen.
+       */
+      if (
+        newValue === ''
+      ) {
+        return false;
+      }
+
+
+      return (
+        oldValue !==
+        newValue
+      );
+    })
+    .map(field => ({
+      key:
+        field.key,
+
+      label:
+        field.label,
+
+      oldValue:
+        startImportComparableValue(
+          field.oldValue
+        ),
+
+      newValue:
+        startImportComparableValue(
+          field.newValue
+        )
+    }));
+}
+
+
+function startImportExistingComparison(
+  existing,
+  item
+) {
+  const changes =
+    startImportExistingChanges(
+      existing,
+      item
+    );
+
+
+  return {
+    changed:
+      changes.length > 0,
+
+    changes:
+      changes,
+
+    status:
+      changes.length
+        ? 'changed'
+        : 'duplicate'
+  };
+}
+
+
+function startImportUpdatePayload(
+  item
+) {
+  const payload = {
+    updated_at:
+      new Date().toISOString(),
+
+    imported_at:
+      new Date().toISOString()
+  };
+
+
+  /*
+   * Nur tatsächlich vorhandene Importwerte
+   * in das UPDATE übernehmen.
+   */
+
+  if (item.date) {
+    payload.start_date =
+      item.date;
+  }
+
+
+  if (item.startsAt) {
+    payload.starts_at =
+      item.startsAt;
+  }
+
+
+  if (item.round) {
+    payload.round =
+      item.round;
+  }
+
+
+  if (item.heatLabel) {
+    payload.heat_label =
+      item.heatLabel;
+  }
+
+
+  if (item.laneLabel) {
+    payload.lane_label =
+      item.laneLabel;
+  }
+
+
+  if (item.startNumber) {
+    payload.start_number =
+      item.startNumber;
+  }
+
+
+  if (item.groupLabel) {
+    payload.group_label =
+      item.groupLabel;
+  }
+
+
+  const sequenceNumber =
+    startImportSequenceNumber(
+      item.heatLabel
+    );
+
+
+  if (sequenceNumber) {
+    payload.sequence_number =
+      sequenceNumber;
+  }
+
+
+  if (item.sourceEventId) {
+    payload.source_event_id =
+      item.sourceEventId;
+  }
+
+
+  /*
+   * Quelldaten dürfen aktualisiert werden.
+   */
+  if (item.sourceData) {
+    payload.source_data =
+      item.sourceData;
+  }
+
+
+  return payload;
+}
+
+
+function startImportUpdatePayload(
+  item
+) {
+  const payload = {
+    updated_at:
+      new Date().toISOString(),
+
+    imported_at:
+      new Date().toISOString()
+  };
+
+
+  /*
+   * Nur tatsächlich vorhandene Importwerte
+   * in das UPDATE übernehmen.
+   */
+
+  if (item.date) {
+    payload.start_date =
+      item.date;
+  }
+
+
+  if (item.startsAt) {
+    payload.starts_at =
+      item.startsAt;
+  }
+
+
+  if (item.round) {
+    payload.round =
+      item.round;
+  }
+
+
+  if (item.heatLabel) {
+    payload.heat_label =
+      item.heatLabel;
+  }
+
+
+  if (item.laneLabel) {
+    payload.lane_label =
+      item.laneLabel;
+  }
+
+
+  if (item.startNumber) {
+    payload.start_number =
+      item.startNumber;
+  }
+
+
+  if (item.groupLabel) {
+    payload.group_label =
+      item.groupLabel;
+  }
+
+
+  const sequenceNumber =
+    startImportSequenceNumber(
+      item.heatLabel
+    );
+
+
+  if (sequenceNumber) {
+    payload.sequence_number =
+      sequenceNumber;
+  }
+
+
+  if (item.sourceEventId) {
+    payload.source_event_id =
+      item.sourceEventId;
+  }
+
+
+  /*
+   * Quelldaten dürfen aktualisiert werden.
+   */
+  if (item.sourceData) {
+    payload.source_data =
+      item.sourceData;
+  }
+
+
+  return payload;
 }
