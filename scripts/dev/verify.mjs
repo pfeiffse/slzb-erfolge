@@ -131,13 +131,15 @@ run(
 
 
 console.log("");
-console.log("[4/5] Task-Graph Selftest");
+console.log("[4/5] Agent- und Workspace-Selftests");
 
 run(
   process.execPath,
   [
     "--test",
-    "scripts/agent/task-graph.test.mjs"
+    "scripts/agent/task-graph.test.mjs",
+    "scripts/dev/workspace-storage.test.mjs",
+    "scripts/dev/workspace-dashboard.test.mjs"
   ]
 );
 

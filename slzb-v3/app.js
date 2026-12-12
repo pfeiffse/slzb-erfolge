@@ -9,6 +9,7 @@ const APP = {
   _teamBeteiligte: [],
   _bildZaehler: 0,
 };
+let navigationSequence = 0;
 
 // ── Hilfsfunktionen ──────────────────────────────────────────
 function fmt(date) {
@@ -457,9 +458,65 @@ function bindSportartAC(inputId, diszInputId) {
 }
 
 // ── Navigation ───────────────────────────────────────────────
+function navigateToPostRender(page, competitionId, broadcastAction, sequence) {
+  if (page !== 'broadcast') {
+    return;
+  }
+
+  if (sequence !== navigationSequence || APP.currentPage !== page) {
+    return;
+  }
+
+  if (
+    competitionId &&
+    typeof competitionWorkspaceSelectBroadcastCompetition === 'function'
+  ) {
+    competitionWorkspaceSelectBroadcastCompetition(competitionId);
+  } else if (typeof broadcastStudioAktualisieren === 'function') {
+    broadcastStudioAktualisieren();
+  }
+
+  if (sequence !== navigationSequence || APP.currentPage !== page) {
+    return;
+  }
+
+  if (!competitionId) {
+    return;
+  }
+
+  switch (broadcastAction) {
+    case 'team':
+      if (typeof broadcastTeamVorstellenOeffnen === 'function') {
+        broadcastTeamVorstellenOeffnen();
+      }
+      break;
+    case 'starts':
+      if (typeof broadcastProgrammOeffnen === 'function') {
+        broadcastProgrammOeffnen('starts');
+      }
+      break;
+    case 'day':
+      if (typeof broadcastProgrammOeffnen === 'function') {
+        broadcastProgrammOeffnen('day');
+      }
+      break;
+    case 'results':
+      if (typeof broadcastAktuelleErgebnisseOeffnen === 'function') {
+        broadcastAktuelleErgebnisseOeffnen();
+      }
+      break;
+  }
+}
+
 function navigateTo(page, params={}) {
+  const sequence = ++navigationSequence;
   APP.currentPage = page;
+  const broadcastAction =
+    page === 'broadcast'
+      ? params.broadcastAction
+      : null;
   Object.assign(APP, params);
+  delete APP.broadcastAction;
   if (Object.prototype.hasOwnProperty.call(params, 'competitionId')) {
     APP.competitionId = params.competitionId || null;
   } else {
@@ -474,6 +531,7 @@ function navigateTo(page, params={}) {
   } else {
     delete APP.returnToCompetitionWorkspace;
   }
+  const competitionId = APP.competitionId;
   document.querySelectorAll('.nav-item').forEach(el=>
     el.classList.toggle('active', el.dataset.page===page));
   document.getElementById('sidebar')?.classList.remove('open');
@@ -514,40 +572,63 @@ function navigateTo(page, params={}) {
     const result = fn ? fn() : null;
     if (result && typeof result.then === 'function') {
       result.then(html => {
+        if (sequence !== navigationSequence || APP.currentPage !== page) return;
         main.innerHTML = html || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
+        if (sequence === navigationSequence && APP.currentPage === page) {
+          navigateToPostRender(page, competitionId, broadcastAction, sequence);
+        }
         if (
+          sequence === navigationSequence &&
+          APP.currentPage === page &&
           page === 'ergebnis-erfassen' &&
           typeof ergebnisProfileFiltern === 'function'
         ) {
           ergebnisProfileFiltern();
         }
         if (
+          sequence === navigationSequence &&
+          APP.currentPage === page &&
           page === 'neue-meldung' &&
           typeof competitionMessageContextPrefill === 'function'
         ) {
           competitionMessageContextPrefill();
         }
 
-        updateBadges();
+        if (sequence === navigationSequence && APP.currentPage === page) {
+          updateBadges();
+        }
       }).catch(e => {
+        if (sequence !== navigationSequence || APP.currentPage !== page) return;
         main.innerHTML = `<div class="page"><div class="alert alert-danger"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div></div>`;
         debug(`Render-Fehler auf ${page}: ${e.message}`);
       });
     } else {
+      if (sequence !== navigationSequence || APP.currentPage !== page) return;
       main.innerHTML = result || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
-      updateBadges();
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        navigateToPostRender(page, competitionId, broadcastAction, sequence);
+      }
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        updateBadges();
+      }
     }
   } catch(e) {
+    if (sequence !== navigationSequence || APP.currentPage !== page) return;
     main.innerHTML = `<div class="page"><div class="alert alert-danger"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div></div>`;
     debug(`Render-Fehler auf ${page}: ${e.message}`);
   }
   // Nutzerverwaltung: Daten asynchron nachladen
-  if (page === 'nutzerverwaltung') {
-    setTimeout(ladeNutzerverwaltung, 50);
+  if (page === 'nutzerverwaltung' && sequence === navigationSequence) {
+    setTimeout(() => {
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        ladeNutzerverwaltung();
+      }
+    }, 50);
   }
   // Redaktions-Shortcuts aktivieren wenn auf Meldungsdetail
-  if (page === 'erfolg-detail') {
+  if (page === 'erfolg-detail' && sequence === navigationSequence) {
     setTimeout(() => {
+      if (sequence !== navigationSequence || APP.currentPage !== page) return;
       const handler = (e) => {
         if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
         if (e.key === 'n' || e.key === 'N') {

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2.1,
+  "task": "EPIC-2026-001-A",
+  "status": "READY_FOR_HUMAN_REVIEW",
+  "taskStatus": "READY_FOR_HUMAN_REVIEW",
+  "epicId": "EPIC-2026-001",
+  "epicStatus": "READY_FOR_HUMAN_REVIEW",
+  "branch": "agent/EPIC-2026-001-A-broadcast-navigation",
+  "lastCheckpoint": "approved-and-integrated",
+  "repairCycle": 1,
+  "maxRepairCycles": 2,
+  "implementation": "completed",
+  "review": "APPROVED",
+  "tests": "passed",
+  "remotePublished": true,
+  "humanReview": "pending",
+  "createdAt": "2026-12-12T13:46:05.013Z",
+  "updatedAt": "2026-12-12T14:01:36.860Z"
+}
