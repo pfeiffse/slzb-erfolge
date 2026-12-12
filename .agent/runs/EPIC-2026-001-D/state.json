@@ -1,19 +1,19 @@
 {
   "schemaVersion": 2.1,
   "task": "EPIC-2026-001-D",
-  "status": "PLANNED",
-  "taskStatus": "PLANNED",
+  "status": "READY",
+  "taskStatus": "READY",
   "epicId": "EPIC-2026-001",
-  "epicStatus": "ARCHITECTURE",
-  "branch": null,
-  "lastCheckpoint": "epic-definition-created",
+  "epicStatus": "IN_PROGRESS",
+  "branch": "epic/EPIC-2026-001-integration",
+  "lastCheckpoint": "unblocked-after-C-independent-review-approved",
   "repairCycle": 0,
   "maxRepairCycles": 2,
   "implementation": "pending",
   "review": "pending",
   "tests": "pending",
-  "remotePublished": false,
+  "remotePublished": true,
   "humanReview": "pending",
   "createdAt": "2026-12-12T13:46:05.171Z",
-  "updatedAt": "2026-12-12T13:46:05.199Z"
+  "updatedAt": "2026-12-12T14:11:39Z"
 }
