@@ -22,19 +22,30 @@ Tests starten mit `npm run test:e2e`. Playwright startet/stoppt den
 lokalen Server automatisch. Der Server stellt nur `index.html` und
 Dateien unter `slzb-v3/` bereit.
 
-## Vorgesehene authentifizierte Flows
+## Authentifizierte Staging-Flows
 
-Für spätere Tests sind ausschließlich eigens freigegebene Testkonten
-und eine isolierte Testumgebung vorzusehen. Keine Produktions-Zugangsdaten
-in Umgebungsdateien, Tests, Logs oder Repository-Dateien speichern.
+Sechs Workspace-E2Es und eine Playwright auth setup sind jetzt vorbereitet.
+Sie laufen ausschließlich bei vollständig gesetztem Staging-Ziel,
+staging-only trainer credentials, expliziter menschlicher Freigabe und
+bestätigter Schema-/Fixture-Bereitschaft. Ohne diese Gates melden sie SKIP
+oder BLOCKED; es gibt keinen Produktions-Fallback. `config.js` wird für diese
+Tests lokal mit `STAGING_SUPABASE_URL` und
+`STAGING_SUPABASE_ANON_KEY` ersetzt. Der Browser erhält keinen Service-Role
+Key, und sein Storage State unter `.auth/` wird nicht versioniert.
 
-1. Veranstaltung -> Workspace
-2. Workspace -> Teilnehmende -> zurück
-3. Workspace -> Starts -> zurück
-4. Workspace -> Ergebnis -> zurück
-5. Workspace -> Meldung -> zurück
-6. Workspace -> Broadcast -> zurück
+Die Auth-Flows failen bei `pageerror` und unerwartetem `console.error`.
+Netzwerkzugriffe werden auf den lokalen E2E-Server und den exakt validierten
+Staging-Origin beschränkt.
 
-Diese Flows sind dokumentiert, aber hier noch nicht automatisiert. Vor
-einer Automatisierung müssen die zuständige Person, Testumgebung und
-zulässige Testdaten explizit bestätigt werden.
+Siehe [`docs/technical/STAGING-002_STAGING_E2E_FOUNDATION.md`](../../docs/technical/STAGING-002_STAGING_E2E_FOUNDATION.md)
+für Variablen, manuelle Account-Provisionierung, Fixture-Gates und die
+bekannte fehlende authoritative Workspace-Schemadefinition. Aktuell bleiben
+die Auth-Flows deshalb BLOCKED. Einmalig Chromium installieren und laufen
+lassen:
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e:public` führt nur den anonymen Smoke-Test aus.

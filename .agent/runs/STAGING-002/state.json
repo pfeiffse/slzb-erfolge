@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2.1,
+  "task": "STAGING-002",
+  "status": "REVIEW",
+  "taskStatus": "REVIEW",
+  "epicId": null,
+  "epicStatus": "pending",
+  "branch": "agent/STAGING-002-staging-e2e-foundation",
+  "lastCheckpoint": "implementation-checkpoint",
+  "repairCycle": 0,
+  "maxRepairCycles": 2,
+  "implementation": "complete",
+  "review": "pending",
+  "tests": "passed-with-auth-gates-blocked",
+  "remotePublished": false,
+  "humanReview": "pending",
+  "blockers": [
+    "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md is absent from the checkout.",
+    "Existing repository migrations omit five workspace E2E relations; no schema was fabricated.",
+    "Authenticated E2E, fixture provisioning, and independent slzb-reviewer review remain pending."
+  ],
+  "createdAt": "2026-12-12T16:43:15.715Z",
+  "updatedAt": "2026-12-12T16:52:31.000Z"
+}

@@ -139,7 +139,10 @@ run(
     "--test",
     "scripts/agent/task-graph.test.mjs",
     "scripts/dev/workspace-storage.test.mjs",
-    "scripts/dev/workspace-dashboard.test.mjs"
+    "scripts/dev/workspace-dashboard.test.mjs",
+    "scripts/staging/target.test.mjs",
+    "scripts/staging/schema-replay.test.mjs",
+    "scripts/staging/fixtures.test.mjs"
   ]
 );
 

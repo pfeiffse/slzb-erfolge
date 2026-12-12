@@ -6,7 +6,10 @@
   },
   "scripts": {
     "test:agent": "node --test scripts/agent/task-graph.test.mjs",
-    "test:e2e": "playwright test"
+    "test:staging:safety": "node --test scripts/staging/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:public": "playwright test --project public-smoke",
+    "test:e2e:staging": "playwright test --project staging-authenticated"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0"

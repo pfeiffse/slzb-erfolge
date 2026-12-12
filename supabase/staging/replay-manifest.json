@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "target": {
+    "url": "https://mvowwpuitmtnvqvbknhm.supabase.co",
+    "ref": "mvowwpuitmtnvqvbknhm"
+  },
+  "migrations": [
+    "supabase/migrations/20261130154835_remote_schema.sql",
+    "supabase/migrations/20261130163036_close_legacy_anon_access.sql",
+    "supabase/migrations/20261210081500_competition_result_media.sql",
+    "supabase/migrations/20261210084500_competition_result_storage.sql"
+  ],
+  "workspaceE2e": {
+    "schemaStatus": "blocked-missing-authoritative-migrations",
+    "requiredRelations": [
+      "competitions",
+      "sports",
+      "profiles",
+      "athleten_profile",
+      "competition_entries",
+      "competition_participants",
+      "competition_entry_participants",
+      "competition_results",
+      "competition_result_participants",
+      "achievements",
+      "achievement_participants"
+    ],
+    "knownMissingEvidence": [
+      "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md"
+    ]
+  },
+  "safety": {
+    "bundleOnly": true,
+    "noSupabaseCliLinkOrPush": true,
+    "noRemoteSqlExecution": true,
+    "preserveAchievementNoSequence": "public.achievement_no_seq",
+    "preserveNextAchievementNoSequence": "public.erfolg_seq"
+  }
+}

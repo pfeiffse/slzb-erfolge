@@ -2,13 +2,37 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  globalSetup: "./tests/e2e/global-setup.mjs",
+  fullyParallel: false,
+  workers: 1,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
     ...devices["Desktop Chrome"]
   },
+  projects: [
+    {
+      name: "public-smoke",
+      testMatch: "**/public-smoke.spec.mjs"
+    },
+    {
+      name: "staging-auth-setup",
+      testMatch: "**/auth.setup.mjs",
+      use: {
+        trace: "off"
+      }
+    },
+    {
+      name: "staging-authenticated",
+      testMatch: "**/workspace-auth.spec.mjs",
+      dependencies: ["staging-auth-setup"],
+      use: {
+        storageState: ".auth/staging-state.json",
+        trace: "off"
+      }
+    }
+  ],
   webServer: {
     command: "node scripts/e2e/server.mjs",
     url: "http://127.0.0.1:4173/",
