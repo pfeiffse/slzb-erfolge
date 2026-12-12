@@ -2491,3 +2491,540 @@ async function competitionWorkspaceDashboardTest(
       () => overlay.remove()
     );
 }
+
+
+function competitionWorkspaceDateValue(
+  competition,
+  keys
+) {
+  for (const key of keys) {
+    const value =
+      competition?.[key];
+
+    if (value) {
+      return String(value);
+    }
+  }
+
+  return '';
+}
+
+
+function competitionWorkspacePhase(
+  data
+) {
+  const competition =
+    data?.competition || {};
+
+  const quality =
+    data?.quality || {};
+
+  const today =
+    new Date()
+      .toISOString()
+      .slice(0,10);
+
+  const startDate =
+    competitionWorkspaceDateValue(
+      competition,
+      [
+        'start_date',
+        'date_from',
+        'event_date',
+        'datum_von'
+      ]
+    ).slice(0,10);
+
+  const endDate =
+    competitionWorkspaceDateValue(
+      competition,
+      [
+        'end_date',
+        'date_to',
+        'event_end_date',
+        'datum_bis'
+      ]
+    ).slice(0,10);
+
+
+  if (
+    quality.results?.total > 0 ||
+    quality.achievements?.total > 0
+  ) {
+    return 'results';
+  }
+
+
+  if (
+    endDate &&
+    today > endDate
+  ) {
+    return 'results';
+  }
+
+
+  if (
+    startDate &&
+    endDate &&
+    today >= startDate &&
+    today <= endDate
+  ) {
+    return 'live';
+  }
+
+
+  if (
+    startDate &&
+    today >= startDate
+  ) {
+    return 'live';
+  }
+
+
+  return 'preparation';
+}
+
+
+function competitionWorkspacePhaseHtml(
+  phase
+) {
+  const phases = [
+    {
+      key: 'preparation',
+      label: 'Vorbereitung'
+    },
+    {
+      key: 'live',
+      label: 'Wettkampf'
+    },
+    {
+      key: 'results',
+      label: 'Ergebnisse'
+    },
+    {
+      key: 'publication',
+      label: 'Veröffentlichung'
+    }
+  ];
+
+  const activeIndex =
+    Math.max(
+      0,
+      phases.findIndex(
+        item =>
+          item.key === phase
+      )
+    );
+
+  return `
+    <div style="
+      display:grid;
+      grid-template-columns:
+        repeat(4,minmax(0,1fr));
+      gap:6px">
+
+      ${phases.map(
+        (item,index) => {
+
+          const done =
+            index < activeIndex;
+
+          const active =
+            index === activeIndex;
+
+          const color =
+            done
+              ? '#15803d'
+              : active
+                ? '#003366'
+                : '#94a3b8';
+
+          return `
+            <div style="
+              min-width:0">
+
+              <div style="
+                height:5px;
+                border-radius:999px;
+                background:${color}">
+              </div>
+
+              <div style="
+                margin-top:5px;
+                font-size:.72rem;
+                font-weight:
+                  ${active ? '900' : '700'};
+                color:${color}">
+                ${done ? '✓ ' : ''}
+                ${esc(item.label)}
+              </div>
+
+            </div>
+          `;
+        }
+      ).join('')}
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceVisibleActions(
+  data
+) {
+  const q =
+    data.quality;
+
+  const phase =
+    competitionWorkspacePhase(
+      data
+    );
+
+  const actions =
+    [...q.actions];
+
+
+  /*
+   * VOR DEM WETTKAMPF
+   *
+   * Teilnehmer und Startdaten sind relevant.
+   * Fehlende Ergebnisse sind noch kein Problem.
+   */
+  if (
+    phase === 'preparation'
+  ) {
+    return actions
+      .filter(action =>
+        !(
+          action.area === 'results' &&
+          q.results.total === 0
+        )
+      )
+      .sort((a,b) => {
+
+        const weight = {
+          participants: 10,
+          starts: 20,
+          results: 50,
+          outputs: 90
+        };
+
+        return (
+          (weight[a.area] || 70) -
+          (weight[b.area] || 70)
+        );
+      });
+  }
+
+
+  /*
+   * WÄHREND DES WETTKAMPFS
+   *
+   * Ergebnisse rücken nach vorne.
+   * Startprobleme bleiben relevant.
+   */
+  if (
+    phase === 'live'
+  ) {
+    return actions
+      .sort((a,b) => {
+
+        const weight = {
+          participants: 10,
+          results: 20,
+          starts: 30,
+          outputs: 80
+        };
+
+        return (
+          (weight[a.area] || 70) -
+          (weight[b.area] || 70)
+        );
+      });
+  }
+
+
+  /*
+   * NACH DEM WETTKAMPF
+   *
+   * Ergebnisse und Ausgaben haben Vorrang.
+   */
+  return actions
+    .sort((a,b) => {
+
+      const weight = {
+        results: 10,
+        outputs: 20,
+        participants: 70,
+        starts: 80
+      };
+
+      return (
+        (weight[a.area] || 60) -
+        (weight[b.area] || 60)
+      );
+    });
+}
+
+
+function competitionWorkspaceDashboardHtmlV2(
+  data
+) {
+  const q =
+    data.quality;
+
+  const competition =
+    data.competition || {};
+
+  const name =
+    competition.name ||
+    competition.veranstaltung ||
+    'Veranstaltung';
+
+  const phase =
+    competitionWorkspacePhase(
+      data
+    );
+
+  const actions =
+    competitionWorkspaceVisibleActions(
+      data
+    )
+      .filter(action =>
+        action.level !== 'success'
+      )
+      .slice(0,5);
+
+
+  const metric = (
+    title,
+    value,
+    subtitle,
+    status
+  ) =>
+    competitionWorkspaceMetricHtml(
+      title,
+      value,
+      subtitle,
+      status
+    );
+
+
+  return `
+    <div style="
+      display:flex;
+      flex-direction:column;
+      gap:20px">
+
+      <section>
+
+        <div style="
+          font-size:.72rem;
+          text-transform:uppercase;
+          font-weight:800;
+          color:var(--slzb-text-muted)">
+          Veranstaltungs-Workspace
+        </div>
+
+        <h2 style="
+          margin:4px 0 14px">
+          ${esc(name)}
+        </h2>
+
+        ${competitionWorkspacePhaseHtml(
+          phase
+        )}
+
+      </section>
+
+
+      <section style="
+        display:grid;
+        grid-template-columns:
+          repeat(auto-fit,minmax(150px,1fr));
+        gap:10px">
+
+        ${metric(
+          'Teilnehmende',
+          q.participants.total,
+          q.participants.missing
+            ? q.participants.missing +
+              ' Zuordnungen offen'
+            : q.participants.matched +
+              ' Profile zugeordnet',
+          q.participants.status
+        )}
+
+        ${metric(
+          'Starts',
+          q.starts.total,
+          q.starts.withoutTime
+            ? q.starts.withoutTime +
+              ' ohne genaue Uhrzeit'
+            : 'Startdaten vollständig',
+          q.starts.status
+        )}
+
+        ${metric(
+          'Ergebnisse',
+          q.results.total,
+          q.results.total
+            ? 'Ergebnisse vorhanden'
+            : phase === 'preparation'
+              ? 'Nach dem Wettkampf'
+              : 'Noch ausstehend',
+          q.results.status
+        )}
+
+        ${metric(
+          'Meldungen',
+          q.achievements.total,
+          q.achievements.total
+            ? 'Meldungen verknüpft'
+            : phase === 'preparation'
+              ? 'Noch keine erstellt'
+              : 'Veröffentlichung offen',
+          q.achievements.status
+        )}
+
+      </section>
+
+
+      <section style="
+        display:grid;
+        grid-template-columns:
+          repeat(auto-fit,minmax(280px,1fr));
+        gap:16px">
+
+
+        <div class="card">
+
+          <div class="card-header">
+            <strong>
+              Nächste Schritte
+            </strong>
+          </div>
+
+          <div class="card-body">
+
+            ${
+              actions.length
+                ? actions
+                    .map(
+                      competitionWorkspaceActionHtml
+                    )
+                    .join('')
+                : `
+                  <div class="text-muted">
+                    Für die aktuelle Phase besteht
+                    kein unmittelbarer Handlungsbedarf.
+                  </div>
+                `
+            }
+
+          </div>
+        </div>
+
+
+        <div class="card">
+
+          <div class="card-header">
+            <strong>
+              Ausgaben
+            </strong>
+          </div>
+
+          <div class="card-body">
+
+            ${competitionWorkspaceOutputHtml(
+              'Team vorstellen',
+              q.outputs.team
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Starts & Strecken',
+              q.outputs.starts
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Tagesprogramm',
+              q.outputs.schedule
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Ergebnisse',
+              q.outputs.results
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Rückblick',
+              q.outputs.review
+            )}
+
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  `;
+}
+
+
+async function competitionWorkspaceDashboardTestV2(
+  competitionId
+) {
+  const data =
+    await competitionWorkspaceQualityLoad(
+      competitionId
+    );
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.className =
+    'modal-overlay';
+
+  overlay.innerHTML = `
+    <div class="modal"
+      style="
+        max-width:980px;
+        width:min(980px,96vw)">
+
+      <div class="modal-header">
+
+        <h3>
+          Veranstaltungsübersicht
+        </h3>
+
+        <button
+          type="button"
+          class="btn btn-ghost"
+          data-close-dashboard>
+          Schließen
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+        ${competitionWorkspaceDashboardHtmlV2(
+          data
+        )}
+      </div>
+
+    </div>
+  `;
+
+  document.body.appendChild(
+    overlay
+  );
+
+  overlay
+    .querySelector(
+      '[data-close-dashboard]'
+    )
+    ?.addEventListener(
+      'click',
+      () => overlay.remove()
+    );
+}
