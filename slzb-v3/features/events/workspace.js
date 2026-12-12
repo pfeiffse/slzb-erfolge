@@ -8,13 +8,45 @@ let _wsCacheTime = 0;
 // Klassische globale Funktionen bleiben erhalten.
 // ============================================================
 // ── Veranstaltungs-Workspace: Supabase + localStorage Fallback ───────────────
+function workspaceReadJsonArray(key, fallback = []) {
+  const safeFallback = Array.isArray(fallback) ? fallback : [];
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored === null || stored === '') return safeFallback;
+    const value = JSON.parse(stored);
+    return Array.isArray(value) ? value : safeFallback;
+  } catch (e) {
+    return safeFallback;
+  }
+}
+
+function workspaceWriteLocalStorage(key, value) {
+  try {
+    const serialized = JSON.stringify(value);
+    if (typeof serialized !== 'string') return false;
+    localStorage.setItem(key, serialized);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function workspaceRemoveLocalStorage(key) {
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function ladeGespeicherteVeranstaltungen() {
   // Synchroner Zugriff: gibt Cache oder localStorage zurück
   // Async-Version: ladeGespeicherteVeranstaltungenAsync()
   try {
     if (_wsCache && (Date.now() - _wsCacheTime) < 30000) return _wsCache;
   } catch(e) { /* _wsCache noch nicht initialisiert */ }
-  return JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  return workspaceReadJsonArray('slzb_av_veranstaltungen');
 }
 
 async function ladeGespeicherteVeranstaltungenAsync() {
@@ -40,12 +72,12 @@ async function ladeGespeicherteVeranstaltungenAsync() {
       _wsCache = liste;
       _wsCacheTime = Date.now();
       // Auch in localStorage für Offline-Zugriff
-      localStorage.setItem('slzb_av_veranstaltungen', JSON.stringify(liste.slice(0, 10)));
+      workspaceWriteLocalStorage('slzb_av_veranstaltungen', liste.slice(0, 10));
       return liste;
     }
   } catch(e) { console.warn('[Workspace] Supabase nicht erreichbar:', e.message); }
   // Fallback: localStorage
-  return JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  return workspaceReadJsonArray('slzb_av_veranstaltungen');
 }
 
 async function speichereVeranstaltung(daten) {
@@ -53,9 +85,9 @@ async function speichereVeranstaltung(daten) {
   const eintrag = { id, ...daten, gespeichertAm: new Date().toISOString() };
 
   // 1. Immer in localStorage speichern (sofort verfügbar)
-  const lokal = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const lokal = workspaceReadJsonArray('slzb_av_veranstaltungen');
   lokal.unshift(eintrag);
-  localStorage.setItem('slzb_av_veranstaltungen', JSON.stringify(lokal.slice(0, 10)));
+  workspaceWriteLocalStorage('slzb_av_veranstaltungen', lokal.slice(0, 10));
   _wsCache = null; // Cache invalidieren
 
   // 2. Auch in Supabase speichern (persistent, geräteübergreifend)
@@ -78,9 +110,9 @@ async function speichereVeranstaltung(daten) {
 
 async function loescheGespeicherteVeranstaltung(id) {
   // localStorage
-  const lokal = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]')
+  const lokal = workspaceReadJsonArray('slzb_av_veranstaltungen')
     .filter(v => v.id !== id);
-  localStorage.setItem('slzb_av_veranstaltungen', JSON.stringify(lokal));
+  workspaceWriteLocalStorage('slzb_av_veranstaltungen', lokal);
   _wsCache = null;
 
   // Supabase (wenn UUID-Format)
@@ -317,7 +349,7 @@ async function zeigeZusammenfassungBildschirm() {
 }
 
 async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
-  const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const _wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
@@ -505,7 +537,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
 async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
   // Direkt aus localStorage laden (vermeidet _wsCache TDZ-Problem)
-  const _wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const _wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe.find(x => x.id === veranstaltungsId);
   if (!v) { toast('Veranstaltung nicht gefunden', 'warning'); return; }
 
@@ -590,7 +622,7 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
 
 // Erstellt ein Zusammenfassungs-Poster für einen Athleten einer Veranstaltung
 async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsId) {
-  const _wsListe2 = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const _wsListe2 = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe2.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
@@ -822,7 +854,7 @@ function speichereAthletenVorstellungDaten() {
     athleten,
     gespeichertAm: new Date().toISOString(),
   };
-  localStorage.setItem('slzb_av_entwurf', JSON.stringify(daten));
+  workspaceWriteLocalStorage('slzb_av_entwurf', daten);
   window._avGespeicherteDaten = daten;
 
   toast(`✅ Entwurf gespeichert: ${veranstaltung} (${athleten.length} Athlet${athleten.length!==1?'en':''})`, 'success');

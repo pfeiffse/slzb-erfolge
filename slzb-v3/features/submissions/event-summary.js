@@ -13,7 +13,7 @@
 // Veranstaltungs-Bilanz aus Workspace vorausfüllen
 function vbLadeAusWorkspace(wsId) {
   if (!wsId) return;
-  const wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = wsListe.find(x => x.id === wsId);
   if (!v) return;
 
@@ -43,7 +43,7 @@ function vbLadeAusWorkspace(wsId) {
 
 function renderVeranstaltungsBilanzForm() {
   // Lade gespeicherte Veranstaltungen für Schnellauswahl
-  const wsListe = JSON.parse(localStorage.getItem('slzb_av_veranstaltungen') || '[]');
+  const wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const wsOptionen = wsListe.map(v =>
     `<option value="${esc(v.id)}">${esc(v.veranstaltung)}${v.ort?' · '+esc(v.ort):''} (${new Date(v.gespeichertAm).toLocaleDateString('de-DE')})</option>`
   ).join('');
