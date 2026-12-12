@@ -581,9 +581,6 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Schließen</button>
-      <button class="btn btn-primary" onclick="erstelleAlleZusammenfassungsPoster('${veranstaltungsId}')">
-        🖼️ Alle Poster erstellen
-      </button>
     </div>`;
 
   overlay.appendChild(modal);
@@ -634,10 +631,6 @@ async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsI
   };
   document.querySelector('.modal-overlay')?.remove();
   zeigeAthletenVorstellungMitDaten();
-}
-
-async function erstelleAlleZusammenfassungsPoster(veranstaltungsId) {
-  toast('Funktion: Alle Poster werden nacheinander erstellt – kommt bald!', 'info');
 }
 
 async function zeigeVeranstaltungsWorkspace() {
