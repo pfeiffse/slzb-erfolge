@@ -3028,3 +3028,956 @@ async function competitionWorkspaceDashboardTestV2(
       () => overlay.remove()
     );
 }
+
+
+/*
+ * ============================================================
+ * VERANSTALTUNGS-WORKSPACE: AKTIONSROUTER
+ * ============================================================
+ */
+
+function competitionWorkspaceCloseOverlay() {
+  document
+    .querySelectorAll(
+      '.modal-overlay'
+    )
+    .forEach(overlay => {
+
+      if (
+        overlay.querySelector(
+          '[data-close-dashboard]'
+        )
+      ) {
+        overlay.remove();
+      }
+    });
+}
+
+
+function competitionWorkspaceSelectBroadcastCompetition(
+  competitionId
+) {
+  const select =
+    document.getElementById(
+      'broadcast-competition'
+    );
+
+  if (!select) {
+    return false;
+  }
+
+  select.value =
+    String(competitionId);
+
+  select.dispatchEvent(
+    new Event(
+      'change',
+      {
+        bubbles: true
+      }
+    )
+  );
+
+  return true;
+}
+
+
+async function competitionWorkspaceOpen(
+  area,
+  competitionId
+) {
+  if (!competitionId) {
+    toast(
+      'Keine Veranstaltung ausgewählt.',
+      'warning'
+    );
+
+    return;
+  }
+
+
+  const id =
+    String(competitionId);
+
+
+  switch (area) {
+
+    /*
+     * Veranstaltungsdetail ist aktuell der zentrale
+     * Einstieg in Teilnehmer- und Veranstaltungsdaten.
+     */
+    case 'participants':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof zeigeCompetitionDetail ===
+        'function'
+      ) {
+        await zeigeCompetitionDetail(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    /*
+     * Strukturierte Startverwaltung.
+     */
+    case 'starts':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof startsVerwaltungOeffnen ===
+        'function'
+      ) {
+        await startsVerwaltungOeffnen(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    /*
+     * Neues Ergebnis mit Veranstaltungskontext.
+     */
+    case 'result-new':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'ergebnis-erfassen',
+        {
+          competitionId:
+            id
+        }
+      );
+
+      return;
+
+
+    /*
+     * Ergebnisprotokoll importieren.
+     */
+    case 'result-import':
+
+      competitionWorkspaceCloseOverlay();
+
+      if (
+        typeof zeigeErgebnisImport ===
+        'function'
+      ) {
+        zeigeErgebnisImport(
+          id
+        );
+
+        return;
+      }
+
+      break;
+
+
+    /*
+     * Neue Meldung.
+     *
+     * competitionId wird bereits als Kontext
+     * an navigateTo übergeben. Die Meldungsseite
+     * kann diesen Kontext später noch stärker nutzen.
+     */
+    case 'message-new':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'neue-meldung',
+        {
+          competitionId:
+            id
+        }
+      );
+
+      return;
+
+
+    /*
+     * Broadcast-Studio öffnen.
+     */
+    case 'outputs':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+        },
+        50
+      );
+
+      return;
+
+
+    /*
+     * Teamvorstellung.
+     */
+    case 'output-team':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          if (
+            typeof broadcastTeamVorstellenOeffnen ===
+            'function'
+          ) {
+            broadcastTeamVorstellenOeffnen();
+          }
+
+        },
+        80
+      );
+
+      return;
+
+
+    /*
+     * Starts & Strecken.
+     */
+    case 'output-starts':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          if (
+            typeof broadcastProgrammOeffnen ===
+            'function'
+          ) {
+            broadcastProgrammOeffnen(
+              'starts'
+            );
+          }
+
+        },
+        80
+      );
+
+      return;
+
+
+    /*
+     * Tagesprogramm.
+     */
+    case 'output-schedule':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          if (
+            typeof broadcastProgrammOeffnen ===
+            'function'
+          ) {
+            broadcastProgrammOeffnen(
+              'day'
+            );
+          }
+
+        },
+        80
+      );
+
+      return;
+
+
+    /*
+     * Ergebnis-Broadcast.
+     */
+    case 'output-results':
+
+      competitionWorkspaceCloseOverlay();
+
+      navigateTo(
+        'broadcast'
+      );
+
+      setTimeout(
+        () => {
+
+          competitionWorkspaceSelectBroadcastCompetition(
+            id
+          );
+
+          if (
+            typeof broadcastAktuelleErgebnisseOeffnen ===
+            'function'
+          ) {
+            broadcastAktuelleErgebnisseOeffnen();
+          }
+
+        },
+        80
+      );
+
+      return;
+  }
+
+
+  console.warn(
+    '[Competition Workspace] Aktion nicht verfügbar:',
+    {
+      area:
+        area,
+
+      competitionId:
+        id
+    }
+  );
+
+  toast(
+    'Diese Aktion ist noch nicht verfügbar.',
+    'warning'
+  );
+}
+
+
+function competitionWorkspaceMetricActionHtml(
+  competitionId,
+  area,
+  title,
+  value,
+  subtitle,
+  status,
+  actionLabel
+) {
+  const meta =
+    competitionWorkspaceStatusMeta(
+      status
+    );
+
+  return `
+    <button
+      type="button"
+      onclick="
+        competitionWorkspaceOpen(
+          '${esc(area)}',
+          '${esc(competitionId)}'
+        )
+      "
+      style="
+        width:100%;
+        text-align:left;
+        border:1px solid var(--slzb-border);
+        border-radius:12px;
+        padding:16px;
+        background:var(--slzb-bg-secondary);
+        color:inherit;
+        cursor:pointer;
+        min-width:0">
+
+      <div style="
+        font-size:.72rem;
+        font-weight:800;
+        text-transform:uppercase;
+        color:var(--slzb-text-muted)">
+        ${esc(title)}
+      </div>
+
+      <div style="
+        font-size:2rem;
+        font-weight:900;
+        margin-top:5px">
+        ${esc(value)}
+      </div>
+
+      <div style="
+        font-size:.8rem;
+        margin-top:4px;
+        color:${meta.color}">
+        ${meta.icon}
+        ${esc(subtitle)}
+      </div>
+
+      <div style="
+        margin-top:11px;
+        font-size:.76rem;
+        font-weight:800;
+        color:var(--slzb-primary)">
+        ${esc(actionLabel)} →
+      </div>
+
+    </button>
+  `;
+}
+
+
+function competitionWorkspaceOutputActionHtml(
+  competitionId,
+  title,
+  output,
+  area,
+  actionLabel = 'Erstellen'
+) {
+  const meta =
+    competitionWorkspaceStatusMeta(
+      output.status
+    );
+
+  const blocked =
+    output.status ===
+    'blocked';
+
+  return `
+    <div style="
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+      padding:12px 0;
+      border-bottom:1px solid var(--slzb-border)">
+
+      <div style="min-width:0">
+
+        <div style="
+          font-weight:800">
+          ${esc(title)}
+        </div>
+
+        <div style="
+          font-size:.78rem;
+          color:var(--slzb-text-muted);
+          margin-top:2px">
+          ${esc(output.reason)}
+        </div>
+
+      </div>
+
+      ${
+        blocked
+          ? `
+            <div style="
+              white-space:nowrap;
+              color:${meta.color};
+              font-size:.76rem;
+              font-weight:800">
+              ${meta.icon}
+              ${meta.label}
+            </div>
+          `
+          : `
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              onclick="
+                competitionWorkspaceOpen(
+                  '${esc(area)}',
+                  '${esc(competitionId)}'
+                )
+              ">
+              ${esc(actionLabel)} →
+            </button>
+          `
+      }
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceActionButtonHtml(
+  competitionId,
+  action
+) {
+  let area =
+    null;
+
+  let label =
+    null;
+
+
+  if (
+    action.area ===
+    'participants'
+  ) {
+    area =
+      'participants';
+
+    label =
+      'Teilnehmende öffnen';
+  }
+
+
+  if (
+    action.area ===
+    'starts'
+  ) {
+    area =
+      'starts';
+
+    label =
+      'Starts verwalten';
+  }
+
+
+  if (
+    action.area ===
+    'results'
+  ) {
+    area =
+      'result-new';
+
+    label =
+      'Ergebnis erfassen';
+  }
+
+
+  const content =
+    competitionWorkspaceActionHtml(
+      action
+    );
+
+
+  if (
+    !area ||
+    !label
+  ) {
+    return content;
+  }
+
+
+  return `
+    <div style="
+      margin-bottom:12px">
+
+      ${content}
+
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        style="margin-top:4px"
+        onclick="
+          competitionWorkspaceOpen(
+            '${esc(area)}',
+            '${esc(competitionId)}'
+          )
+        ">
+        ${esc(label)} →
+      </button>
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceDashboardHtmlV3(
+  data
+) {
+  const q =
+    data.quality;
+
+  const competition =
+    data.competition || {};
+
+  const competitionId =
+    String(
+      competition.id || ''
+    );
+
+  const name =
+    competition.name ||
+    competition.veranstaltung ||
+    'Veranstaltung';
+
+  const phase =
+    competitionWorkspacePhase(
+      data
+    );
+
+  const actions =
+    competitionWorkspaceVisibleActions(
+      data
+    )
+      .filter(action =>
+        action.level !== 'success'
+      )
+      .slice(0,5);
+
+
+  return `
+    <div style="
+      display:flex;
+      flex-direction:column;
+      gap:20px">
+
+      <section>
+
+        <div style="
+          font-size:.72rem;
+          text-transform:uppercase;
+          font-weight:800;
+          color:var(--slzb-text-muted)">
+          Veranstaltungs-Workspace
+        </div>
+
+        <h2 style="
+          margin:4px 0 14px">
+          ${esc(name)}
+        </h2>
+
+        ${competitionWorkspacePhaseHtml(
+          phase
+        )}
+
+      </section>
+
+
+      <section style="
+        display:grid;
+        grid-template-columns:
+          repeat(auto-fit,minmax(160px,1fr));
+        gap:10px">
+
+        ${competitionWorkspaceMetricActionHtml(
+          competitionId,
+          'participants',
+          'Teilnehmende',
+          q.participants.total,
+          q.participants.missing
+            ? q.participants.missing +
+              ' Zuordnungen offen'
+            : q.participants.matched +
+              ' Profile zugeordnet',
+          q.participants.status,
+          'Teilnehmende öffnen'
+        )}
+
+
+        ${competitionWorkspaceMetricActionHtml(
+          competitionId,
+          'starts',
+          'Starts',
+          q.starts.total,
+          q.starts.withoutTime
+            ? q.starts.withoutTime +
+              ' ohne genaue Uhrzeit'
+            : 'Startdaten vollständig',
+          q.starts.status,
+          'Starts verwalten'
+        )}
+
+
+        ${competitionWorkspaceMetricActionHtml(
+          competitionId,
+          'result-new',
+          'Ergebnisse',
+          q.results.total,
+          q.results.total
+            ? 'Ergebnisse vorhanden'
+            : phase === 'preparation'
+              ? 'Nach dem Wettkampf'
+              : 'Noch ausstehend',
+          q.results.status,
+          'Ergebnis erfassen'
+        )}
+
+
+        ${competitionWorkspaceMetricActionHtml(
+          competitionId,
+          'message-new',
+          'Meldungen',
+          q.achievements.total,
+          q.achievements.total
+            ? 'Meldungen verknüpft'
+            : 'Noch keine erstellt',
+          q.achievements.status,
+          'Meldung erstellen'
+        )}
+
+      </section>
+
+
+      <section style="
+        display:grid;
+        grid-template-columns:
+          repeat(auto-fit,minmax(280px,1fr));
+        gap:16px">
+
+
+        <div class="card">
+
+          <div class="card-header">
+            <strong>
+              Nächste Schritte
+            </strong>
+          </div>
+
+          <div class="card-body">
+
+            ${
+              actions.length
+                ? actions
+                    .map(action =>
+                      competitionWorkspaceActionButtonHtml(
+                        competitionId,
+                        action
+                      )
+                    )
+                    .join('')
+                : `
+                  <div class="text-muted">
+                    Für die aktuelle Phase besteht
+                    kein unmittelbarer Handlungsbedarf.
+                  </div>
+                `
+            }
+
+          </div>
+
+        </div>
+
+
+        <div class="card">
+
+          <div class="card-header"
+            style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center">
+
+            <strong>
+              Ausgaben
+            </strong>
+
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              onclick="
+                competitionWorkspaceOpen(
+                  'outputs',
+                  '${esc(competitionId)}'
+                )
+              ">
+              Alle →
+            </button>
+
+          </div>
+
+          <div class="card-body">
+
+            ${competitionWorkspaceOutputActionHtml(
+              competitionId,
+              'Team vorstellen',
+              q.outputs.team,
+              'output-team'
+            )}
+
+            ${competitionWorkspaceOutputActionHtml(
+              competitionId,
+              'Starts & Strecken',
+              q.outputs.starts,
+              'output-starts'
+            )}
+
+            ${competitionWorkspaceOutputActionHtml(
+              competitionId,
+              'Tagesprogramm',
+              q.outputs.schedule,
+              'output-schedule',
+              q.outputs.schedule.status ===
+                'partial'
+                ? 'Öffnen'
+                : 'Erstellen'
+            )}
+
+            ${competitionWorkspaceOutputActionHtml(
+              competitionId,
+              'Ergebnisse',
+              q.outputs.results,
+              'output-results'
+            )}
+
+            ${competitionWorkspaceOutputActionHtml(
+              competitionId,
+              'Rückblick',
+              q.outputs.review,
+              'outputs'
+            )}
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <section style="
+        display:flex;
+        flex-wrap:wrap;
+        gap:8px;
+        padding-top:2px">
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          onclick="
+            competitionWorkspaceOpen(
+              'participants',
+              '${esc(competitionId)}'
+            )
+          ">
+          Teilnehmende
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          onclick="
+            competitionWorkspaceOpen(
+              'starts',
+              '${esc(competitionId)}'
+            )
+          ">
+          Starts
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          onclick="
+            competitionWorkspaceOpen(
+              'result-new',
+              '${esc(competitionId)}'
+            )
+          ">
+          Ergebnisse
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          onclick="
+            competitionWorkspaceOpen(
+              'message-new',
+              '${esc(competitionId)}'
+            )
+          ">
+          Medien & Meldungen
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          onclick="
+            competitionWorkspaceOpen(
+              'outputs',
+              '${esc(competitionId)}'
+            )
+          ">
+          Ausgaben
+        </button>
+
+      </section>
+
+    </div>
+  `;
+}
+
+
+async function competitionWorkspaceDashboardTestV3(
+  competitionId
+) {
+  const data =
+    await competitionWorkspaceQualityLoad(
+      competitionId
+    );
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.className =
+    'modal-overlay';
+
+  overlay.innerHTML = `
+    <div class="modal"
+      style="
+        max-width:1040px;
+        width:min(1040px,96vw)">
+
+      <div class="modal-header">
+
+        <h3>
+          Veranstaltungsübersicht
+        </h3>
+
+        <button
+          type="button"
+          class="btn btn-ghost"
+          data-close-dashboard>
+          Schließen
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+
+        ${competitionWorkspaceDashboardHtmlV3(
+          data
+        )}
+
+      </div>
+
+    </div>
+  `;
+
+  document.body.appendChild(
+    overlay
+  );
+
+  overlay
+    .querySelector(
+      '[data-close-dashboard]'
+    )
+    ?.addEventListener(
+      'click',
+      () => overlay.remove()
+    );
+}
