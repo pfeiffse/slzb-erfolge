@@ -4,3 +4,7 @@ supabase/.temp/
 
 supabase/.branches/
 supabase/snippets/
+
+node_modules/
+playwright-report/
+test-results/
