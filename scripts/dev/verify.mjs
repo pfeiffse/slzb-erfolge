@@ -1,0 +1,147 @@
+import {
+  execFileSync
+} from "node:child_process";
+
+import fs from "node:fs";
+
+
+function run(
+  command,
+  args = []
+) {
+  console.log("");
+  console.log(
+    "$ " +
+    [command, ...args].join(" ")
+  );
+
+  execFileSync(
+    command,
+    args,
+    {
+      stdio: "inherit"
+    }
+  );
+}
+
+
+function output(
+  command,
+  args = []
+) {
+  return execFileSync(
+    command,
+    args,
+    {
+      encoding: "utf8"
+    }
+  ).trim();
+}
+
+
+console.log("");
+console.log("SLZB Agent Verify V2");
+console.log("====================");
+
+
+console.log("");
+console.log("[1/4] Git-Status");
+
+run(
+  "git",
+  ["status", "--short"]
+);
+
+
+console.log("");
+console.log("[2/4] JavaScript-Syntax");
+
+const changedFiles =
+  new Set();
+
+for (const args of [
+  ["diff", "--name-only", "HEAD"],
+  ["diff", "--cached", "--name-only"],
+  ["ls-files", "--others", "--exclude-standard"]
+]) {
+
+  const text =
+    output(
+      "git",
+      args
+    );
+
+  for (
+    const file of text.split(/\r?\n/)
+  ) {
+
+    if (
+      file &&
+      /\.(?:js|mjs)$/i.test(file)
+    ) {
+      changedFiles.add(file);
+    }
+  }
+}
+
+
+if (
+  changedFiles.size === 0
+) {
+  console.log(
+    "Keine geänderten JS/MJS-Dateien."
+  );
+}
+
+
+for (
+  const file of changedFiles
+) {
+
+  if (
+    !fs.existsSync(file)
+  ) {
+    continue;
+  }
+
+  console.log(
+    "CHECK " + file
+  );
+
+  run(
+    process.execPath,
+    [
+      "--check",
+      file
+    ]
+  );
+}
+
+
+console.log("");
+console.log("[3/4] Git Diff Check");
+
+run(
+  "git",
+  [
+    "diff",
+    "--check"
+  ]
+);
+
+
+console.log("");
+console.log("[4/4] Smoke-Test");
+
+run(
+  process.execPath,
+  [
+    "scripts/audit/smoke-test.mjs"
+  ]
+);
+
+
+console.log("");
+console.log("==============================");
+console.log("ALLE PFLICHTPRUEFUNGEN BESTANDEN");
+console.log("==============================");
