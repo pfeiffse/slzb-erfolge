@@ -449,15 +449,24 @@ async function zeigeZusammenfassungsAusgaben(
   const alleBeteiligte = new Map();
   for (const m of (meldungenFinal||[])) {
     for (const b of (m.achievement_participants||[])) {
+      const participantProfileId = String(b.student_id || '');
       const name = b.participant_role;
-      if (name && !alleBeteiligte.has(name)) {
-        alleBeteiligte.set(name, { anzeigename: name, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+      if (participantProfileId && !alleBeteiligte.has(participantProfileId)) {
+        alleBeteiligte.set(participantProfileId, {
+          anzeigename: name || athletName,
+          rolle: 'Athlet',
+          einwilligungsstatus: 'Nicht geprüft'
+        });
       }
     }
   }
   // Sicherstellen dass der aktuelle Athlet dabei ist
-  if (!alleBeteiligte.has(athletName)) {
-    alleBeteiligte.set(athletName, { anzeigename: athletName, rolle: 'Athlet', einwilligungsstatus: 'Nicht geprüft' });
+  if (!alleBeteiligte.has(profileId)) {
+    alleBeteiligte.set(profileId, {
+      anzeigename: profil?.name || athletName,
+      rolle: 'Athlet',
+      einwilligungsstatus: 'Nicht geprüft'
+    });
   }
 
   // Datum aus erster Meldung

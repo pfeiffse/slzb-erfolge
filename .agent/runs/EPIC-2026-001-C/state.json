@@ -6,8 +6,8 @@
   "epicId": "EPIC-2026-001",
   "epicStatus": "CHANGES_REQUIRED",
   "branch": "agent/EPIC-2026-001-C-workspace-consolidation",
-  "lastCheckpoint": "repair-01-name-and-legacy-removal",
-  "repairCycle": 1,
+  "lastCheckpoint": "repair-02-profile-map-only",
+  "repairCycle": 2,
   "maxRepairCycles": 2,
   "implementation": "repairing",
   "review": "CHANGES_REQUIRED",
@@ -15,5 +15,5 @@
   "remotePublished": false,
   "humanReview": "pending",
   "createdAt": "2026-12-12T13:46:05.117Z",
-  "updatedAt": "2026-12-12T13:58:34.332Z"
+  "updatedAt": "2026-12-12T13:59:45.311Z"
 }
