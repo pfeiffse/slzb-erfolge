@@ -1,15 +1,20 @@
-# STAGING-002 handoff
+# STAGING-002 handoff — BLOCKED
 
-Implementation checkpoint is committed on
-`agent/STAGING-002-staging-e2e-foundation`; no remote publication or merge.
-Repository-only checks and public smoke passed. Authenticated tests remain
-SKIP/BLOCKED pending an authoritative replay source, approved staging
-provisioning and independent reviewer approval.
+The repository-side staging E2E foundation is implemented on
+`agent/STAGING-002-staging-e2e-foundation`. Independent review 02 is APPROVED.
+The branch is committed; publication status is recorded in `state.json`.
 
-The requested schema-needs analysis document is absent from the checkout.
-This discrepancy and the additional missing workspace relation definitions
-are recorded in the implementation docs and state; neither was fabricated.
+The task cannot reach `READY_FOR_STAGING_HUMAN_PROVISIONING`: the requested
+`docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md` is absent, and existing
+repository migrations omit five metadata-confirmed workspace relations.
+No replacement schema was inferred or fabricated. Fixture provisioning and
+authenticated E2E therefore remain blocked until authoritative schema sources
+are added. Auth account/profile and staging secrets also remain human gates.
 
-Independent review 01 returned CHANGES_REQUIRED (HIGH) for browser key
-validation. Repair 01 is implemented, with re-review still required by the
-parent/coordinator.
+`node scripts/dev/verify.mjs`, all staging safety selftests, changed-file
+syntax/JSON checks, and the public Playwright smoke passed. The six authenticated
+flows and auth setup were explicitly skipped because staging gates are absent.
+
+No Supabase project was linked or mutated; no remote SQL, Auth/profile
+provisioning, secret creation, fixture write, branch-protection change, or merge
+was performed.

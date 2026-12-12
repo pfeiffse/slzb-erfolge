@@ -1,24 +1,24 @@
 {
   "schemaVersion": 2.1,
   "task": "STAGING-002",
-  "status": "REVIEW",
-  "taskStatus": "REVIEW",
+  "status": "BLOCKED",
+  "taskStatus": "BLOCKED",
   "epicId": null,
   "epicStatus": "pending",
   "branch": "agent/STAGING-002-staging-e2e-foundation",
-  "lastCheckpoint": "repair-01-tested",
+  "lastCheckpoint": "review-02-approved-schema-input-blocker",
   "repairCycle": 1,
   "maxRepairCycles": 2,
   "implementation": "complete",
-  "review": "pending",
+  "review": "approved",
   "tests": "passed-with-auth-gates-blocked",
   "remotePublished": false,
-  "humanReview": "pending",
+  "humanReview": "blocked",
   "blockers": [
     "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md is absent from the checkout.",
     "Existing repository migrations omit five workspace E2E relations; no schema was fabricated.",
-    "Authenticated E2E and fixture provisioning remain blocked; independent reviewer re-review after repair 01 is pending."
+    "Authenticated E2E and fixture provisioning remain blocked pending authoritative schema sources and human staging provisioning."
   ],
   "createdAt": "2026-12-12T16:43:15.715Z",
-  "updatedAt": "2026-12-12T16:56:36.000Z"
+  "updatedAt": "2026-12-12T16:58:38.523Z"
 }
