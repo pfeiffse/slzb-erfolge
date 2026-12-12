@@ -3227,16 +3227,11 @@ async function competitionWorkspaceOpen(
       competitionWorkspaceCloseOverlay();
 
       navigateTo(
-        'broadcast'
-      );
-
-      setTimeout(
-        () => {
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-        },
-        50
+        'broadcast',
+        {
+          competitionId: id,
+          returnToCompetitionWorkspace: true
+        }
       );
 
       return;
@@ -3250,25 +3245,12 @@ async function competitionWorkspaceOpen(
       competitionWorkspaceCloseOverlay();
 
       navigateTo(
-        'broadcast'
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          if (
-            typeof broadcastTeamVorstellenOeffnen ===
-            'function'
-          ) {
-            broadcastTeamVorstellenOeffnen();
-          }
-
-        },
-        80
+        'broadcast',
+        {
+          competitionId: id,
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'team'
+        }
       );
 
       return;
@@ -3282,27 +3264,12 @@ async function competitionWorkspaceOpen(
       competitionWorkspaceCloseOverlay();
 
       navigateTo(
-        'broadcast'
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          if (
-            typeof broadcastProgrammOeffnen ===
-            'function'
-          ) {
-            broadcastProgrammOeffnen(
-              'starts'
-            );
-          }
-
-        },
-        80
+        'broadcast',
+        {
+          competitionId: id,
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'starts'
+        }
       );
 
       return;
@@ -3316,27 +3283,12 @@ async function competitionWorkspaceOpen(
       competitionWorkspaceCloseOverlay();
 
       navigateTo(
-        'broadcast'
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          if (
-            typeof broadcastProgrammOeffnen ===
-            'function'
-          ) {
-            broadcastProgrammOeffnen(
-              'day'
-            );
-          }
-
-        },
-        80
+        'broadcast',
+        {
+          competitionId: id,
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'day'
+        }
       );
 
       return;
@@ -3350,25 +3302,12 @@ async function competitionWorkspaceOpen(
       competitionWorkspaceCloseOverlay();
 
       navigateTo(
-        'broadcast'
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          if (
-            typeof broadcastAktuelleErgebnisseOeffnen ===
-            'function'
-          ) {
-            broadcastAktuelleErgebnisseOeffnen();
-          }
-
-        },
-        80
+        'broadcast',
+        {
+          competitionId: id,
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'results'
+        }
       );
 
       return;
@@ -4204,15 +4143,6 @@ async function competitionWorkspaceOpenV2(
         }
       );
 
-      setTimeout(
-        () => {
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-        },
-        120
-      );
-
       return;
 
 
@@ -4224,21 +4154,9 @@ async function competitionWorkspaceOpenV2(
         'broadcast',
         {
           competitionId: id,
-          returnToCompetitionWorkspace: true
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'team'
         }
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          broadcastTeamVorstellenOeffnen?.();
-
-        },
-        150
       );
 
       return;
@@ -4252,23 +4170,9 @@ async function competitionWorkspaceOpenV2(
         'broadcast',
         {
           competitionId: id,
-          returnToCompetitionWorkspace: true
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'starts'
         }
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          broadcastProgrammOeffnen?.(
-            'starts'
-          );
-
-        },
-        150
       );
 
       return;
@@ -4282,23 +4186,9 @@ async function competitionWorkspaceOpenV2(
         'broadcast',
         {
           competitionId: id,
-          returnToCompetitionWorkspace: true
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'day'
         }
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          broadcastProgrammOeffnen?.(
-            'day'
-          );
-
-        },
-        150
       );
 
       return;
@@ -4312,21 +4202,9 @@ async function competitionWorkspaceOpenV2(
         'broadcast',
         {
           competitionId: id,
-          returnToCompetitionWorkspace: true
+          returnToCompetitionWorkspace: true,
+          broadcastAction: 'results'
         }
-      );
-
-      setTimeout(
-        () => {
-
-          competitionWorkspaceSelectBroadcastCompetition(
-            id
-          );
-
-          broadcastAktuelleErgebnisseOeffnen?.();
-
-        },
-        150
       );
 
       return;

@@ -3907,11 +3907,6 @@ async function renderBroadcastStudio() {
       .map(broadcastCompetitionOption)
       .join('');
 
-  setTimeout(
-    broadcastStudioAktualisieren,
-    0
-  );
-
   return `
     <div class="page">
 

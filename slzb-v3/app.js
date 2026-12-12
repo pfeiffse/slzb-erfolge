@@ -457,9 +457,60 @@ function bindSportartAC(inputId, diszInputId) {
 }
 
 // ── Navigation ───────────────────────────────────────────────
+function navigateToPostRender(page, competitionId, broadcastAction) {
+  if (page !== 'broadcast') {
+    return;
+  }
+
+  if (APP.currentPage !== page) {
+    return;
+  }
+
+  if (
+    competitionId &&
+    typeof competitionWorkspaceSelectBroadcastCompetition === 'function'
+  ) {
+    competitionWorkspaceSelectBroadcastCompetition(competitionId);
+  } else if (typeof broadcastStudioAktualisieren === 'function') {
+    broadcastStudioAktualisieren();
+  }
+
+  if (!competitionId) {
+    return;
+  }
+
+  switch (broadcastAction) {
+    case 'team':
+      if (typeof broadcastTeamVorstellenOeffnen === 'function') {
+        broadcastTeamVorstellenOeffnen();
+      }
+      break;
+    case 'starts':
+      if (typeof broadcastProgrammOeffnen === 'function') {
+        broadcastProgrammOeffnen('starts');
+      }
+      break;
+    case 'day':
+      if (typeof broadcastProgrammOeffnen === 'function') {
+        broadcastProgrammOeffnen('day');
+      }
+      break;
+    case 'results':
+      if (typeof broadcastAktuelleErgebnisseOeffnen === 'function') {
+        broadcastAktuelleErgebnisseOeffnen();
+      }
+      break;
+  }
+}
+
 function navigateTo(page, params={}) {
   APP.currentPage = page;
+  const broadcastAction =
+    page === 'broadcast'
+      ? params.broadcastAction
+      : null;
   Object.assign(APP, params);
+  delete APP.broadcastAction;
   if (Object.prototype.hasOwnProperty.call(params, 'competitionId')) {
     APP.competitionId = params.competitionId || null;
   } else {
@@ -474,6 +525,7 @@ function navigateTo(page, params={}) {
   } else {
     delete APP.returnToCompetitionWorkspace;
   }
+  const competitionId = APP.competitionId;
   document.querySelectorAll('.nav-item').forEach(el=>
     el.classList.toggle('active', el.dataset.page===page));
   document.getElementById('sidebar')?.classList.remove('open');
@@ -515,6 +567,11 @@ function navigateTo(page, params={}) {
     if (result && typeof result.then === 'function') {
       result.then(html => {
         main.innerHTML = html || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
+        navigateToPostRender(
+          page,
+          competitionId,
+          broadcastAction
+        );
         if (
           page === 'ergebnis-erfassen' &&
           typeof ergebnisProfileFiltern === 'function'
@@ -535,6 +592,11 @@ function navigateTo(page, params={}) {
       });
     } else {
       main.innerHTML = result || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
+      navigateToPostRender(
+        page,
+        competitionId,
+        broadcastAction
+      );
       updateBadges();
     }
   } catch(e) {
