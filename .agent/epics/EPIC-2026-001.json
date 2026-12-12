@@ -144,7 +144,7 @@
         "npm run test:e2e",
         "Deterministischer Test fuer den kanonischen Dashboard-Renderer"
       ],
-      "status": "in_progress"
+      "status": "completed"
     }
   ],
   "parallelizationGroups": [
@@ -168,7 +168,7 @@
       ]
     }
   ],
-  "integrationStatus": "IN_PROGRESS",
+  "integrationStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
   "humanGate": {
     "required": true,
     "conditions": [
