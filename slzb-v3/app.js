@@ -9,6 +9,7 @@ const APP = {
   _teamBeteiligte: [],
   _bildZaehler: 0,
 };
+let navigationSequence = 0;
 
 // ── Hilfsfunktionen ──────────────────────────────────────────
 function fmt(date) {
@@ -457,12 +458,12 @@ function bindSportartAC(inputId, diszInputId) {
 }
 
 // ── Navigation ───────────────────────────────────────────────
-function navigateToPostRender(page, competitionId, broadcastAction) {
+function navigateToPostRender(page, competitionId, broadcastAction, sequence) {
   if (page !== 'broadcast') {
     return;
   }
 
-  if (APP.currentPage !== page) {
+  if (sequence !== navigationSequence || APP.currentPage !== page) {
     return;
   }
 
@@ -473,6 +474,10 @@ function navigateToPostRender(page, competitionId, broadcastAction) {
     competitionWorkspaceSelectBroadcastCompetition(competitionId);
   } else if (typeof broadcastStudioAktualisieren === 'function') {
     broadcastStudioAktualisieren();
+  }
+
+  if (sequence !== navigationSequence || APP.currentPage !== page) {
+    return;
   }
 
   if (!competitionId) {
@@ -504,6 +509,7 @@ function navigateToPostRender(page, competitionId, broadcastAction) {
 }
 
 function navigateTo(page, params={}) {
+  const sequence = ++navigationSequence;
   APP.currentPage = page;
   const broadcastAction =
     page === 'broadcast'
@@ -566,50 +572,63 @@ function navigateTo(page, params={}) {
     const result = fn ? fn() : null;
     if (result && typeof result.then === 'function') {
       result.then(html => {
+        if (sequence !== navigationSequence || APP.currentPage !== page) return;
         main.innerHTML = html || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
-        navigateToPostRender(
-          page,
-          competitionId,
-          broadcastAction
-        );
+        if (sequence === navigationSequence && APP.currentPage === page) {
+          navigateToPostRender(page, competitionId, broadcastAction, sequence);
+        }
         if (
+          sequence === navigationSequence &&
+          APP.currentPage === page &&
           page === 'ergebnis-erfassen' &&
           typeof ergebnisProfileFiltern === 'function'
         ) {
           ergebnisProfileFiltern();
         }
         if (
+          sequence === navigationSequence &&
+          APP.currentPage === page &&
           page === 'neue-meldung' &&
           typeof competitionMessageContextPrefill === 'function'
         ) {
           competitionMessageContextPrefill();
         }
 
-        updateBadges();
+        if (sequence === navigationSequence && APP.currentPage === page) {
+          updateBadges();
+        }
       }).catch(e => {
+        if (sequence !== navigationSequence || APP.currentPage !== page) return;
         main.innerHTML = `<div class="page"><div class="alert alert-danger"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div></div>`;
         debug(`Render-Fehler auf ${page}: ${e.message}`);
       });
     } else {
+      if (sequence !== navigationSequence || APP.currentPage !== page) return;
       main.innerHTML = result || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
-      navigateToPostRender(
-        page,
-        competitionId,
-        broadcastAction
-      );
-      updateBadges();
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        navigateToPostRender(page, competitionId, broadcastAction, sequence);
+      }
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        updateBadges();
+      }
     }
   } catch(e) {
+    if (sequence !== navigationSequence || APP.currentPage !== page) return;
     main.innerHTML = `<div class="page"><div class="alert alert-danger"><span class="alert-icon">❌</span><span>Fehler: ${esc(e.message)}</span></div></div>`;
     debug(`Render-Fehler auf ${page}: ${e.message}`);
   }
   // Nutzerverwaltung: Daten asynchron nachladen
-  if (page === 'nutzerverwaltung') {
-    setTimeout(ladeNutzerverwaltung, 50);
+  if (page === 'nutzerverwaltung' && sequence === navigationSequence) {
+    setTimeout(() => {
+      if (sequence === navigationSequence && APP.currentPage === page) {
+        ladeNutzerverwaltung();
+      }
+    }, 50);
   }
   // Redaktions-Shortcuts aktivieren wenn auf Meldungsdetail
-  if (page === 'erfolg-detail') {
+  if (page === 'erfolg-detail' && sequence === navigationSequence) {
     setTimeout(() => {
+      if (sequence !== navigationSequence || APP.currentPage !== page) return;
       const handler = (e) => {
         if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
         if (e.key === 'n' || e.key === 'N') {
