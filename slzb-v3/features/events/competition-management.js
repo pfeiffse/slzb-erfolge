@@ -482,7 +482,7 @@ function competitionCard(c) {
         level
       ].filter(Boolean).join(' ').toLowerCase())}"
       style="margin-bottom:10px;cursor:pointer"
-      onclick="zeigeCompetitionDetail('${esc(c.id)}')">
+      onclick="typeof competitionWorkspaceDashboardTestV3==='function'?competitionWorkspaceDashboardTestV3('${esc(c.id)}'):zeigeCompetitionDetail('${esc(c.id)}')">
 
       <div
         style="padding:16px;display:flex;gap:14px;align-items:flex-start">
@@ -531,7 +531,7 @@ function competitionCard(c) {
 
         <button
           class="btn btn-ghost btn-sm"
-          onclick="event.stopPropagation();zeigeCompetitionDetail('${esc(c.id)}')">
+        onclick="event.stopPropagation();typeof competitionWorkspaceDashboardTestV3==='function'?competitionWorkspaceDashboardTestV3('${esc(c.id)}'):zeigeCompetitionDetail('${esc(c.id)}')">
           \u00d6ffnen
         </button>
       </div>

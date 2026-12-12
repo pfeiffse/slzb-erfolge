@@ -460,6 +460,20 @@ function bindSportartAC(inputId, diszInputId) {
 function navigateTo(page, params={}) {
   APP.currentPage = page;
   Object.assign(APP, params);
+  if (Object.prototype.hasOwnProperty.call(params, 'competitionId')) {
+    APP.competitionId = params.competitionId || null;
+  } else {
+    delete APP.competitionId;
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(params, 'returnToCompetitionWorkspace') &&
+    params.competitionId
+  ) {
+    APP.returnToCompetitionWorkspace =
+      Boolean(params.returnToCompetitionWorkspace);
+  } else {
+    delete APP.returnToCompetitionWorkspace;
+  }
   document.querySelectorAll('.nav-item').forEach(el=>
     el.classList.toggle('active', el.dataset.page===page));
   document.getElementById('sidebar')?.classList.remove('open');
@@ -506,6 +520,12 @@ function navigateTo(page, params={}) {
           typeof ergebnisProfileFiltern === 'function'
         ) {
           ergebnisProfileFiltern();
+        }
+        if (
+          page === 'neue-meldung' &&
+          typeof competitionMessageContextPrefill === 'function'
+        ) {
+          competitionMessageContextPrefill();
         }
 
         updateBadges();

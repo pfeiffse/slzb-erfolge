@@ -3928,13 +3928,23 @@ async function renderBroadcastStudio() {
           </p>
         </div>
 
-        <a
-          class="btn btn-outline"
-          href="sports-broadcast.html"
-          target="_blank"
-          rel="noopener">
-          Broadcast-Player ?ffnen
-        </a>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${APP.returnToCompetitionWorkspace ? `
+            <button
+              type="button"
+              class="btn btn-ghost"
+              onclick="competitionWorkspaceReturn()">
+              ← Zurück zur Veranstaltung
+            </button>
+          ` : ''}
+          <a
+            class="btn btn-outline"
+            href="sports-broadcast.html"
+            target="_blank"
+            rel="noopener">
+            Broadcast-Player ?ffnen
+          </a>
+        </div>
       </div>
 
       <div

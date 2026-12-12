@@ -20,6 +20,42 @@ function renderNeueMeldung() {
   return (forms[APP.selectedMeldungsart]||renderMeldungsartAuswahl)();
 }
 
+function competitionMessageContextPrefill() {
+  if (!APP.competitionId) return;
+
+  const hidden = document.getElementById('f-wettbewerb-id');
+  if (hidden) hidden.value = APP.competitionId;
+
+  const competition = (window._competitionsVerwaltung || [])
+    .find(c => String(c.id) === String(APP.competitionId));
+
+  const apply = c => {
+    const nameInput = document.getElementById('f-wettbewerb-text');
+    if (nameInput && c?.name && !nameInput.value) {
+      nameInput.value = c.name;
+    }
+    if (c?.sport_id) {
+      const sport = (window._competitionSports || [])
+        .find(s => String(s.id) === String(c.sport_id));
+      const sportInput = document.getElementById('f-sportart-text');
+      if (sportInput && sport?.name && !sportInput.value) {
+        sportInput.value = sport.name;
+      }
+    }
+  };
+
+  if (competition) {
+    apply(competition);
+  } else if (typeof ladeCompetitionVerwaltung === 'function') {
+    ladeCompetitionVerwaltung().then(() => {
+      apply(
+        (window._competitionsVerwaltung || [])
+          .find(c => String(c.id) === String(APP.competitionId))
+      );
+    }).catch(() => {});
+  }
+}
+
 
 // Meldungsart-Auswahl Modal
 
@@ -133,10 +169,18 @@ function renderMeldungsartAuswahl() {
   ];
   const kannNichtSport = Auth.canDo('nichtSport');
   return `<div class="page">
-    <div class="page-header"><h1>Neue Meldung</h1></div>
+    <div class="page-header">
+      <div>
+        <h1>Neue Meldung</h1>
+        ${APP.competitionId ? '<p class="text-muted">Veranstaltungskontext wird für diese Meldung erhalten.</p>' : ''}
+      </div>
+      ${APP.returnToCompetitionWorkspace ? `
+        <button class="btn btn-ghost btn-sm" onclick="competitionWorkspaceReturn()">← Zurück zur Veranstaltung</button>
+      ` : ''}
+    </div>
     <h2 style="margin:0 0 12px;font-size:.85rem;color:#888;font-weight:700;letter-spacing:2px;text-transform:uppercase">Sportliche Erfolge</h2>
     <div class="meldungsart-grid">
-      ${sportArten.map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung')">
+      ${sportArten.map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung',${APP.competitionId ? `{competitionId:'${esc(APP.competitionId)}',returnToCompetitionWorkspace:${Boolean(APP.returnToCompetitionWorkspace)}}` : '{}'})">
         <div class="meldungsart-icon">${m.icon}</div>
         <div class="meldungsart-title">${m.art}</div>
         <div class="meldungsart-desc">${m.desc}</div>
@@ -159,7 +203,7 @@ function renderMeldungsartAuswahl() {
 
 function formularKopf(titel, icon) {
   return `<div class="page-header flex items-center gap-3">
-    <button class="btn btn-ghost btn-sm" onclick="APP.selectedMeldungsart=null;navigateTo('neue-meldung')">← Zurück</button>
+    <button class="btn btn-ghost btn-sm" onclick="${APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "APP.selectedMeldungsart=null;navigateTo('neue-meldung')"}">${APP.returnToCompetitionWorkspace ? '← Zurück zur Veranstaltung' : '← Zurück'}</button>
     <div><h1>${icon} ${titel}</h1></div>
   </div>`;
 }
@@ -189,6 +233,7 @@ function bilderBlockKompakt() {
 
 function kerndatenFelder(extra='') {
   return `<div id="form-errors"></div>
+  <input type="hidden" id="f-wettbewerb-id" value="${esc(APP.competitionId || '')}">
 
   <!-- Pflichtfelder -->
   <div class="form-group">
