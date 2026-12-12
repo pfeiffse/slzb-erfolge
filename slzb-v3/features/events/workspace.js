@@ -2099,3 +2099,395 @@ async function competitionWorkspaceQualityLoad(
       quality
   };
 }
+
+
+function competitionWorkspaceStatusMeta(
+  status
+) {
+  const map = {
+    ready: {
+      icon: '●',
+      color: '#15803d',
+      label: 'Bereit'
+    },
+
+    partial: {
+      icon: '●',
+      color: '#b45309',
+      label: 'Teilweise'
+    },
+
+    attention: {
+      icon: '●',
+      color: '#b91c1c',
+      label: 'Handlungsbedarf'
+    },
+
+    blocked: {
+      icon: '○',
+      color: '#64748b',
+      label: 'Noch nicht verfügbar'
+    },
+
+    empty: {
+      icon: '○',
+      color: '#64748b',
+      label: 'Noch keine Daten'
+    }
+  };
+
+  return (
+    map[status] ||
+    map.empty
+  );
+}
+
+
+function competitionWorkspaceMetricHtml(
+  title,
+  value,
+  subtitle,
+  status
+) {
+  const meta =
+    competitionWorkspaceStatusMeta(
+      status
+    );
+
+  return `
+    <div style="
+      border:1px solid var(--slzb-border);
+      border-radius:12px;
+      padding:16px;
+      background:var(--slzb-bg-secondary);
+      min-width:0">
+
+      <div style="
+        font-size:.72rem;
+        font-weight:800;
+        text-transform:uppercase;
+        color:var(--slzb-text-muted)">
+        ${esc(title)}
+      </div>
+
+      <div style="
+        font-size:2rem;
+        font-weight:900;
+        margin-top:5px">
+        ${esc(value)}
+      </div>
+
+      <div style="
+        font-size:.8rem;
+        margin-top:4px;
+        color:${meta.color}">
+        ${meta.icon}
+        ${esc(subtitle)}
+      </div>
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceOutputHtml(
+  title,
+  output
+) {
+  const meta =
+    competitionWorkspaceStatusMeta(
+      output.status
+    );
+
+  return `
+    <div style="
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+      padding:12px 0;
+      border-bottom:1px solid var(--slzb-border)">
+
+      <div style="min-width:0">
+
+        <div style="font-weight:800">
+          ${esc(title)}
+        </div>
+
+        <div style="
+          font-size:.78rem;
+          color:var(--slzb-text-muted)">
+          ${esc(output.reason)}
+        </div>
+
+      </div>
+
+      <div style="
+        white-space:nowrap;
+        color:${meta.color};
+        font-size:.78rem;
+        font-weight:800">
+        ${meta.icon}
+        ${meta.label}
+      </div>
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceActionHtml(
+  action
+) {
+  const colors = {
+    warning: '#b91c1c',
+    info: '#b45309',
+    success: '#15803d'
+  };
+
+  return `
+    <div style="
+      border-left:4px solid
+        ${colors[action.level] || '#64748b'};
+      padding:10px 12px;
+      background:var(--slzb-bg-secondary);
+      border-radius:0 8px 8px 0;
+      margin-bottom:8px">
+
+      <div style="font-weight:800">
+        ${esc(action.title)}
+      </div>
+
+      <div style="
+        font-size:.8rem;
+        color:var(--slzb-text-muted);
+        margin-top:2px">
+        ${esc(action.text)}
+      </div>
+
+    </div>
+  `;
+}
+
+
+function competitionWorkspaceDashboardHtml(
+  data
+) {
+  const q =
+    data.quality;
+
+  const competition =
+    data.competition || {};
+
+  const name =
+    competition.name ||
+    competition.veranstaltung ||
+    'Veranstaltung';
+
+  const actions =
+    q.actions.filter(
+      action =>
+        action.level !== 'success'
+    );
+
+  return `
+    <div style="
+      display:flex;
+      flex-direction:column;
+      gap:18px">
+
+      <section>
+        <div style="
+          font-size:.75rem;
+          color:var(--slzb-text-muted);
+          font-weight:800;
+          text-transform:uppercase">
+          Veranstaltungs-Workspace
+        </div>
+
+        <h2 style="margin:4px 0 0">
+          ${esc(name)}
+        </h2>
+      </section>
+
+
+      <section>
+        <div style="
+          display:grid;
+          grid-template-columns:
+            repeat(auto-fit,minmax(160px,1fr));
+          gap:10px">
+
+          ${competitionWorkspaceMetricHtml(
+            'Teilnehmende',
+            q.participants.total,
+            q.participants.missing
+              ? q.participants.missing +
+                ' Zuordnungen offen'
+              : q.participants.matched +
+                ' Profile zugeordnet',
+            q.participants.status
+          )}
+
+          ${competitionWorkspaceMetricHtml(
+            'Starts',
+            q.starts.total,
+            q.starts.withoutTime
+              ? q.starts.withoutTime +
+                ' ohne genaue Uhrzeit'
+              : 'Startdaten vollständig',
+            q.starts.status
+          )}
+
+          ${competitionWorkspaceMetricHtml(
+            'Ergebnisse',
+            q.results.total,
+            q.results.total
+              ? 'Ergebnisse vorhanden'
+              : 'Noch ausstehend',
+            q.results.status
+          )}
+
+          ${competitionWorkspaceMetricHtml(
+            'Meldungen',
+            q.achievements.total,
+            q.achievements.total
+              ? 'Meldungen verknüpft'
+              : 'Noch keine Meldungen',
+            q.achievements.status
+          )}
+
+        </div>
+      </section>
+
+
+      <section style="
+        display:grid;
+        grid-template-columns:
+          repeat(auto-fit,minmax(280px,1fr));
+        gap:16px">
+
+        <div class="card">
+          <div class="card-header">
+            <strong>Nächste Schritte</strong>
+          </div>
+
+          <div class="card-body">
+            ${
+              actions.length
+                ? actions
+                    .slice(0,5)
+                    .map(
+                      competitionWorkspaceActionHtml
+                    )
+                    .join('')
+                : `
+                  <div class="text-muted">
+                    Aktuell besteht kein unmittelbarer
+                    Handlungsbedarf.
+                  </div>
+                `
+            }
+          </div>
+        </div>
+
+
+        <div class="card">
+          <div class="card-header">
+            <strong>Ausgaben</strong>
+          </div>
+
+          <div class="card-body">
+
+            ${competitionWorkspaceOutputHtml(
+              'Team vorstellen',
+              q.outputs.team
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Starts & Strecken',
+              q.outputs.starts
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Tagesprogramm',
+              q.outputs.schedule
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Ergebnisse',
+              q.outputs.results
+            )}
+
+            ${competitionWorkspaceOutputHtml(
+              'Rückblick',
+              q.outputs.review
+            )}
+
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  `;
+}
+
+
+async function competitionWorkspaceDashboardTest(
+  competitionId
+) {
+  const data =
+    await competitionWorkspaceQualityLoad(
+      competitionId
+    );
+
+  const overlay =
+    document.createElement('div');
+
+  overlay.className =
+    'modal-overlay';
+
+  overlay.innerHTML = `
+    <div class="modal"
+      style="
+        max-width:980px;
+        width:min(980px,96vw)">
+
+      <div class="modal-header">
+
+        <h3>
+          Veranstaltungsübersicht
+        </h3>
+
+        <button
+          type="button"
+          class="btn btn-ghost"
+          id="competition-quality-close">
+          Schließen
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+        ${competitionWorkspaceDashboardHtml(
+          data
+        )}
+      </div>
+
+    </div>
+  `;
+
+  document.body.appendChild(
+    overlay
+  );
+
+  overlay
+    .querySelector(
+      '#competition-quality-close'
+    )
+    ?.addEventListener(
+      'click',
+      () => overlay.remove()
+    );
+}
