@@ -2,8 +2,14 @@
 
 1. Bei der Anwendung anmelden.
 2. Eine Veranstaltung öffnen.
-3. Bestätigen, dass sich der Workspace ohne `ReferenceError` öffnet.
-4. Bestätigen, dass Wettkampf- und Kommunikationskarten gerendert werden.
+3. Bestätigen, dass der Workspace ohne `ReferenceError` rendert.
+4. Teilnehmende öffnen und schließen.
+5. Starts öffnen und schließen.
+6. Ergebnis erfassen öffnen und zum Workspace zurückkehren.
+7. Meldung erstellen öffnen und zum Workspace zurückkehren.
+8. Ausgaben öffnen.
+9. In der Browser-Konsole sicherstellen, dass keine `ReferenceError`-,
+   `TypeError`- oder `Uncaught (in promise)`-Meldungen auftreten.
 
 ## Separater Nebenbefund
 

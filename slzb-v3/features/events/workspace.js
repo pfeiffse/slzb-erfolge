@@ -2968,6 +2968,58 @@ function competitionWorkspaceSelectBroadcastCompetition(
 }
 
 
+async function competitionWorkspaceEnsureCompetition(
+  competitionId
+) {
+  const id =
+    String(
+      competitionId ?? ''
+    );
+
+  if (!id) {
+    return null;
+  }
+
+  const findCompetition = () =>
+    (
+      Array.isArray(window._competitionsVerwaltung)
+        ? window._competitionsVerwaltung
+        : []
+    ).find(
+      competition =>
+        String(competition?.id ?? '') === id
+    );
+
+  let competition =
+    findCompetition();
+
+  if (competition) {
+    return competition;
+  }
+
+  if (!Array.isArray(window._competitionsVerwaltung)) {
+    if (typeof ladeCompetitionVerwaltung !== 'function') {
+      throw new Error(
+        'Die Veranstaltungsverwaltung ist nicht verfügbar.'
+      );
+    }
+
+    await ladeCompetitionVerwaltung();
+    competition = findCompetition();
+  }
+
+  if (competition) {
+    return competition;
+  }
+
+  console.warn(
+    '[Competition Workspace] Veranstaltung nicht gefunden:',
+    id
+  );
+  return null;
+}
+
+
 // Historische Namen sind ausschliesslich Kompatibilitaets-Aliase.
 competitionWorkspaceOpenLegacy =
   competitionWorkspaceOpen;
@@ -3288,10 +3340,24 @@ async function competitionWorkspaceOpen(
   }
 
 
-  const competition =
-    await competitionWorkspaceEnsureCompetition(
-      id
+  let competition;
+
+  try {
+    competition =
+      await competitionWorkspaceEnsureCompetition(
+        id
+      );
+  } catch (error) {
+    console.error(
+      '[Competition Workspace] Veranstaltungsdaten konnten nicht geladen werden:',
+      error
     );
+    toast(
+      'Veranstaltungsdaten konnten nicht geladen werden.',
+      'warning'
+    );
+    return;
+  }
 
   if (!competition) {
     toast(

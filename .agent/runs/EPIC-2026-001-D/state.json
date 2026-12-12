@@ -1,19 +1,19 @@
 {
   "schemaVersion": 2.1,
   "task": "EPIC-2026-001-D",
-  "status": "COMPLETED",
-  "taskStatus": "COMPLETED",
+  "status": "IN_PROGRESS",
+  "taskStatus": "IN_PROGRESS",
   "epicId": "EPIC-2026-001",
-  "epicStatus": "EPIC_READY_FOR_HUMAN_REVIEW",
+  "epicStatus": "IMPLEMENTING",
   "branch": "epic/EPIC-2026-001-integration",
-  "lastCheckpoint": "review-approved;verify-pass;task-graph-pass;playwright-pass;commit-26ffc236;remote-published;EPIC_READY_FOR_HUMAN_REVIEW",
-  "repairCycle": 1,
+  "lastCheckpoint": "slzb-reviewer-approved;verify-pass;task-graph-pass;routing-selftests-pass;playwright-pass;publish-pending",
+  "repairCycle": 2,
   "maxRepairCycles": 2,
   "implementation": "completed",
   "review": "APPROVED",
   "tests": "passed",
-  "remotePublished": true,
+  "remotePublished": false,
   "humanReview": "pending",
   "createdAt": "2026-12-12T13:46:05.171Z",
-  "updatedAt": "2026-12-12T14:46:00Z"
+  "updatedAt": "2026-12-12T14:32:01.814Z"
 }
