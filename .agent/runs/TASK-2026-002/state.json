@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 2,
+  "task": "TASK-2026-002",
+  "status": "PLANNED",
+  "branch": null,
+  "repairCycle": 0,
+  "maxRepairCycles": 2,
+  "implementation": "pending",
+  "review": "pending",
+  "tests": "pending",
+  "remotePublished": false,
+  "humanReview": "pending",
+  "createdAt": "2026-12-12T13:13:42.480Z",
+  "updatedAt": "2026-12-12T13:13:42.482Z"
+}
