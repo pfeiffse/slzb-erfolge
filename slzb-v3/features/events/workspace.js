@@ -1282,3 +1282,820 @@ async function _avDownloadPlaceholder() {
 
   toast(`✅ ${posterCount} Poster heruntergeladen!`, 'success');
 }
+
+
+/*
+ * ============================================================
+ * SPORTARTNEUTRALES VERANSTALTUNGS-QUALITAETSMODELL
+ * ============================================================
+ */
+
+
+function competitionWorkspaceValue(
+  value
+) {
+  if (
+    value === null ||
+    value === undefined
+  ) {
+    return '';
+  }
+
+  return String(value)
+    .trim();
+}
+
+
+function competitionWorkspaceHasTime(
+  entry
+) {
+  return Boolean(
+    competitionWorkspaceValue(
+      entry?.starts_at
+    )
+  );
+}
+
+
+function competitionWorkspaceHasDate(
+  entry
+) {
+  if (
+    competitionWorkspaceValue(
+      entry?.start_date
+    )
+  ) {
+    return true;
+  }
+
+  return Boolean(
+    competitionWorkspaceValue(
+      entry?.starts_at
+    )
+  );
+}
+
+
+function competitionWorkspaceParticipantProfileId(
+  item
+) {
+  return (
+    item?.athlete_profile_id ||
+    item?.profile_id ||
+    item?.profile?.id ||
+    null
+  );
+}
+
+
+function competitionWorkspaceQuality(
+  {
+    competition = null,
+    participants = [],
+    entries = [],
+    results = [],
+    achievements = []
+  } = {}
+) {
+
+  const cleanParticipants =
+    Array.isArray(participants)
+      ? participants
+      : [];
+
+  const cleanEntries =
+    Array.isArray(entries)
+      ? entries
+      : [];
+
+  const cleanResults =
+    Array.isArray(results)
+      ? results
+      : [];
+
+  const cleanAchievements =
+    Array.isArray(achievements)
+      ? achievements
+      : [];
+
+
+  /*
+   * ----------------------------------------------------------
+   * TEILNEHMENDE
+   * ----------------------------------------------------------
+   */
+
+  const participantProfileIds =
+    new Set(
+      cleanParticipants
+        .map(
+          competitionWorkspaceParticipantProfileId
+        )
+        .filter(Boolean)
+        .map(String)
+    );
+
+
+  const participantTotal =
+    cleanParticipants.length;
+
+
+  const participantMatched =
+    participantProfileIds.size;
+
+
+  const participantMissing =
+    Math.max(
+      0,
+      participantTotal -
+      participantMatched
+    );
+
+
+  const participantStatus =
+    participantTotal === 0
+      ? 'empty'
+      : participantMissing > 0
+        ? 'attention'
+        : 'ready';
+
+
+  /*
+   * ----------------------------------------------------------
+   * STARTS
+   * ----------------------------------------------------------
+   */
+
+  const startTotal =
+    cleanEntries.length;
+
+
+  const startWithDate =
+    cleanEntries.filter(
+      competitionWorkspaceHasDate
+    ).length;
+
+
+  const startWithTime =
+    cleanEntries.filter(
+      competitionWorkspaceHasTime
+    ).length;
+
+
+  const startWithDiscipline =
+    cleanEntries.filter(entry =>
+      Boolean(
+        competitionWorkspaceValue(
+          entry?.discipline
+        )
+      )
+    ).length;
+
+
+  const startWithSequence =
+    cleanEntries.filter(entry =>
+      entry?.sequence_number !== null &&
+      entry?.sequence_number !== undefined &&
+      entry?.sequence_number !== ''
+    ).length;
+
+
+  const startWithoutDate =
+    startTotal -
+    startWithDate;
+
+
+  const startWithoutTime =
+    startTotal -
+    startWithTime;
+
+
+  const startWithoutDiscipline =
+    startTotal -
+    startWithDiscipline;
+
+
+  /*
+   * Keine Uhrzeit allein ist noch kein Fehler.
+   * Für einige Ausgaben genügt der Wettkampftag.
+   */
+  let startStatus = 'empty';
+
+  if (startTotal > 0) {
+
+    if (
+      startWithoutDate > 0 ||
+      startWithoutDiscipline > 0
+    ) {
+      startStatus =
+        'attention';
+
+    } else if (
+      startWithoutTime > 0
+    ) {
+      startStatus =
+        'partial';
+
+    } else {
+      startStatus =
+        'ready';
+    }
+  }
+
+
+  /*
+   * ----------------------------------------------------------
+   * ERGEBNISSE
+   * ----------------------------------------------------------
+   */
+
+  const resultTotal =
+    cleanResults.length;
+
+
+  const resultStatus =
+    resultTotal === 0
+      ? 'empty'
+      : 'ready';
+
+
+  /*
+   * ----------------------------------------------------------
+   * MELDUNGEN
+   * ----------------------------------------------------------
+   */
+
+  const achievementTotal =
+    cleanAchievements.length;
+
+
+  const achievementStatus =
+    achievementTotal === 0
+      ? 'empty'
+      : 'ready';
+
+
+  /*
+   * ----------------------------------------------------------
+   * AUSGABE-BEREITSCHAFT
+   * ----------------------------------------------------------
+   */
+
+  const outputs = {
+
+    team: {
+      status:
+        participantMatched > 0
+          ? 'ready'
+          : 'blocked',
+
+      reason:
+        participantMatched > 0
+          ? participantMatched +
+            ' Profile verfügbar'
+          : 'Keine Profile zugeordnet'
+    },
+
+
+    starts: {
+      status:
+        (
+          startTotal > 0 &&
+          startWithDiscipline > 0
+        )
+          ? 'ready'
+          : 'blocked',
+
+      reason:
+        startTotal > 0
+          ? startTotal +
+            ' Starts verfügbar'
+          : 'Keine Starts vorhanden'
+    },
+
+
+    schedule: {
+      status:
+        startTotal === 0
+          ? 'blocked'
+          : startWithTime ===
+              startTotal
+            ? 'ready'
+            : 'partial',
+
+      reason:
+        startTotal === 0
+          ? 'Keine Starts vorhanden'
+          : startWithoutTime > 0
+            ? startWithoutTime +
+              ' Starts ohne genaue Uhrzeit'
+            : 'Alle Startzeiten vorhanden'
+    },
+
+
+    results: {
+      status:
+        resultTotal > 0
+          ? 'ready'
+          : 'blocked',
+
+      reason:
+        resultTotal > 0
+          ? resultTotal +
+            ' Ergebnisse verfügbar'
+          : 'Noch keine Ergebnisse vorhanden'
+    },
+
+
+    review: {
+      status:
+        (
+          resultTotal > 0 ||
+          achievementTotal > 0
+        )
+          ? 'ready'
+          : 'blocked',
+
+      reason:
+        (
+          resultTotal > 0 ||
+          achievementTotal > 0
+        )
+          ? 'Daten für Rückblick vorhanden'
+          : 'Noch keine Ergebnisdaten vorhanden'
+    }
+  };
+
+
+  /*
+   * ----------------------------------------------------------
+   * NAECHSTE SINNVOLLE AKTIONEN
+   * ----------------------------------------------------------
+   */
+
+  const actions = [];
+
+
+  if (participantTotal === 0) {
+    actions.push({
+      priority: 10,
+      area: 'participants',
+      level: 'warning',
+      title: 'Teilnehmende fehlen',
+      text:
+        'Der Veranstaltung sind noch keine Teilnehmenden zugeordnet.'
+    });
+
+  } else if (participantMissing > 0) {
+    actions.push({
+      priority: 20,
+      area: 'participants',
+      level: 'warning',
+      title: 'Profile zuordnen',
+      text:
+        participantMissing +
+        ' Teilnehmende haben noch keine eindeutige Profilzuordnung.'
+    });
+  }
+
+
+  if (startTotal === 0) {
+    actions.push({
+      priority: 30,
+      area: 'starts',
+      level: 'info',
+      title: 'Starts erfassen',
+      text:
+        'Für diese Veranstaltung sind noch keine Starts hinterlegt.'
+    });
+
+  } else {
+
+    if (startWithoutDiscipline > 0) {
+      actions.push({
+        priority: 15,
+        area: 'starts',
+        level: 'warning',
+        title: 'Disziplinen ergänzen',
+        text:
+          startWithoutDiscipline +
+          ' Starts besitzen noch keine Disziplin.'
+      });
+    }
+
+
+    if (startWithoutDate > 0) {
+      actions.push({
+        priority: 15,
+        area: 'starts',
+        level: 'warning',
+        title: 'Wettkampftage ergänzen',
+        text:
+          startWithoutDate +
+          ' Starts besitzen noch keinen Wettkampftag.'
+      });
+    }
+
+
+    if (startWithoutTime > 0) {
+      actions.push({
+        priority: 60,
+        area: 'starts',
+        level: 'info',
+        title: 'Startzeiten offen',
+        text:
+          startWithoutTime +
+          ' Starts haben noch keine genaue Uhrzeit.'
+      });
+    }
+  }
+
+
+  if (
+    startTotal > 0 &&
+    resultTotal === 0
+  ) {
+    actions.push({
+      priority: 50,
+      area: 'results',
+      level: 'info',
+      title: 'Ergebnisse ausstehend',
+      text:
+        'Für die vorhandenen Starts liegen noch keine Ergebnisse vor.'
+    });
+  }
+
+
+  if (
+    outputs.starts.status ===
+    'ready'
+  ) {
+    actions.push({
+      priority: 90,
+      area: 'outputs',
+      level: 'success',
+      title: 'Starts & Strecken verfügbar',
+      text:
+        'Die Startdaten können bereits für eine Ausgabe verwendet werden.'
+    });
+  }
+
+
+  actions.sort(
+    (a,b) =>
+      a.priority -
+      b.priority
+  );
+
+
+  /*
+   * ----------------------------------------------------------
+   * GESAMTSTATUS
+   * ----------------------------------------------------------
+   */
+
+  const critical =
+    (
+      participantStatus ===
+        'attention' ||
+      startStatus ===
+        'attention'
+    );
+
+
+  const overallStatus =
+    critical
+      ? 'attention'
+      : (
+          participantTotal > 0 &&
+          startTotal > 0
+        )
+        ? 'ready'
+        : 'partial';
+
+
+  return {
+
+    competition: {
+      id:
+        competition?.id || null,
+
+      name:
+        competition?.name ||
+        competition?.veranstaltung ||
+        '',
+
+      status:
+        competition?.status ||
+        'unknown'
+    },
+
+
+    participants: {
+      total:
+        participantTotal,
+
+      matched:
+        participantMatched,
+
+      missing:
+        participantMissing,
+
+      status:
+        participantStatus
+    },
+
+
+    starts: {
+      total:
+        startTotal,
+
+      withDate:
+        startWithDate,
+
+      withoutDate:
+        startWithoutDate,
+
+      withTime:
+        startWithTime,
+
+      withoutTime:
+        startWithoutTime,
+
+      withDiscipline:
+        startWithDiscipline,
+
+      withoutDiscipline:
+        startWithoutDiscipline,
+
+      withSequence:
+        startWithSequence,
+
+      status:
+        startStatus
+    },
+
+
+    results: {
+      total:
+        resultTotal,
+
+      status:
+        resultStatus
+    },
+
+
+    achievements: {
+      total:
+        achievementTotal,
+
+      status:
+        achievementStatus
+    },
+
+
+    outputs:
+      outputs,
+
+
+    actions:
+      actions,
+
+
+    overallStatus:
+      overallStatus
+  };
+}
+
+
+/*
+ * ============================================================
+ * VERANSTALTUNGS-QUALITAETSDATEN LADEN
+ * ============================================================
+ */
+
+
+async function competitionWorkspaceQualityLoad(
+  competitionId
+) {
+
+  if (!competitionId) {
+    throw new Error(
+      'Keine Veranstaltung ausgewählt.'
+    );
+  }
+
+
+  const client =
+    Backend?.client;
+
+  if (!client) {
+    throw new Error(
+      'Backend ist nicht verfügbar.'
+    );
+  }
+
+
+  /*
+   * Alle voneinander unabhängigen Daten parallel laden.
+   */
+  const [
+    competitionResult,
+    participantsResult,
+    entriesResult,
+    resultsResult,
+    achievementsResult
+  ] =
+    await Promise.all([
+
+      client
+        .from('competitions')
+        .select('*')
+        .eq(
+          'id',
+          competitionId
+        )
+        .maybeSingle(),
+
+
+      client
+        .from(
+          'competition_participants'
+        )
+        .select(
+          'id,competition_id,' +
+          'athlete_profile_id,status,' +
+          'created_at'
+        )
+        .eq(
+          'competition_id',
+          competitionId
+        ),
+
+
+      client
+        .from(
+          'competition_entries'
+        )
+        .select(
+          'id,competition_id,' +
+          'athlete_profile_id,' +
+          'discipline,round,' +
+          'start_date,starts_at,' +
+          'start_number,' +
+          'section_label,' +
+          'heat_label,lane_label,' +
+          'group_label,' +
+          'sequence_number,status,' +
+          'source_type,source_key'
+        )
+        .eq(
+          'competition_id',
+          competitionId
+        ),
+
+
+      client
+        .from(
+          'competition_results'
+        )
+        .select(
+          'id,competition_id,' +
+          'athlete_profile_id'
+        )
+        .eq(
+          'competition_id',
+          competitionId
+        ),
+
+
+      client
+        .from('achievements')
+        .select(
+          'id,competition_id,status'
+        )
+        .eq(
+          'competition_id',
+          competitionId
+        )
+        .is(
+          'deleted_at',
+          null
+        )
+    ]);
+
+
+  /*
+   * Veranstaltung selbst ist zwingend.
+   */
+  if (competitionResult.error) {
+    throw competitionResult.error;
+  }
+
+  if (!competitionResult.data) {
+    throw new Error(
+      'Veranstaltung wurde nicht gefunden.'
+    );
+  }
+
+
+  /*
+   * Weitere Abfragen dürfen nicht still scheitern.
+   * Sonst würde die Übersicht z.B. "0 Ergebnisse"
+   * anzeigen, obwohl lediglich die Abfrage fehlschlug.
+   */
+  const checks = [
+    {
+      name: 'Teilnehmende',
+      result: participantsResult
+    },
+    {
+      name: 'Starts',
+      result: entriesResult
+    },
+    {
+      name: 'Ergebnisse',
+      result: resultsResult
+    },
+    {
+      name: 'Meldungen',
+      result: achievementsResult
+    }
+  ];
+
+
+  for (const check of checks) {
+
+    if (check.result.error) {
+
+      console.error(
+        '[Workspace Quality] ' +
+        check.name +
+        ' konnten nicht geladen werden:',
+        check.result.error
+      );
+
+      throw new Error(
+        check.name +
+        ' konnten nicht geladen werden.'
+      );
+    }
+  }
+
+
+  const data = {
+
+    competition:
+      competitionResult.data,
+
+    participants:
+      participantsResult.data || [],
+
+    entries:
+      entriesResult.data || [],
+
+    results:
+      resultsResult.data || [],
+
+    achievements:
+      achievementsResult.data || []
+  };
+
+
+  const quality =
+    competitionWorkspaceQuality(
+      data
+    );
+
+
+  console.info(
+    '[Workspace Quality]',
+    {
+      competitionId:
+        competitionId,
+
+      participants:
+        quality.participants.total,
+
+      starts:
+        quality.starts.total,
+
+      results:
+        quality.results.total,
+
+      achievements:
+        quality.achievements.total,
+
+      status:
+        quality.overallStatus
+    }
+  );
+
+
+  return {
+    ...data,
+
+    quality:
+      quality
+  };
+}
