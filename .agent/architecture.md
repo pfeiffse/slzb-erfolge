@@ -64,7 +64,7 @@ app.js
 competitionWorkspaceQuality()
 competitionWorkspaceQualityLoad()
 competitionWorkspacePhase()
-competitionWorkspaceDashboardTestV3()
+competitionWorkspaceDashboardTest()
 competitionWorkspaceOpen()
 
 startsVerwaltungOeffnen()

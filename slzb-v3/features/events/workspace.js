@@ -348,15 +348,44 @@ async function zeigeZusammenfassungBildschirm() {
   }
 }
 
-async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
+async function ladeAthletenProfilNachId(profileId) {
+  if (!profileId) return null;
+
+  try {
+    const { data, error } = await Backend.client
+      .from('athleten_profile')
+      .select('*')
+      .eq('id', profileId)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data || null;
+  } catch (error) {
+    console.warn('[Workspace] Athletenprofil konnte nicht geladen werden:', error);
+    return null;
+  }
+}
+
+
+async function zeigeZusammenfassungsAusgaben(
+  athletName,
+  veranstaltungsId,
+  participantProfileId = ''
+) {
   const _wsListe = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
+  const requestedProfileId = String(participantProfileId || '');
+  const profile = requestedProfileId
+    ? await ladeAthletenProfilNachId(requestedProfileId)
+    : (await ladeAthletenProfile(athletName))?.[0] || null;
+  const profileId = requestedProfileId || String(profile?.id || '');
+
   // Meldungen werden ausschließlich über die stabile Veranstaltungs-ID geladen.
   const { data: alleMeldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,sport_id,event_date,achievement_participants(participant_role)')
+    .select('id,competition_id,title,placement,medal,result_text,sport_id,event_date,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null)
     .order('event_date', { ascending: false })
@@ -364,24 +393,14 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
 
   const alleMeldungenKombiniert = alleMeldungen || [];
 
-  // Filtere nach dem spezifischen Athleten
-  // Eine Meldung gehört zum Athleten wenn:
-  // 1. Sein Name in achievement_participants.participant_role vorkommt, ODER
-  // 2. Es eine Teamerfolg-Meldung ist wo er dabei ist
-  const athletVorname = athletName.split(' ')[0].toLowerCase();
-  const athletNachname = athletName.split(' ').slice(-1)[0].toLowerCase();
-
-  const meldungen = alleMeldungenKombiniert.filter(m => {
-    const beteiligte = (m.achievement_participants||[]).map(b => (b.participant_role||'').toLowerCase());
-    // Prüfe ob Athlet in Beteiligten vorkommt
-    return beteiligte.some(b => 
-      b.includes(athletVorname) || b.includes(athletNachname) ||
-      athletName.toLowerCase().split(' ').some(teil => b.includes(teil))
-    );
-  });
-
-  // Kein Namens-Fallback: ohne passende Zuordnung werden keine Meldungen übernommen.
-  const meldungenFinal = meldungen;
+  // Meldungen werden nur ueber eine stabile Teilnehmer-/Profil-ID zugeordnet.
+  const meldungenFinal = profileId
+    ? alleMeldungenKombiniert.filter(m =>
+        (m.achievement_participants || []).some(b =>
+          String(b.student_id || '') === profileId
+        )
+      )
+    : [];
 
   // Erfolge strukturiert aufbauen
   const erfolge = (meldungenFinal||[]).map(m => {
@@ -416,8 +435,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
   }
 
   // Profil für Bild laden (Fallback)
-  const profile = await ladeAthletenProfile(athletName);
-  const profil = profile[0] || null;
+  const profil = profile;
   if (alleBilder.length === 0 && profil?.bild_url) {
     alleBilder = [{ signedUrl: profil.bild_url }];
   }
@@ -520,7 +538,7 @@ async function zeigeZusammenfassungsAusgaben(athletName, veranstaltungsId) {
           <span style="font-size:1.3rem">🖥️</span><span style="font-size:.8rem">Bildschirm</span>
         </button>
         <button class="btn btn-primary" style="height:64px;flex-direction:column;gap:4px"
-          onclick="this.closest('.modal-overlay').remove();erstelleAthletenZusammenfassungPoster('${esc(athletName)}','${veranstaltungsId}')">
+          onclick="this.closest('.modal-overlay').remove();erstelleAthletenZusammenfassungPoster('${esc(athletName)}','${veranstaltungsId}','${esc(profileId)}')">
           <span style="font-size:1.3rem">🎬</span><span style="font-size:.8rem">Athleten-Vorstellung</span>
         </button>
       </div>
@@ -546,27 +564,43 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
   // Lade alle Meldungen dieser Veranstaltung aus Supabase
   const { data: meldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(participant_role)')
+    .select('id,competition_id,title,placement,medal,result_text,event_date,sport_id,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null)
     .order('event_date', { ascending: false });
   const uniqueMeldungen = meldungen || [];
 
   // Gruppiere nach Athlet
-  const athletenMap = {};
+  const athletenMap = new Map();
   for (const m of uniqueMeldungen) {
-    const beteiligte = (m.achievement_participants||[]).map(b => b.participant_role).filter(Boolean);
-    const athleten = beteiligte.length ? beteiligte : ['Unbekannt'];
-    for (const athlet of athleten) {
-      if (!athletenMap[athlet]) athletenMap[athlet] = [];
-      athletenMap[athlet].push(m);
+    const beteiligte = m.achievement_participants || [];
+    for (const beteiligter of beteiligte) {
+      const profileId = String(beteiligter.student_id || '');
+      const name = beteiligter.participant_role || 'Teilnehmende Person';
+      const key = profileId ? `profile:${profileId}` : `name:${name}`;
+      if (!athletenMap.has(key)) {
+        athletenMap.set(key, {
+          name,
+          profileId,
+          meldungen: []
+        });
+      }
+      athletenMap.get(key).meldungen.push(m);
     }
   }
 
   // Auch Athleten aus dem Workspace die keine Meldung haben
   for (const a of (v.athleten||[])) {
     const name = a.name || (a.vorname+' '+a.nachname).trim();
-    if (!athletenMap[name]) athletenMap[name] = [];
+    const profileId = String(a.athlete_profile_id || a.profile_id || '');
+    const key = profileId ? `profile:${profileId}` : `name:${name}`;
+    if (!athletenMap.has(key)) {
+      athletenMap.set(key, {
+        name,
+        profileId,
+        meldungen: []
+      });
+    }
   }
 
   const overlay = document.createElement('div');
@@ -586,13 +620,13 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
       <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
     </div>
     <div class="modal-body">
-      ${Object.keys(athletenMap).length === 0 ? '<p class="text-muted">Keine Meldungen für diese Veranstaltung gefunden.</p>' :
-        Object.entries(athletenMap).map(([athlet, meldungenList]) => `
+      ${athletenMap.size === 0 ? '<p class="text-muted">Keine Meldungen für diese Veranstaltung gefunden.</p>' :
+        [...athletenMap.values()].map(({name: athlet, profileId, meldungen: meldungenList}) => `
           <div style="border:1px solid var(--slzb-border);border-radius:10px;padding:14px;margin-bottom:12px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
               <div style="font-weight:700;font-size:.95rem">👤 ${esc(athlet)}</div>
               <div style="display:flex;gap:6px">
-                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" onclick=\"zeigeZusammenfassungsAusgaben(this.dataset.athlet,this.dataset.vid)\">
+                <button class=\"btn btn-outline btn-sm\" data-athlet=\"${esc(athlet)}\" data-vid=\"${veranstaltungsId}\" data-profile-id=\"${esc(profileId)}\" onclick=\"zeigeZusammenfassungsAusgaben(this.dataset.athlet,this.dataset.vid,this.dataset.profileId)\">
                   🖼️ Poster
                 </button>
               </div>
@@ -621,24 +655,34 @@ async function zeigeVeranstaltungsZusammenfassung(veranstaltungsId) {
 }
 
 // Erstellt ein Zusammenfassungs-Poster für einen Athleten einer Veranstaltung
-async function erstelleAthletenZusammenfassungPoster(athletName, veranstaltungsId) {
+async function erstelleAthletenZusammenfassungPoster(
+  athletName,
+  veranstaltungsId,
+  participantProfileId = ''
+) {
   const _wsListe2 = workspaceReadJsonArray('slzb_av_veranstaltungen');
   const v = _wsListe2.find(x => x.id === veranstaltungsId);
   if (!v) return;
 
-  // Lade Athleten-Profil für Bild
-  const profile = await ladeAthletenProfile(athletName);
-  const profil = profile[0] || null;
+  const requestedProfileId = String(participantProfileId || '');
+  const profil = requestedProfileId
+    ? await ladeAthletenProfilNachId(requestedProfileId)
+    : (await ladeAthletenProfile(athletName))?.[0] || null;
+  const profileId = requestedProfileId || String(profil?.id || '');
 
   // Lade Meldungen des Athleten
   const { data: meldungen } = await Backend.client
     .from('achievements')
-    .select('id,competition_id,title,placement,medal,result_text,sport_id')
+    .select('id,competition_id,title,placement,medal,result_text,sport_id,achievement_participants(student_id,participant_role)')
     .eq('competition_id', veranstaltungsId)
     .is('deleted_at', null);
 
   const erfolge = (meldungen||[])
-    .filter(m => m.title?.includes(athletName) || true)
+    .filter(m => profileId
+      ? (m.achievement_participants || []).some(b =>
+          String(b.student_id || '') === profileId
+        )
+      : false)
     .map(m => {
       const mi = {Gold:'🥇',Silber:'🥈',Bronze:'🥉'};
       return `${mi[m.medal]||''} ${m.placement ? m.placement+'. Platz' : ''} ${m.title||''}`.trim();
@@ -2480,7 +2524,7 @@ function competitionWorkspaceDashboardHtml(
 }
 
 
-async function competitionWorkspaceDashboardTest(
+async function competitionWorkspaceDashboardTestLegacy(
   competitionId
 ) {
   const data =
@@ -3127,7 +3171,7 @@ function competitionWorkspaceSelectBroadcastCompetition(
 }
 
 
-async function competitionWorkspaceOpen(
+async function competitionWorkspaceOpenLegacy(
   area,
   competitionId
 ) {
@@ -3592,7 +3636,7 @@ function competitionWorkspaceActionButtonHtml(
 }
 
 
-function competitionWorkspaceDashboardHtmlV3(
+function competitionWorkspaceDashboardHtmlCurrent(
   data
 ) {
   const q =
@@ -3910,7 +3954,7 @@ function competitionWorkspaceDashboardHtmlV3(
 }
 
 
-async function competitionWorkspaceDashboardTestV3(
+async function competitionWorkspaceDashboardTest(
   competitionId
 ) {
   const data =
@@ -3947,7 +3991,7 @@ async function competitionWorkspaceDashboardTestV3(
 
       <div class="modal-body">
 
-        ${competitionWorkspaceDashboardHtmlV3(
+        ${competitionWorkspaceDashboardHtmlCurrent(
           data
         )}
 
@@ -4251,13 +4295,6 @@ async function competitionWorkspaceOpenV2(
 
 
 /*
- * Bestehende Dashboard-Buttons auf Router V2 umleiten.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV2;
-
-
-/*
  * ============================================================
  * WORKSPACE NAVIGATION CONTEXT
  * ============================================================
@@ -4320,7 +4357,7 @@ async function competitionWorkspaceReturn() {
         overlay.remove()
     );
 
-  await competitionWorkspaceDashboardTestV3(
+  await competitionWorkspaceDashboardTest(
     context.competitionId
   );
 
@@ -4332,26 +4369,14 @@ async function competitionWorkspaceOpenV3(
   area,
   competitionId
 ) {
-
-  competitionWorkspaceContextSet(
-    competitionId
-  );
-
-  return await competitionWorkspaceOpenV2(
+  return await competitionWorkspaceOpen(
     area,
     competitionId
   );
 }
 
 
-/*
- * Dashboard benutzt ab jetzt Router V3.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV3;
-
-
-async function competitionWorkspaceOpenV4(
+async function competitionWorkspaceOpen(
   area,
   competitionId
 ) {
@@ -4501,10 +4526,24 @@ async function competitionWorkspaceOpenV4(
     area === 'output-schedule' ||
     area === 'output-results'
   ) {
-    return await competitionWorkspaceOpenV2(
-      area,
-      id
+    const broadcastAction =
+      area === 'output-team' ? 'team' :
+      area === 'output-starts' ? 'starts' :
+      area === 'output-schedule' ? 'day' :
+      area === 'output-results' ? 'results' :
+      null;
+
+    navigateTo(
+      'broadcast',
+      {
+        competitionId: id,
+        returnToCompetitionWorkspace: true,
+        ...(broadcastAction
+          ? { broadcastAction }
+          : {})
+      }
     );
+    return;
   }
 
 
@@ -4515,8 +4554,12 @@ async function competitionWorkspaceOpenV4(
 }
 
 
-/*
- * V4 wird ab jetzt vom Dashboard verwendet.
- */
-competitionWorkspaceOpen =
-  competitionWorkspaceOpenV4;
+// Legacy-Namen bleiben als Kompatibilitaets-Aliase auf dem kanonischen Pfad.
+competitionWorkspaceOpenV2 =
+  competitionWorkspaceOpen;
+competitionWorkspaceOpenV3 =
+  competitionWorkspaceOpen;
+competitionWorkspaceDashboardTestV3 =
+  competitionWorkspaceDashboardTest;
+competitionWorkspaceDashboardTestV2 =
+  competitionWorkspaceDashboardTest;
