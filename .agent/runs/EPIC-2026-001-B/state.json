@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2.1,
+  "task": "EPIC-2026-001-B",
+  "status": "PLANNED",
+  "taskStatus": "PLANNED",
+  "epicId": "EPIC-2026-001",
+  "epicStatus": "ARCHITECTURE",
+  "branch": null,
+  "lastCheckpoint": "epic-definition-created",
+  "repairCycle": 0,
+  "maxRepairCycles": 2,
+  "implementation": "pending",
+  "review": "pending",
+  "tests": "pending",
+  "remotePublished": false,
+  "humanReview": "pending",
+  "createdAt": "2026-12-12T13:46:05.065Z",
+  "updatedAt": "2026-12-12T13:46:05.092Z"
+}

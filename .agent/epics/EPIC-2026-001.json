@@ -1,0 +1,180 @@
+{
+  "id": "EPIC-2026-001",
+  "title": "Veranstaltungsarchitektur konsolidieren",
+  "goal": "Bekannte technische Schulden im Veranstaltungsbereich konsolidieren und Robustheit, Wartbarkeit und Testbarkeit erhöhen, ohne bestehende fachliche Workflows zu verlieren.",
+  "nonGoals": [
+    "Supabase-Schemaänderungen",
+    "Datenmigrationen",
+    "RLS- oder Auth-Änderungen",
+    "Produktive Datenmutation",
+    "Secrets",
+    "Force Push",
+    "Merge nach main"
+  ],
+  "acceptanceCriteria": [
+    "Broadcast-Navigation wird ohne feste setTimeout-Abhängigkeiten nach Navigation ausgeführt.",
+    "Lokale Veranstaltungsdaten werden bei ungueltigen, fehlenden oder nicht lesbaren localStorage-Werten fehlertolerant behandelt.",
+    "Der Veranstaltungs-Workspace verwendet nur den kanonischen V4-Router; historische Dashboard-Renderer und Router-Versionen werden nicht mehr als aktive Parallelarchitektur referenziert.",
+    "Meldungszuordnung fuer Veranstaltungen verwendet competition_id beziehungsweise result-bezogene stabile Beziehungen statt Titel-, Namens- oder true-Fallback-Matching.",
+    "Bestehende Teilnehmenden-, Start-, Ergebnis-, Meldungs- und Broadcast-Workflows bleiben erreichbar.",
+    "Der Task-Graph ist zyklen-, duplikat- und abhaengigkeitsfrei.",
+    "Alle integrierten Tasks sind reviewed, getestet, committed und auf Remote-Agent-Branches veröffentlicht."
+  ],
+  "tasks": [
+    {
+      "id": "EPIC-2026-001-A",
+      "title": "Broadcast-Navigation deterministisch machen",
+      "description": "Navigation und Auswahl einer Veranstaltung fuer Broadcast-Ausgaben ohne feste setTimeout-Abhaengigkeiten nach dem Seitenwechsel.",
+      "dependsOn": [],
+      "affectedAreas": [
+        "slzb-v3/features/events/workspace.js",
+        "slzb-v3/features/output/broadcast-studio.js",
+        "slzb-v3/app.js"
+      ],
+      "acceptanceCriteria": [
+        "Nach dem Broadcast-Seitenwechsel wird die competition_id deterministisch aus dem bestehenden Navigation-State oder Kontext gesetzt.",
+        "Keine der fuer diese Navigation zustaendigen setTimeout-Ketten wird fuer die Auswahl oder das Oeffnen einer Broadcast-Aktion verwendet.",
+        "Ein Rueckweg zum Veranstaltungs-Workspace bleibt erhalten."
+      ],
+      "parallelizationGroup": "foundation",
+      "safetyBoundaries": [
+        "Keine Supabase-Schema-, RLS-, Auth- oder produktive Datenänderungen",
+        "Bestehende Broadcast-Funktionen wiederverwenden",
+        "Keine parallele Broadcast-Architektur"
+      ],
+      "testRequirements": [
+        "node scripts/dev/verify.mjs",
+        "Gezielte Syntax- und Navigationstests",
+        "Relevanter Playwright-Smoke-Test"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "EPIC-2026-001-B",
+      "title": "Lokale Persistenz fehlertolerant machen",
+      "description": "Lesen und Schreiben der Veranstaltungs-Workspace-Lokaldaten gegen fehlende, korrupte oder nicht serialisierbare localStorage-Werte absichern.",
+      "dependsOn": [],
+      "affectedAreas": [
+        "slzb-v3/features/events/workspace.js",
+        "slzb-v3/features/submissions/event-summary.js",
+        "slzb-v3/features/athletes/profiles.js",
+        "slzb-v3/features/calendar/calendar-core.js"
+      ],
+      "acceptanceCriteria": [
+        "Fehlendes oder korruptes JSON liefert einen leeren, stabilen Array-Fallback.",
+        "Schreibfehler fuer localStorage werden abgefangen und werfen keinen ungehandelten Fehler.",
+        "Bestehende gespeicherte Veranstaltungen bleiben lesbar.",
+        "Keine Live-Daten werden geloescht oder migriert."
+      ],
+      "parallelizationGroup": "foundation",
+      "safetyBoundaries": [
+        "Keine Datenmigration",
+        "Keine Produktivdaten-Loeschung",
+        "Keine Supabase-Abfrageänderung ausserhalb des vorhandenen Fallback-Flusses"
+      ],
+      "testRequirements": [
+        "node scripts/dev/verify.mjs",
+        "Deterministische Unit-/Node-Pruefung fuer korruptes, leeres und gueltiges JSON",
+        "Relevanter Playwright-Smoke-Test"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "EPIC-2026-001-C",
+      "title": "Workspace-Kanonisierung und Meldungsrelation",
+      "description": "Historische aktive Dashboard-/Router-Versionen aus dem Workspace-Auslieferungsweg entfernen und Meldungszuordnung stabil ueber competition_id bzw. feste Ergebnisrelationen ausrichten.",
+      "dependsOn": [
+        "EPIC-2026-001-B"
+      ],
+      "affectedAreas": [
+        "slzb-v3/features/events/workspace.js",
+        "slzb-v3/features/events/competition-management.js"
+      ],
+      "acceptanceCriteria": [
+        "Der oeffentliche competitionWorkspaceOpen-Pfad ist eine einzige kanonische Implementierung.",
+        "Historische Dashboard-Renderer und Open-Router gelten nicht mehr als aktive Parallelarchitektur.",
+        "Die Meldungsfilterung verwendet competition_id und kennt keinen unbedingten true-Fallback.",
+        "Teilnehmende, Starts, Ergebnisse, Meldungen und Ausgaben bleiben ueber competition_id erreichbar.",
+        "Meldungen beeinflussen den sportlichen Vollstaendigkeitsstatus nicht."
+      ],
+      "parallelizationGroup": "workspace-consolidation",
+      "safetyBoundaries": [
+        "Keine Schema-, RLS-, Auth- oder Produktivdatenänderungen",
+        "Keine neue parallele Ersatzarchitektur",
+        "Bestehende funktionierende Workflows erhalten"
+      ],
+      "testRequirements": [
+        "node scripts/dev/verify.mjs",
+        "Gezielte statische Graph-/Relationstest-Pruefung",
+        "Relevante Playwright-Workflows manuell oder deterministisch"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "EPIC-2026-001-D",
+      "title": "Epic-Integration und Browser-Abnahme",
+      "description": "Alle grünen Task-Branches integrieren, Graph, deterministische Verifikation und sichere Playwright-Flows erneut ausführen.",
+      "dependsOn": [
+        "EPIC-2026-001-A",
+        "EPIC-2026-001-C"
+      ],
+      "affectedAreas": [
+        ".agent/epics",
+        ".agent/runs",
+        "tests/e2e",
+        "slzb-v3/features/events/workspace.js",
+        "slzb-v3/features/output/broadcast-studio.js"
+      ],
+      "acceptanceCriteria": [
+        "Epic-Integrationsbranch enthält ausschließlich grüne Task-Integrationen.",
+        "Task-Graph und node scripts/dev/verify.mjs bestehen.",
+        "Alle sicheren Playwright-E2E-Tests bestehen.",
+        "Run-States und Checkpoints sind vollständig veröffentlicht.",
+        "Epic endet nur EPIC_READY_FOR_HUMAN_REVIEW oder BLOCKED."
+      ],
+      "parallelizationGroup": "integration",
+      "safetyBoundaries": [
+        "Kein Merge nach main",
+        "Keine produktiven Datenzugriffe",
+        "Keine Human-Gate-Änderungen"
+      ],
+      "testRequirements": [
+        "node scripts/agent/task-graph.mjs .agent/epics/EPIC-2026-001.json --json",
+        "node scripts/dev/verify.mjs",
+        "npm run test:e2e"
+      ],
+      "status": "planned"
+    }
+  ],
+  "parallelizationGroups": [
+    {
+      "id": "foundation",
+      "taskIds": [
+        "EPIC-2026-001-A",
+        "EPIC-2026-001-B"
+      ]
+    },
+    {
+      "id": "workspace-consolidation",
+      "taskIds": [
+        "EPIC-2026-001-C"
+      ]
+    },
+    {
+      "id": "integration",
+      "taskIds": [
+        "EPIC-2026-001-D"
+      ]
+    }
+  ],
+  "integrationStatus": "pending",
+  "humanGate": {
+    "required": true,
+    "conditions": [
+      "Human Review vor Integration oder Merge",
+      "Keine Supabase-Schema-, RLS- oder Auth-Änderungen",
+      "Keine produktiven Datenänderungen",
+      "Kein Merge nach main"
+    ]
+  }
+}
