@@ -141,8 +141,8 @@ async function renderErgebnisErfassung() {
 
           <button
             class="btn btn-ghost"
-            onclick="navigateTo('dashboard')">
-            \u2190 Zur\u00fcck
+            onclick="${APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "navigateTo('dashboard')"}">
+            \u2190 ${APP.returnToCompetitionWorkspace ? 'Zur\u00fcck zur Veranstaltung' : 'Zur\u00fcck'}
           </button>
         </div>
 

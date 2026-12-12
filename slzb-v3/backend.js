@@ -590,10 +590,11 @@ const DB = {
   // Erfolg aktualisieren (Kerndaten bearbeiten)
   async aktualisiereErfolg(erfolgId, daten) {
     try {
-      // Wettbewerb auflösen
+      // Kontext-ID hat Vorrang; Namensauflösung ist nur ohne
+      // Veranstaltungs-Kontext ein Rückwärtskompatibilitätsweg.
       const wbName = daten.wettbewerbText || '';
       let competitionId = daten.wettbewerbId || null;
-      if (wbName) {
+      if (!competitionId && wbName) {
         competitionId = await this.getOderErstelleWettbewerb(wbName, daten.datum);
       }
 
@@ -656,7 +657,9 @@ const DB = {
 
     // competition_id: aus Supabase laden oder anlegen
     const wbName = e.wettbewerbText || SLZB_DB.getWettbewerb(e.wettbewerbId)?.name || '';
-    const competitionId = await this.getOderErstelleWettbewerb(wbName, e.datum);
+    const competitionId = e.wettbewerbId
+      ? e.wettbewerbId
+      : await this.getOderErstelleWettbewerb(wbName, e.datum);
 
     return {
       achievement_no:  e.erfolgNr,
