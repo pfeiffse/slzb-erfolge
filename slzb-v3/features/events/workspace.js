@@ -4308,3 +4308,268 @@ async function competitionWorkspaceOpenV2(
  */
 competitionWorkspaceOpen =
   competitionWorkspaceOpenV2;
+
+
+/*
+ * ============================================================
+ * WORKSPACE NAVIGATION CONTEXT
+ * ============================================================
+ */
+
+window._competitionWorkspaceContext =
+  window._competitionWorkspaceContext ||
+  {
+    competitionId: null,
+    active: false
+  };
+
+
+function competitionWorkspaceContextSet(
+  competitionId
+) {
+  window._competitionWorkspaceContext = {
+    competitionId:
+      String(
+        competitionId || ''
+      ),
+
+    active:
+      Boolean(
+        competitionId
+      )
+  };
+}
+
+
+function competitionWorkspaceContextClear() {
+  window._competitionWorkspaceContext = {
+    competitionId: null,
+    active: false
+  };
+}
+
+
+async function competitionWorkspaceReturn() {
+
+  const context =
+    window._competitionWorkspaceContext;
+
+  if (
+    !context?.active ||
+    !context.competitionId
+  ) {
+    return false;
+  }
+
+  /*
+   * Eventuell noch offenen Arbeitsdialog schließen.
+   */
+  document
+    .querySelectorAll(
+      '.modal-overlay'
+    )
+    .forEach(
+      overlay =>
+        overlay.remove()
+    );
+
+  await competitionWorkspaceDashboardTestV3(
+    context.competitionId
+  );
+
+  return true;
+}
+
+
+async function competitionWorkspaceOpenV3(
+  area,
+  competitionId
+) {
+
+  competitionWorkspaceContextSet(
+    competitionId
+  );
+
+  return await competitionWorkspaceOpenV2(
+    area,
+    competitionId
+  );
+}
+
+
+/*
+ * Dashboard benutzt ab jetzt Router V3.
+ */
+competitionWorkspaceOpen =
+  competitionWorkspaceOpenV3;
+
+
+async function competitionWorkspaceOpenV4(
+  area,
+  competitionId
+) {
+  competitionWorkspaceContextSet(
+    competitionId
+  );
+
+  const id =
+    String(
+      competitionId || ''
+    );
+
+  if (!id) {
+    toast(
+      'Keine Veranstaltung ausgewählt.',
+      'warning'
+    );
+    return;
+  }
+
+
+  const competition =
+    await competitionWorkspaceEnsureCompetition(
+      id
+    );
+
+  if (!competition) {
+    toast(
+      'Veranstaltung konnte nicht geladen werden.',
+      'warning'
+    );
+    return;
+  }
+
+
+  /*
+   * MODALE ARBEITSBEREICHE
+   *
+   * Workspace NICHT schließen.
+   * Der Arbeitsdialog wird darüber geöffnet.
+   */
+
+
+  if (
+    area === 'participants'
+  ) {
+    if (
+      typeof zeigeCompetitionDetail ===
+      'function'
+    ) {
+      zeigeCompetitionDetail(
+        id
+      );
+      return;
+    }
+  }
+
+
+  if (
+    area === 'starts'
+  ) {
+    if (
+      typeof startsVerwaltungOeffnen ===
+      'function'
+    ) {
+      await startsVerwaltungOeffnen(
+        id
+      );
+      return;
+    }
+  }
+
+
+  if (
+    area === 'result-import'
+  ) {
+    if (
+      typeof zeigeErgebnisImport ===
+      'function'
+    ) {
+      zeigeErgebnisImport(
+        id
+      );
+      return;
+    }
+  }
+
+
+  /*
+   * SEITENWECHSEL
+   *
+   * Diese Bereiche verlassen das Modal-System.
+   * Hier wird der Workspace geschlossen,
+   * der Veranstaltungskontext bleibt aber erhalten.
+   */
+
+
+  if (
+    area === 'result-new'
+  ) {
+    competitionWorkspaceCloseOverlay();
+
+    navigateTo(
+      'ergebnis-erfassen',
+      {
+        competitionId:
+          id,
+
+        returnToCompetitionWorkspace:
+          true
+      }
+    );
+
+    return;
+  }
+
+
+  if (
+    area === 'message-new'
+  ) {
+    competitionWorkspaceCloseOverlay();
+
+    navigateTo(
+      'neue-meldung',
+      {
+        competitionId:
+          id,
+
+        returnToCompetitionWorkspace:
+          true
+      }
+    );
+
+    return;
+  }
+
+
+  /*
+   * BROADCAST
+   *
+   * Bewusst weiterhin Seitenwechsel.
+   */
+  if (
+    area === 'outputs' ||
+    area === 'output-team' ||
+    area === 'output-starts' ||
+    area === 'output-schedule' ||
+    area === 'output-results'
+  ) {
+    return await competitionWorkspaceOpenV2(
+      area,
+      id
+    );
+  }
+
+
+  toast(
+    'Diese Aktion ist noch nicht verfügbar.',
+    'warning'
+  );
+}
+
+
+/*
+ * V4 wird ab jetzt vom Dashboard verwendet.
+ */
+competitionWorkspaceOpen =
+  competitionWorkspaceOpenV4;
