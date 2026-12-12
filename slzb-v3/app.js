@@ -703,7 +703,7 @@ function renderSidebar() {
     {
       page: 'rueckfragen',
       icon: '\u{1F4AC}',
-      label: 'R?ckfragen',
+      label: 'Rückfragen',
       badge: 'rueckfragen',
       roles: [
         'trainer',
@@ -739,7 +739,7 @@ function renderSidebar() {
     {
       page: 'redaktion',
       icon: '\u270E',
-      label: 'Redaktions?bersicht',
+      label: 'Redaktionsübersicht',
       badge: 'redaktion',
       roles: [
         'redaktion',
