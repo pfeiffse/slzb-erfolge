@@ -6,19 +6,22 @@
   "epicId": null,
   "epicStatus": "pending",
   "branch": "agent/STAGING-002-staging-e2e-foundation",
-  "lastCheckpoint": "blocked-review-approved-branch-published",
+  "lastCheckpoint": "blocked-schema-metadata-gap-02",
   "repairCycle": 1,
   "maxRepairCycles": 2,
   "implementation": "complete",
   "review": "approved",
-  "tests": "passed-with-auth-gates-blocked",
+  "tests": "verify-and-staging-safety-passed-schema-blocked",
   "remotePublished": true,
   "humanReview": "blocked",
   "blockers": [
-    "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md is absent from the checkout.",
-    "Existing repository migrations omit five workspace E2E relations; no schema was fabricated.",
-    "Authenticated E2E and fixture provisioning remain blocked pending authoritative schema sources and human staging provisioning."
+    "competition_entry_participants: exact PostgreSQL types and defaults (if any) for participant_role and position; created_by nullability; and the id default.",
+    "competition_entry_participants: exact RLS policy predicates; the approved metadata provides only a prose summary.",
+    "competition_entries: exact CHECK predicates for status, entry_type, and source_type.",
+    "competition_results: exact CHECK predicates for result_type, status, placement, medal, and event.",
+    "competition_result_participants: exact CHECK predicate for position.",
+    "competition_entry_participants: exact ON UPDATE actions for its foreign keys; competition_entries, competition_participants, competition_results, and competition_result_participants: exact ON DELETE and ON UPDATE actions."
   ],
   "createdAt": "2026-12-12T16:43:15.715Z",
-  "updatedAt": "2026-12-12T16:58:52.444Z"
+  "updatedAt": "2026-12-12T17:06:00.000Z"
 }

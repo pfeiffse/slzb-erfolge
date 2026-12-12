@@ -1,20 +1,32 @@
 # STAGING-002 handoff — BLOCKED
 
-The repository-side staging E2E foundation is implemented on
-`agent/STAGING-002-staging-e2e-foundation`. Independent review 02 is APPROVED.
-The branch is committed; publication status is recorded in `state.json`.
+The published STAGING-002 foundation and prior approved independent review
+remain intact. The STAGING-001 analysis is now available on `main`; all three
+human-approved metadata files are present on this branch. The analysis and
+metadata confirm these missing repository relations:
 
-The task cannot reach `READY_FOR_STAGING_HUMAN_PROVISIONING`: the requested
-`docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md` is absent, and existing
-repository migrations omit five metadata-confirmed workspace relations.
-No replacement schema was inferred or fabricated. Fixture provisioning and
-authenticated E2E therefore remain blocked until authoritative schema sources
-are added. Auth account/profile and staging secrets also remain human gates.
+- `competition_entries`
+- `competition_participants`
+- `competition_entry_participants`
+- `competition_results`
+- `competition_result_participants`
 
-`node scripts/dev/verify.mjs`, all staging safety selftests, changed-file
-syntax/JSON checks, and the public Playwright smoke passed. The six authenticated
-flows and auth setup were explicitly skipped because staging gates are absent.
+No schema artifact was created because the supplied metadata does not specify
+all exact production definitions required for a faithful migration. The exact
+missing metadata is:
 
-No Supabase project was linked or mutated; no remote SQL, Auth/profile
-provisioning, secret creation, fixture write, branch-protection change, or merge
-was performed.
+- `competition_entry_participants`: exact PostgreSQL types and defaults (if
+  any) for `participant_role` and `position`, `created_by` nullability, the
+  `id` default, and exact RLS policy predicates (the policy evidence is
+  prose-only).
+- CHECK predicates for `competition_entries` (`status`, `entry_type`,
+  `source_type`), `competition_results` (`result_type`, `status`, `placement`,
+  `medal`, `event`), and `competition_result_participants` (`position`).
+- Exact `ON UPDATE` actions for `competition_entry_participants` foreign keys;
+  exact `ON DELETE` and `ON UPDATE` actions for foreign keys in
+  `competition_entries`, `competition_participants`, `competition_results`,
+  and `competition_result_participants`.
+
+The branch remains **BLOCKED** pending only that structural metadata. No
+Supabase remote mutation, auth-account creation, secret setup, or merge to
+`main` was performed.

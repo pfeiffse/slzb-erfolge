@@ -29,17 +29,16 @@ achievement sequences and their distinct existing use:
 
 No sequence/default/function was changed. The schema check deliberately
 reports the workspace E2E schema as BLOCKED: current repository migrations do
-not define all metadata-confirmed workspace relations, including
-`competition_entries`, `competition_participants`,
-`competition_entry_participants`, `competition_results`, and
-`competition_result_participants`. The requested
-`docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md` is also absent from this
-checkout (including the inspected current branch tree). The approved Phase 1–3
-human-input metadata files are present, but are not substituted for the
-missing analysis or authoritative replay definitions. No migration/schema was
-fabricated from incomplete artifacts. Staging E2E and fixture application
-remain blocked until an authoritative schema replay source is supplied and
-approved.
+not define the metadata-confirmed relations `competition_entries`,
+`competition_participants`, `competition_entry_participants`,
+`competition_results`, and `competition_result_participants`. The completed
+STAGING-001 analysis is available on `main`, and the approved Phase 1–3
+metadata files are present. They do not, however, include exact
+`competition_entry_participants` types/defaults/nullability and RLS predicates,
+the listed CHECK expressions, or all foreign-key action semantics.
+No migration/schema was fabricated from incomplete artifacts. Staging E2E and
+fixture application remain blocked until those exact production metadata are
+available.
 
 The optional `--bundle` mode writes only existing migration source text to
 stdout. It does not invoke Supabase or connect to a database. Do not pipe this

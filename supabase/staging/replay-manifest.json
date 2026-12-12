@@ -11,7 +11,7 @@
     "supabase/migrations/20261210084500_competition_result_storage.sql"
   ],
   "workspaceE2e": {
-    "schemaStatus": "blocked-missing-authoritative-migrations",
+    "schemaStatus": "blocked-incomplete-authoritative-ddl-metadata",
     "requiredRelations": [
       "competitions",
       "sports",
@@ -26,7 +26,12 @@
       "achievement_participants"
     ],
     "knownMissingEvidence": [
-      "docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md"
+      "competition_entry_participants exact PostgreSQL types/defaults for participant_role and position; created_by nullability; and id default",
+      "competition_entry_participants exact RLS policy predicates",
+      "competition_entries CHECK predicates for status, entry_type, and source_type",
+      "competition_results CHECK predicates for result_type, status, placement, medal, and event",
+      "competition_result_participants CHECK predicate for position",
+      "competition_entry_participants ON UPDATE actions; competition_entries, competition_participants, competition_results, and competition_result_participants ON DELETE and ON UPDATE actions"
     ]
   },
   "safety": {
