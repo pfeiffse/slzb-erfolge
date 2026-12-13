@@ -1,0 +1,10 @@
+Source result ID	Source event ID	Ergebnisfamilie	Ergebnistyp	Disziplin	Runde	Datum	Beteiligte Namen	Beteiligtenrollen	Reihenfolge / Positionen	Reserve	Ergebnis-Rohtext	Rang	Status	Medaille	Teamname	Teilwerte / Komponenten	Entry ID	Kategorie	Quellklassifikation	Zusatz/Auszeichnung	Source System
+dcup-500-maria	dcup-500	time-speed	individual	500 m	Finale	2026-12-05	Maria Hübner	athlete	1	false		1	Gewertet	Gold			dcup-entry-500-maria	Junioren B			dcup-fixture
+dcup-500-nele	dcup-500	time-speed	individual	500 m	Finale	2026-12-05	Nele Pechstein	athlete	1	false		2	Gewertet	Silber			dcup-entry-500-nele	Junioren B			dcup-fixture
+dcup-500-helena	dcup-500	time-speed	individual	500 m	Finale	2026-12-05	Helena Unterdörfel	athlete	1	false		3	Gewertet	Bronze			dcup-entry-500-helena	Junioren B			dcup-fixture
+dcup-1500-maria	dcup-1500	time-speed	individual	1500 m	Finale	2026-12-05	Maria Hübner	athlete	1	false		1	Gewertet	Gold			dcup-entry-1500-maria	Juniorinnen			dcup-fixture
+dcup-3000-alexandra	dcup-3000	time-speed	individual	3000 m	Finale	2026-12-05	Alexandra Sauer	athlete	1	false		1	Gewertet	Gold			dcup-entry-3000-alexandra	Juniorinnen			dcup-fixture
+dcup-mixed-relay-junioren-ab	dcup-mixed-relay	team-relay	relay	Mixed Relay Junioren A/B	Finale	2026-12-05	Maria Hübner|Samuel Zschätzsch	relay_member|relay_member	1|2	false|false		2	Gewertet	keine	Mixed Relay Junioren A/B		dcup-entry-mixed-relay	Junioren A/B	Mixed	NJR Jun B	dcup-fixture
+dcup-1000-dns	dcup-1000	participation	individual	1000 m	Vorlauf	2026-12-05	Nele Pechstein	athlete	1	false			DNS				dcup-entry-1000-dns	Juniorinnen			dcup-fixture
+dcup-500-unknown	dcup-500	time-speed	individual	500 m	Finale	2026-12-05	Unbekannter Name	athlete	1	false		4	Gewertet				dcup-entry-500-unknown	Juniorinnen			dcup-fixture
+dcup-500-maria	dcup-500	time-speed	individual	500 m	Finale	2026-12-05	Maria Hübner	athlete	1	false		1	Gewertet	Gold			dcup-entry-500-maria	Junioren B			dcup-fixture
