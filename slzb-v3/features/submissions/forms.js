@@ -153,6 +153,8 @@ function zeigeMeldungsartAuswahl() {
   document.body.appendChild(overlay);
 }
 function renderMeldungsartAuswahl() {
+  const competition = (window._competitionsVerwaltung || [])
+    .find(c => String(c.id) === String(APP.competitionId));
   const sportArten = [
     {art:'Einzelerfolg',icon:'🏅',desc:'Ein Schüler, ein Wettbewerb, ein Ergebnis.'},
     {art:'Teamerfolg',icon:'🏆',desc:'Mehrere Schüler, Team/Mannschaft.'},
@@ -172,7 +174,7 @@ function renderMeldungsartAuswahl() {
     <div class="page-header">
       <div>
         <h1>Neue Meldung</h1>
-        ${APP.competitionId ? '<p class="text-muted">Veranstaltungskontext wird für diese Meldung erhalten.</p>' : ''}
+        ${APP.competitionId ? `<p class="text-muted">${competition?.name ? `<strong>Veranstaltung: ${esc(competition.name)}</strong><br>` : ''}Veranstaltungskontext wird für diese Meldung erhalten.</p>` : ''}
       </div>
       ${APP.returnToCompetitionWorkspace ? `
         <button class="btn btn-ghost btn-sm" onclick="competitionWorkspaceReturn()">← Zurück zur Veranstaltung</button>
