@@ -7,11 +7,21 @@
   "migrations": [
     "supabase/migrations/20261130154835_remote_schema.sql",
     "supabase/migrations/20261130163036_close_legacy_anon_access.sql",
+    "supabase/migrations/20261201090000_workspace_schema_replay.sql",
     "supabase/migrations/20261210081500_competition_result_media.sql",
     "supabase/migrations/20261210084500_competition_result_storage.sql"
   ],
+  "schemaEvidence": [
+    ".agent/human-input/STAGING-001-production-schema-metadata.md",
+    ".agent/human-input/STAGING-001-production-schema-metadata-phase2.md",
+    ".agent/human-input/STAGING-001-production-schema-metadata-phase3.md",
+    ".agent/human-input/STAGING-002-authoritative-workspace-schema.md",
+    ".agent/human-input/STAGING-002-schema-completion-final.md"
+  ],
   "workspaceE2e": {
-    "schemaStatus": "blocked-incomplete-authoritative-ddl-metadata",
+    "schemaStatus": "ready-from-human-approved-schema-evidence",
+    "schemaMigration": "supabase/migrations/20261201090000_workspace_schema_replay.sql",
+    "schemaMigrationSha256": "893443ea888c8acb86ecad0854e103ab5626755168f7de520dc21acbbcca15bb",
     "requiredRelations": [
       "competitions",
       "sports",
@@ -24,14 +34,6 @@
       "competition_result_participants",
       "achievements",
       "achievement_participants"
-    ],
-    "knownMissingEvidence": [
-      "competition_entry_participants exact PostgreSQL types/defaults for participant_role and position; created_by nullability; and id default",
-      "competition_entry_participants exact RLS policy predicates",
-      "competition_entries CHECK predicates for status, entry_type, and source_type",
-      "competition_results CHECK predicates for result_type, status, placement, medal, and event",
-      "competition_result_participants CHECK predicate for position",
-      "competition_entry_participants ON UPDATE actions; competition_entries, competition_participants, competition_results, and competition_result_participants ON DELETE and ON UPDATE actions"
     ]
   },
   "safety": {

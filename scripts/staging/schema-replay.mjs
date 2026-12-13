@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,19 +15,33 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
 export function inspectReplaySources() {
   const migrationTexts = [];
+  const migrationSources = new Map();
   const missingFiles = [];
+  const missingEvidence = manifest.schemaEvidence.filter(evidence => {
+    return !fs.existsSync(path.join(root, evidence));
+  });
 
   for (const migration of manifest.migrations) {
     const filePath = path.join(root, migration);
     if (!fs.existsSync(filePath)) {
       missingFiles.push(migration);
     } else {
-      migrationTexts.push(fs.readFileSync(filePath, "utf8"));
+      const source = fs.readFileSync(filePath, "utf8");
+      migrationTexts.push(source);
+      migrationSources.set(migration, source);
     }
   }
 
   const base = migrationTexts[0] || "";
   const allSources = migrationTexts.join("\n");
+  const schemaMigration = migrationSources.get(
+    manifest.workspaceE2e.schemaMigration
+  );
+  const schemaMigrationSha256 = schemaMigration
+    ? createHash("sha256").update(schemaMigration).digest("hex")
+    : null;
+  const schemaContractMatches =
+    schemaMigrationSha256 === manifest.workspaceE2e.schemaMigrationSha256;
   const missingRelations = manifest.workspaceE2e.requiredRelations
     .filter(relation => {
       const escaped = relation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -62,12 +77,18 @@ export function inspectReplaySources() {
 
   return {
     missingFiles,
+    schemaEvidence: manifest.schemaEvidence,
+    missingEvidence,
     missingRelations,
+    schemaMigrationSha256,
+    schemaContractMatches,
     sequenceChecks,
     sequenceSemanticsPreserved,
     ready:
       missingFiles.length === 0 &&
+      missingEvidence.length === 0 &&
       missingRelations.length === 0 &&
+      schemaContractMatches &&
       sequenceSemanticsPreserved
   };
 }
@@ -77,6 +98,26 @@ function printBundle() {
   if (result.missingFiles.length) {
     throw new Error(
       `Replay source files are missing: ${result.missingFiles.join(", ")}`
+    );
+  }
+  if (result.missingEvidence.length) {
+    throw new Error(
+      `Approved schema evidence files are missing: ${result.missingEvidence.join(", ")}`
+    );
+  }
+  if (!result.schemaContractMatches) {
+    throw new Error(
+      `Workspace schema baseline does not match its approved SHA-256 (expected ${manifest.workspaceE2e.schemaMigrationSha256}, got ${result.schemaMigrationSha256 || "missing"}).`
+    );
+  }
+  if (!result.sequenceSemanticsPreserved) {
+    throw new Error(
+      "Authoritative achievement sequence semantics changed or are absent."
+    );
+  }
+  if (result.missingRelations.length) {
+    throw new Error(
+      `Workspace E2E schema relations are missing: ${result.missingRelations.join(", ")}`
     );
   }
   for (const migration of manifest.migrations) {
@@ -105,6 +146,30 @@ function main() {
     return;
   }
 
+  if (result.missingEvidence.length) {
+    console.error(
+      `FAIL: approved schema evidence files are missing: ${result.missingEvidence.join(", ")}`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!result.schemaContractMatches) {
+    console.error(
+      `FAIL: workspace schema baseline does not match its approved SHA-256 (expected ${manifest.workspaceE2e.schemaMigrationSha256}, got ${result.schemaMigrationSha256 || "missing"}).`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (result.missingRelations.length) {
+    console.error(
+      `BLOCKED: workspace E2E schema definitions are absent for: ${result.missingRelations.join(", ")}`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   if (!result.sequenceSemanticsPreserved) {
     console.error(
       "FAIL: authoritative achievement sequence semantics changed or are absent."
@@ -114,18 +179,11 @@ function main() {
   }
 
   console.log(
-    `PASS: ${manifest.migrations.length} repository migration sources found; both achievement sequences and current semantics are preserved.`
+    `PASS: ${manifest.migrations.length} repository migration sources and ${result.schemaEvidence.length} approved schema evidence files found; both achievement sequences and current semantics are preserved.`
   );
-  if (result.missingRelations.length) {
-    console.log(
-      `BLOCKED: workspace E2E schema definitions are absent for: ${result.missingRelations.join(", ")}`
-    );
-    console.log(
-      "No schema was synthesized from metadata; staging schema replay is not ready."
-    );
-  } else {
-    console.log("PASS: workspace E2E relations are defined in the base migration.");
-  }
+  console.log(
+    `PASS: all ${manifest.workspaceE2e.requiredRelations.length} workspace E2E relations are present in the replay migrations.`
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

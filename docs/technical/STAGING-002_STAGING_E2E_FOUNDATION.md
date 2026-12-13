@@ -1,5 +1,7 @@
 # STAGING-002 – Staging E2E foundation
 
+**Current status: `READY_FOR_STAGING_HUMAN_PROVISIONING`**
+
 ## Safety boundary
 
 This task adds repository-side staging tooling only. No Supabase CLI link or
@@ -16,29 +18,30 @@ match, explicit human authorization, schema-readiness approval, and separate
 write/reset gates. Browser code uses only a staging anon key; no service-role
 credential is accepted or stored in Playwright state.
 
-## Schema replay status and blocker
+## Schema replay status
 
-`supabase/staging/replay-manifest.json` lists the repository's existing
-migration definitions in order. `node scripts/staging/schema-replay.mjs
---check` verifies that the dump retains both independently confirmed
+`supabase/staging/replay-manifest.json` lists the repository's migration
+definitions in order and all five versioned Human-approved STAGING-001/002
+schema evidence files. `node scripts/staging/schema-replay.mjs --check`
+verifies that these evidence files are present, that all required workspace
+relations are in the replay chain, and that the dump retains both independently confirmed
 achievement sequences and their distinct existing use:
 
 - `achievements.achievement_no` still defaults through
   `public.achievement_no_seq`.
 - `next_achievement_no()` still calls `nextval('erfolg_seq')`.
 
-No sequence/default/function was changed. The schema check deliberately
-reports the workspace E2E schema as BLOCKED: current repository migrations do
-not define the metadata-confirmed relations `competition_entries`,
-`competition_participants`, `competition_entry_participants`,
-`competition_results`, and `competition_result_participants`. The completed
-STAGING-001 analysis is available on `main`, and the approved Phase 1–3
-metadata files are present. They do not, however, include exact
-`competition_entry_participants` types/defaults/nullability and RLS predicates,
-the listed CHECK expressions, or all foreign-key action semantics.
-No migration/schema was fabricated from incomplete artifacts. Staging E2E and
-fixture application remain blocked until those exact production metadata are
-available.
+No achievement sequence/default/function was changed. The approved
+STAGING-001/002 evidence now supplies the exact schema contract for the five
+previously missing workspace relations. Migration
+`20261201090000_workspace_schema_replay.sql` reproduces their columns,
+constraints, foreign-key actions, RLS enablement and confirmed policies.
+The replay checker tracks the evidence paths as inputs instead of treating
+their absence from SQL migration files as missing production metadata.
+It pins the complete workspace migration SHA-256 so readiness fails on any
+schema-contract drift.
+Schema replay is locally ready; staging E2E and fixture writes still require
+their separate target, human-approval, account and fixture-readiness gates.
 
 The optional `--bundle` mode writes only existing migration source text to
 stdout. It does not invoke Supabase or connect to a database. Do not pipe this
@@ -60,11 +63,12 @@ node scripts/staging/schema-replay.mjs --check
 node scripts/staging/fixtures.mjs --check
 ```
 
-The seed/reset runner is intentionally blocked until schema replay is complete
-and a human separately sets all required target, approval, and write/reset
-environment gates. A direct database URL must use TLS and the exact
-`db.mvowwpuitmtnvqvbknhm.supabase.co` host. Neither seed nor reset was executed
-for this task. The runner is not called by CI.
+The seed/reset runner remains fail-closed unless a human separately sets all
+required target, approval, schema, and write/reset environment gates. The local
+schema replay is ready, but these human gates were not set. Direct database
+URLs must use TLS and the exact `db.mvowwpuitmtnvqvbknhm.supabase.co` host.
+Neither seed nor reset was executed for this task. The runner is not called by
+CI.
 
 ## Staging trainer account provisioning (manual, human-gated)
 
@@ -142,13 +146,13 @@ message form → back; workspace → broadcast → back.
 repository safety/schema/fixture checks and the public smoke first. The
 authenticated staging job is opt-in via a boolean dispatch input and uses
 secret names only. It does not seed/reset fixtures or run migrations. Do not
-enable this job until the missing authoritative schema replay is resolved,
-the dedicated staging trainer/profile and fixtures are provisioned, and CI
-secret/environment gates are approved.
+enable this job until the approved schema is provisioned in the designated
+staging project, the dedicated staging trainer/profile and fixtures are
+provisioned, and CI secret/environment gates are approved.
 
-## Missing approved input
+## Approved schema evidence
 
-`docs/technical/STAGING-001_SCHEMA_NEEDS_ANALYSIS.md` was requested for review
-but is not present in this checkout. Only the three
-`.agent/human-input/STAGING-001-production-schema-metadata*` files are
-available. This is recorded as a blocker rather than reconstructed.
+The replay manifest records the three STAGING-001 inputs and both
+STAGING-002 inputs as the authoritative structural evidence. The generated
+workspace migration is schema-only and does not authorize or perform any
+Supabase remote mutation.

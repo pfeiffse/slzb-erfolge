@@ -39,10 +39,7 @@ test("fixture writes fail closed without every target and human gate", () => {
   );
   env.STAGING_SCHEMA_READY = "1";
   env.STAGING_FIXTURE_WRITE = "I_UNDERSTAND_STAGING_MUTATION";
-  assert.match(
-    fixtureWriteBlockReason(env, "seed"),
-    /complete workspace E2E schema/
-  );
+  assert.equal(fixtureWriteBlockReason(env, "seed"), null);
   assert.match(
     fixtureWriteBlockReason(
       {
