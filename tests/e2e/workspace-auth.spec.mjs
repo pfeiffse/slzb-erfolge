@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+import {
+  assertWorkspaceReturned,
+  FIXTURE_COMPETITION_NAME,
+  openFixtureWorkspace,
+  openWorkspaceArea,
+  requireStagingGates
+} from "./staging-helpers.mjs";
+
+test("E2E-01 event opens the synthetic workspace", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openFixtureWorkspace(page, gates);
+  await expect(page.locator(".modal-overlay")).toContainText("Teilnehmende");
+  await expect(page.locator(".modal-overlay")).toContainText("Starts");
+  await expect(page.locator(".modal-overlay")).toContainText("Ergebnisse");
+  assertNoBrowserErrors();
+});
+
+test("E2E-02 workspace opens participants and returns", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openWorkspaceArea(page, "participants", gates);
+  await expect(page.locator(".modal-overlay")).toContainText(
+    "STAGING-002 Synthetic Athlete 01"
+  );
+  await assertWorkspaceReturned(page);
+  await expect(page.locator(".modal-overlay")).toContainText(
+    FIXTURE_COMPETITION_NAME
+  );
+  assertNoBrowserErrors();
+});
+
+test("E2E-03 workspace opens starts and returns", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openWorkspaceArea(page, "starts", gates);
+  await expect(page.locator("#start-management-overlay")).toBeVisible();
+  await expect(page.locator("#start-management-overlay")).toContainText(
+    FIXTURE_COMPETITION_NAME
+  );
+  await assertWorkspaceReturned(page);
+  assertNoBrowserErrors();
+});
+
+test("E2E-04 workspace opens result entry and returns", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openWorkspaceArea(page, "result-new", gates);
+  await expect(page.locator("#main-page")).toContainText(
+    FIXTURE_COMPETITION_NAME
+  );
+  await page.evaluate(() => window.competitionWorkspaceReturn());
+  await expect(page.locator(".modal-overlay")).toContainText(
+    "Veranstaltungsübersicht"
+  );
+  assertNoBrowserErrors();
+});
+
+test("E2E-05 workspace opens a linked message form and returns", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openWorkspaceArea(page, "message-new", gates);
+  await expect(page.locator("#main-page")).toContainText(
+    FIXTURE_COMPETITION_NAME
+  );
+  await page.evaluate(() => window.competitionWorkspaceReturn());
+  await expect(page.locator(".modal-overlay")).toContainText(
+    "Veranstaltungsübersicht"
+  );
+  assertNoBrowserErrors();
+});
+
+test("E2E-06 workspace opens broadcast and returns", async ({ page }) => {
+  const gates = requireStagingGates();
+  const assertNoBrowserErrors =
+    await openWorkspaceArea(page, "outputs", gates);
+  await expect(page.locator("#main-page")).toContainText(
+    "Zurück zur Veranstaltung"
+  );
+  await page.getByRole("button", {
+    name: "Zurück zur Veranstaltung"
+  }).click();
+  await expect(page.locator(".modal-overlay")).toContainText(
+    "Veranstaltungsübersicht"
+  );
+  assertNoBrowserErrors();
+});

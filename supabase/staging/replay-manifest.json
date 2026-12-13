@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "target": {
+    "url": "https://mvowwpuitmtnvqvbknhm.supabase.co",
+    "ref": "mvowwpuitmtnvqvbknhm"
+  },
+  "migrations": [
+    "supabase/migrations/20261130154835_remote_schema.sql",
+    "supabase/migrations/20261130163036_close_legacy_anon_access.sql",
+    "supabase/migrations/20261201090000_workspace_schema_replay.sql",
+    "supabase/migrations/20261210081500_competition_result_media.sql",
+    "supabase/migrations/20261210084500_competition_result_storage.sql"
+  ],
+  "schemaEvidence": [
+    ".agent/human-input/STAGING-001-production-schema-metadata.md",
+    ".agent/human-input/STAGING-001-production-schema-metadata-phase2.md",
+    ".agent/human-input/STAGING-001-production-schema-metadata-phase3.md",
+    ".agent/human-input/STAGING-002-authoritative-workspace-schema.md",
+    ".agent/human-input/STAGING-002-schema-completion-final.md"
+  ],
+  "workspaceE2e": {
+    "schemaStatus": "ready-from-human-approved-schema-evidence",
+    "schemaMigration": "supabase/migrations/20261201090000_workspace_schema_replay.sql",
+    "schemaMigrationSha256": "893443ea888c8acb86ecad0854e103ab5626755168f7de520dc21acbbcca15bb",
+    "requiredRelations": [
+      "competitions",
+      "sports",
+      "profiles",
+      "athleten_profile",
+      "competition_entries",
+      "competition_participants",
+      "competition_entry_participants",
+      "competition_results",
+      "competition_result_participants",
+      "achievements",
+      "achievement_participants"
+    ]
+  },
+  "safety": {
+    "bundleOnly": true,
+    "noSupabaseCliLinkOrPush": true,
+    "noRemoteSqlExecution": true,
+    "preserveAchievementNoSequence": "public.achievement_no_seq",
+    "preserveNextAchievementNoSequence": "public.erfolg_seq"
+  }
+}

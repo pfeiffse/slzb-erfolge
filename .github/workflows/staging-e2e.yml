@@ -1,0 +1,60 @@
+name: Staging E2E preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_authenticated_staging_e2e:
+        description: Explicitly run authenticated E2E against the approved staging target
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  repository-safety-and-public-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Validate repository-only safety checks
+        run: |
+          node scripts/dev/verify.mjs
+          node scripts/staging/target.mjs --self-test
+          node scripts/staging/schema-replay.mjs --check
+          node scripts/staging/fixtures.mjs --check
+      - run: npx playwright install --with-deps chromium
+      - name: Run public smoke before any authenticated browser flow
+        run: npm run test:e2e:public
+
+  authenticated-workspace-e2e:
+    if: inputs.enable_authenticated_staging_e2e
+    needs: repository-safety-and-public-smoke
+    runs-on: ubuntu-latest
+    environment: staging-e2e
+    env:
+      STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      STAGING_SUPABASE_REF: ${{ secrets.STAGING_SUPABASE_REF }}
+      STAGING_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+      STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
+      STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
+      STAGING_E2E_APPROVED: ${{ secrets.STAGING_E2E_APPROVED }}
+      STAGING_SCHEMA_READY: ${{ secrets.STAGING_SCHEMA_READY }}
+      STAGING_FIXTURES_READY: ${{ secrets.STAGING_FIXTURES_READY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Reconfirm exact staging target
+        run: node scripts/staging/target.mjs --env-or-skip
+      - run: npx playwright install --with-deps chromium
+      - name: Run six authenticated workspace flows after public smoke
+        run: npm run test:e2e:staging
