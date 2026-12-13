@@ -21,11 +21,24 @@ test("E2E-02 workspace opens participants and returns", async ({ page }) => {
   const gates = requireStagingGates();
   const assertNoBrowserErrors =
     await openWorkspaceArea(page, "participants", gates);
-  await expect(page.locator(".modal-overlay")).toContainText(
+  const participantsOverlay = page
+    .locator(".modal-overlay")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "Teilnehmer",
+        exact: true
+      })
+    });
+  await expect(participantsOverlay).toBeVisible();
+  await expect(participantsOverlay).toContainText(
     "STAGING-002 Synthetic Athlete 01"
   );
   await assertWorkspaceReturned(page);
-  await expect(page.locator(".modal-overlay")).toContainText(
+  await expect(
+    page.locator(".modal-overlay").filter({
+      has: page.locator("[data-close-dashboard]")
+    })
+  ).toContainText(
     FIXTURE_COMPETITION_NAME
   );
   assertNoBrowserErrors();
@@ -61,13 +74,16 @@ test("E2E-05 workspace opens a linked message form and returns", async ({ page }
   const gates = requireStagingGates();
   const assertNoBrowserErrors =
     await openWorkspaceArea(page, "message-new", gates);
-  await expect(page.locator("#main-page")).toContainText(
-    FIXTURE_COMPETITION_NAME
+  const messagePage = page.locator("#main-page");
+  await expect(messagePage).toContainText("Neue Meldung");
+  await expect(messagePage).toContainText(
+    "Veranstaltungskontext wird für diese Meldung erhalten."
   );
-  await page.evaluate(() => window.competitionWorkspaceReturn());
-  await expect(page.locator(".modal-overlay")).toContainText(
-    "Veranstaltungsübersicht"
+  await expect(messagePage).toContainText(
+    "← Zurück zur Veranstaltung"
   );
+  await expect(messagePage).toContainText(FIXTURE_COMPETITION_NAME);
+  await assertWorkspaceReturned(page);
   assertNoBrowserErrors();
 });
 

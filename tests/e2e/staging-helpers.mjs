@@ -170,12 +170,16 @@ export async function openWorkspaceArea(page, area, gates) {
 export async function assertWorkspaceReturned(page) {
   await page.evaluate(() => window.competitionWorkspaceReturn());
   await expect(
-    page.locator(".modal-overlay h3", {
-      hasText: "Veranstaltungsübersicht"
+    page.locator(".modal-overlay").filter({
+      has: page.getByRole("heading", {
+        name: /Veranstaltungsübersicht/
+      })
     })
   ).toBeVisible();
   await expect(
-    page.locator(".modal-overlay")
+    page.locator(".modal-overlay").filter({
+      has: page.locator("[data-close-dashboard]")
+    })
   ).toContainText(FIXTURE_COMPETITION_NAME);
 }
 
