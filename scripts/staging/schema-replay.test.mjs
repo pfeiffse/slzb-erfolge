@@ -1,6 +1,90 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { inspectReplaySources } from "./schema-replay.mjs";
+import {
+  canonicalSqlSha256,
+  inspectReplaySources
+} from "./schema-replay.mjs";
+
+function inspectSqlReplay(schemaSql, approvedSchemaSql = schemaSql) {
+  const repositoryRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), "staging-schema-replay-")
+  );
+  const schemaMigration = "supabase/migrations/workspace.sql";
+  const replayManifest = {
+    migrations: ["supabase/migrations/base.sql", schemaMigration],
+    schemaEvidence: [],
+    workspaceE2e: {
+      schemaMigration,
+      schemaMigrationSha256: canonicalSqlSha256(approvedSchemaSql),
+      requiredRelations: ["example"]
+    }
+  };
+  const baseSql = `
+CREATE SEQUENCE IF NOT EXISTS "public"."achievement_no_seq";
+CREATE SEQUENCE IF NOT EXISTS "public"."erfolg_seq";
+CREATE TABLE IF NOT EXISTS "public"."achievements" (
+  "achievement_no" "text" DEFAULT "public"."achievement_no_seq"
+);
+CREATE OR REPLACE FUNCTION "public"."next_achievement_no"() RETURNS "text" AS $$
+  SELECT nextval('erfolg_seq');
+$$;
+`;
+
+  try {
+    fs.mkdirSync(path.join(repositoryRoot, "supabase/migrations"), {
+      recursive: true
+    });
+    fs.writeFileSync(
+      path.join(repositoryRoot, replayManifest.migrations[0]),
+      baseSql
+    );
+    fs.writeFileSync(path.join(repositoryRoot, schemaMigration), schemaSql);
+    return inspectReplaySources({ repositoryRoot, replayManifest });
+  } finally {
+    fs.rmSync(repositoryRoot, { recursive: true, force: true });
+  }
+}
+
+test("replay accepts identical SQL with LF, CRLF, and CR line endings", () => {
+  const lf = 'CREATE TABLE "public"."example" (\n  id integer\n);\n';
+
+  for (const source of [lf, lf.replace(/\n/g, "\r\n"), lf.replace(/\n/g, "\r")]) {
+    const result = inspectSqlReplay(source, lf);
+    assert.equal(result.schemaContractMatches, true);
+    assert.equal(result.ready, true);
+  }
+});
+
+test("replay fails closed when SQL content changes", () => {
+  const approved = 'CREATE TABLE "public"."example" (\n  id integer\n);\n';
+  const changed = 'CREATE TABLE "public"."example" (\n  id bigint\n);\n';
+  const result = inspectSqlReplay(changed, approved);
+
+  assert.equal(result.schemaContractMatches, false);
+  assert.equal(result.ready, false);
+});
+
+test("replay check fails when a migration is missing", () => {
+  const migration = "supabase/migrations/missing.sql";
+  const result = inspectReplaySources({
+    repositoryRoot: "/nonexistent-staging-replay-test-root",
+    replayManifest: {
+      migrations: [migration],
+      schemaEvidence: [],
+      workspaceE2e: {
+        schemaMigration: migration,
+        schemaMigrationSha256: "unused",
+        requiredRelations: []
+      }
+    }
+  });
+
+  assert.deepEqual(result.missingFiles, [migration]);
+  assert.equal(result.ready, false);
+});
 
 test("replay sources preserve both achievement sequences and their distinct use", () => {
   const result = inspectReplaySources();

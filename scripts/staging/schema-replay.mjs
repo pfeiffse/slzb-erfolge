@@ -13,16 +13,24 @@ const manifestPath = path.join(
 );
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
-export function inspectReplaySources() {
+export function canonicalSqlSha256(source) {
+  const canonicalSource = source.replace(/\r\n?/g, "\n");
+  return createHash("sha256").update(canonicalSource).digest("hex");
+}
+
+export function inspectReplaySources({
+  repositoryRoot = root,
+  replayManifest = manifest
+} = {}) {
   const migrationTexts = [];
   const migrationSources = new Map();
   const missingFiles = [];
-  const missingEvidence = manifest.schemaEvidence.filter(evidence => {
-    return !fs.existsSync(path.join(root, evidence));
+  const missingEvidence = replayManifest.schemaEvidence.filter(evidence => {
+    return !fs.existsSync(path.join(repositoryRoot, evidence));
   });
 
-  for (const migration of manifest.migrations) {
-    const filePath = path.join(root, migration);
+  for (const migration of replayManifest.migrations) {
+    const filePath = path.join(repositoryRoot, migration);
     if (!fs.existsSync(filePath)) {
       missingFiles.push(migration);
     } else {
@@ -35,14 +43,14 @@ export function inspectReplaySources() {
   const base = migrationTexts[0] || "";
   const allSources = migrationTexts.join("\n");
   const schemaMigration = migrationSources.get(
-    manifest.workspaceE2e.schemaMigration
+    replayManifest.workspaceE2e.schemaMigration
   );
   const schemaMigrationSha256 = schemaMigration
-    ? createHash("sha256").update(schemaMigration).digest("hex")
+    ? canonicalSqlSha256(schemaMigration)
     : null;
   const schemaContractMatches =
-    schemaMigrationSha256 === manifest.workspaceE2e.schemaMigrationSha256;
-  const missingRelations = manifest.workspaceE2e.requiredRelations
+    schemaMigrationSha256 === replayManifest.workspaceE2e.schemaMigrationSha256;
+  const missingRelations = replayManifest.workspaceE2e.requiredRelations
     .filter(relation => {
       const escaped = relation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       return !new RegExp(

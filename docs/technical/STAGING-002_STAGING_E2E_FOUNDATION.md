@@ -38,8 +38,10 @@ previously missing workspace relations. Migration
 constraints, foreign-key actions, RLS enablement and confirmed policies.
 The replay checker tracks the evidence paths as inputs instead of treating
 their absence from SQL migration files as missing production metadata.
-It pins the complete workspace migration SHA-256 so readiness fails on any
-schema-contract drift.
+It pins the complete workspace migration SHA-256 over canonical SQL text:
+CRLF and CR line endings are normalized to LF before hashing, while SQL
+content, spacing, comments and ordering remain significant. Readiness therefore
+fails on any schema-contract drift independent of the checkout's line endings.
 Schema replay is locally ready; staging E2E and fixture writes still require
 their separate target, human-approval, account and fixture-readiness gates.
 
