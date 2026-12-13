@@ -150,25 +150,21 @@ export async function openWorkspaceArea(page, area, gates) {
   const assertNoBrowserErrors =
     await openFixtureWorkspace(page, gates);
   const actionButtons = {
+    participants: "Teilnehmende verwalten",
+    starts: "Starts verwalten",
+    "result-new": "Ergebnis erfassen",
     "message-new": "Meldung erstellen",
     outputs: "Ausgaben öffnen"
   };
-  if (actionButtons[area]) {
-    await page.getByRole("button", {
-      name: actionButtons[area]
-    }).click();
-  } else {
-    await page.evaluate(
-      ([requestedArea, competitionId]) =>
-        window.competitionWorkspaceOpen(requestedArea, competitionId),
-      [area, FIXTURE_COMPETITION_ID]
-    );
-  }
+  if (!actionButtons[area]) throw new Error(`Unknown workspace area: ${area}`);
+  await page.getByRole("button", {
+    name: actionButtons[area],
+    exact: true
+  }).click();
   return assertNoBrowserErrors;
 }
 
 export async function assertWorkspaceReturned(page) {
-  await page.evaluate(() => window.competitionWorkspaceReturn());
   await expect(
     page.locator(".modal-overlay").filter({
       has: page.getByRole("heading", {

@@ -99,6 +99,14 @@ test("canonical workspace dashboard renders with all direct helpers defined", ()
   assert.match(html, /Wettkampf/);
   assert.match(html, /Medien &amp; Meldungen/);
   assert.match(html, /competitionWorkspaceOpen\('message-new','event-1'\)/);
+  for (const [area, label] of [
+    ["participants", "Teilnehmende verwalten"],
+    ["starts", "Starts verwalten"],
+    ["result-new", "Ergebnis erfassen"]
+  ]) {
+    assert.match(html, new RegExp(`competitionWorkspaceOpen\\('${area}','event-1'\\)`));
+    assert.ok(html.includes(label));
+  }
 });
 
 test("broadcast actions close the workspace overlay before navigating", async () => {

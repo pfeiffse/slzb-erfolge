@@ -1647,6 +1647,12 @@ async function startImportFileRead(
 
 
 async function startImportSave() {
+  toast(
+    'Startimport ist bis zu einem atomaren Serverpfad vorübergehend gesperrt.',
+    'warning'
+  );
+  return;
+
   const competition =
     startImportCompetition();
 
@@ -2011,6 +2017,12 @@ async function startImportSave() {
 
 
 function startImportOeffnen() {
+  toast(
+    'Startimport ist bis zu einem atomaren Serverpfad vorübergehend gesperrt.',
+    'warning'
+  );
+  return;
+
   const competition =
     startImportCompetition();
 

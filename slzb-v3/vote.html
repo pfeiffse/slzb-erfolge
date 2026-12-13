@@ -236,7 +236,8 @@ function starteRealtime(kampagneId) {
     .channel('voting-live-' + kampagneId)
     .on('postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'voting_votes',
-        filter: `campaign_id=eq.${kampagneId}` },
+        filter: `campaign_id=eq.${kampagneId}`,
+        select: ['campaign_id', 'candidate_id'] },
       () => aktualisiereErgebnis(kampagneId)
     )
     .subscribe();
@@ -294,6 +295,12 @@ function getVoterToken() {
   return t;
 }
 
+function getVotedCandidate(campaignId) {
+  const candidateId = localStorage.getItem(`slzb_voted_campaign_${campaignId}`);
+  if (!candidateId) return null;
+  return { candidate_id: candidateId === 'already-voted' ? null : candidateId };
+}
+
 // ── Kampagnen-ID aus URL ──────────────────────────────────────
 function getKampagneId() {
   const params = new URLSearchParams(window.location.search);
@@ -303,7 +310,6 @@ function getKampagneId() {
 // ── Hauptlogik ────────────────────────────────────────────────
 async function ladeAbstimmung() {
   const app = document.getElementById('app');
-  const voterToken = getVoterToken();
   let kampagneId = getKampagneId();
 
   try {
@@ -341,9 +347,7 @@ async function ladeAbstimmung() {
     const { data: kandidaten } = await db.from('voting_candidates')
       .select('*').eq('campaign_id', kampagneId).order('reihenfolge');
 
-    // Meine Stimme prüfen
-    const { data: meineStimme } = await db.from('voting_votes')
-      .select('candidate_id').eq('campaign_id', kampagneId).eq('voter_token', voterToken).maybeSingle();
+    const meineStimme = getVotedCandidate(kampagneId);
 
     // Stimmen zählen
     const { data: alleStimmen } = await db.from('voting_votes')
@@ -464,12 +468,23 @@ window.abstimmen = async function abstimmen(kandidatId, kampagneId) {
 
     if (error) {
       if (error.code === '23505') {
+        try {
+          localStorage.setItem(`slzb_voted_campaign_${kampagneId}`, 'already-voted');
+        } catch (storageError) {
+          console.warn('[Voting] Lokale Bestätigung nicht gespeichert:', storageError);
+        }
         zeigeMeldung('Du hast bereits abgestimmt!', 'warning');
       } else {
         throw new Error(error.message);
       }
       await ladeAbstimmung();
       return;
+    }
+
+    try {
+      localStorage.setItem(`slzb_voted_campaign_${kampagneId}`, kandidatId);
+    } catch (storageError) {
+      console.warn('[Voting] Stimme gespeichert, lokale Bestätigung nicht gespeichert:', storageError);
     }
 
     // Erfolg-Animation

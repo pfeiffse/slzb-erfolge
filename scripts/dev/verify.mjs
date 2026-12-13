@@ -138,6 +138,8 @@ run(
   [
     "--test",
     "scripts/agent/task-graph.test.mjs",
+    "scripts/dev/start-management-safety.test.mjs",
+    "scripts/dev/prod003-release-blockers.test.mjs",
     "scripts/dev/workspace-storage.test.mjs",
     "scripts/dev/workspace-dashboard.test.mjs",
     "scripts/staging/target.test.mjs",
