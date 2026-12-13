@@ -88,12 +88,12 @@ async function zeigeVotingAbstimmung(kampagneId) {
     const { data: kandidaten } = await Backend.client.from('voting_candidates')
       .select('*').eq('campaign_id', kampagneId).order('reihenfolge');
     const { count: gesamtStimmen } = await Backend.client.from('voting_votes')
-      .select('*', { count: 'exact', head: true }).eq('campaign_id', kampagneId);
+      .select('candidate_id', { count: 'exact', head: true }).eq('campaign_id', kampagneId);
 
-    // Prüfe ob bereits abgestimmt
-    const voterToken = getVoterToken();
-    const { data: meineStimme } = await Backend.client.from('voting_votes')
-      .select('candidate_id').eq('campaign_id', kampagneId).eq('voter_token', voterToken).maybeSingle();
+    const gespeicherteWahl = localStorage.getItem(`slzb_voted_campaign_${kampagneId}`);
+    const meineStimme = gespeicherteWahl
+      ? { candidate_id: gespeicherteWahl }
+      : null;
 
     const istBeendet = k.status === 'beendet' || (k.end_at && new Date(k.end_at) < new Date());
     const zeigeErgebnis = istBeendet || k.ergebnis_sichtbar || meineStimme;
@@ -197,6 +197,11 @@ async function abstimmen(kampagneId, kandidatId) {
       if (error.code === '23505') { toast('Du hast bereits abgestimmt!', 'warning'); }
       else throw new Error(error.message);
       return;
+    }
+    try {
+      localStorage.setItem(`slzb_voted_campaign_${kampagneId}`, kandidatId);
+    } catch (storageError) {
+      console.warn('[Voting] Stimme gespeichert, lokale Bestätigung nicht gespeichert:', storageError);
     }
     toast('✅ Stimme abgegeben! Danke für deine Teilnahme.', 'success');
     // Modal neu laden mit Ergebnis

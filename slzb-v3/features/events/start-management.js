@@ -7,7 +7,8 @@ window._startManagementState = {
   profiles: [],
   participants: [],
   filter: 'all',
-  editingEntryId: null
+  editingEntryId: null,
+  editingEntryVersion: null
 };
 
 
@@ -995,17 +996,17 @@ async function startsVerwaltungOeffnen(
             type="button"
             class="btn btn-outline"
             id="start-management-import"
-            onclick="startImportOeffnen()">
-            Importieren
+            disabled
+            title="Startimport ist bis zu einem atomaren Serverpfad vorübergehend gesperrt.">
+            Importieren (derzeit gesperrt)
           </button>
 
           <button
             type="button"
             class="btn btn-primary"
-            onclick="
-              startManagementFormOeffnen()
-            ">
-            + Start
+            disabled
+            title="Neue Starts können derzeit nicht sicher gespeichert werden.">
+            + Start (derzeit nicht verfügbar)
           </button>
         </div>
       </div>
@@ -1045,80 +1046,11 @@ async function startsVerwaltungOeffnen(
 }
 
 
-function startManagementAuswahlHtml(
-  selectedIds
-) {
-  const selected =
-    new Set(
-      (selectedIds || [])
-        .map(String)
-    );
-
-  const participants =
-    window._startManagementState
-      .participants;
-
-  const profiles =
-    participants.length
-      ? participants.map(item =>
-          item.profile
-        )
-      : window._startManagementState
-          .profiles;
-
-  return profiles
-    .map(profile => `
-      <label
-        style="
-          display:flex;
-          align-items:center;
-          gap:8px;
-          padding:7px 9px;
-          border-bottom:
-            1px solid var(--slzb-border)">
-
-        <input
-          type="checkbox"
-          name="start-participant"
-          value="${startManagementEsc(
-            profile.id
-          )}"
-          ${selected.has(
-              String(profile.id)
-            )
-              ? 'checked'
-              : ''
-          }>
-
-        <span>
-          <strong>
-            ${startManagementEsc(
-              profile.name
-            )}
-          </strong>
-
-          <span
-            class="text-xs text-muted">
-            ${profile.klasse
-              ? ' · ' +
-                startManagementEsc(
-                  profile.klasse
-                )
-              : ''
-            }
-
-            ${profile.kader
-              ? ' · ' +
-                startManagementEsc(
-                  profile.kader
-                )
-              : ''
-            }
-          </span>
-        </span>
-      </label>
-    `)
-    .join('');
+function startManagementVersionGueltig(version) {
+  return typeof version === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/i.test(version) &&
+    Number.isFinite(Date.parse(version)) &&
+    Date.parse(version) < 8640000000000000;
 }
 
 
@@ -1135,31 +1067,22 @@ function startManagementFormOeffnen(
           )
       : null;
 
-  window._startManagementState
-    .editingEntryId =
-      entry?.id || null;
-
-  const dateInfo =
-    startManagementDatumZeit(
-      entry?.starts_at
-    );
-
-  const selectedIds =
-    (
-      entry?.entry_participants || []
-    )
-      .map(item =>
-        item.athlete_profile_id
-      );
-
-  if (
-    !selectedIds.length &&
-    entry?.athlete_profile_id
-  ) {
-    selectedIds.push(
-      entry.athlete_profile_id
-    );
+  if (!entry) {
+    toast('Neue Starts können derzeit nicht sicher gespeichert werden.', 'danger');
+    return;
   }
+
+  window._startManagementState.editingEntryId = entry.id;
+  window._startManagementState.editingEntryVersion = entry.updated_at;
+
+  const dateInfo = startManagementDatumZeit(entry.starts_at);
+  const names = (entry.entry_participants || []).map(
+    item => item.profile?.name || 'Profil nicht verfügbar'
+  );
+  if (!names.length && entry.athlete_profile_id) {
+    names.push(entry.profile?.name || 'Profil nicht verfügbar');
+  }
+  const validVersion = startManagementVersionGueltig(entry.updated_at);
 
   document.getElementById(
     'start-form-overlay'
@@ -1195,10 +1118,7 @@ function startManagementFormOeffnen(
   modal.innerHTML = `
     <div class="modal-header">
       <h2>
-        ${entry
-          ? 'Start bearbeiten'
-          : 'Start hinzufügen'
-        }
+        Start bearbeiten
       </h2>
 
       <button
@@ -1212,72 +1132,18 @@ function startManagementFormOeffnen(
     <form id="start-management-form">
       <div class="modal-body">
 
-        <div
-          class="form-group">
-          <label for="start-entry-type">
-            Startart
-          </label>
-
-          <select
-            id="start-entry-type"
-            class="form-control">
-
-            ${[
-              ['individual', 'Einzelstart'],
-              ['relay', 'Staffel'],
-              ['team', 'Team'],
-              ['pair', 'Paar/Doppel'],
-              ['double', 'Doppel'],
-              ['boat', 'Boot'],
-              ['other', 'Sonstiger Start']
-            ].map(([value, label]) => `
-              <option
-                value="${value}"
-                ${(
-                    entry?.entry_type ||
-                    'individual'
-                  ) === value
-                    ? 'selected'
-                    : ''
-                }>
-                ${label}
-              </option>
-            `).join('')}
-          </select>
-        </div>
+        <p role="status" class="text-muted">
+          Startart und Personenzuordnung können derzeit nicht geändert werden. Andere Startdaten bleiben bearbeitbar.
+          ${validVersion ? '' : 'Speichern ist nicht möglich: Versionsstand fehlt. Bitte neu laden.'}
+        </p>
 
         <div class="form-group">
-          <label>
-            Person oder Teammitglieder *
-          </label>
-
-          <input
-            type="search"
-            id="start-participant-search"
-            class="form-control"
-            placeholder="Person suchen …"
-            style="margin-bottom:7px">
-
-          <div
-            id="start-participant-list"
-            style="
-              max-height:220px;
-              overflow:auto;
-              border:
-                1px solid var(--slzb-border);
-              border-radius:8px">
-
-            ${startManagementAuswahlHtml(
-              selectedIds
-            )}
-          </div>
-
-          <div
-            class="form-hint">
-            Bei Einzelstarts eine Person,
-            bei Staffel- und Teamstarts
-            mehrere Personen auswählen.
-          </div>
+          <strong>Startart:</strong>
+          ${startManagementEsc(startManagementEntryTypeLabel(entry.entry_type))}
+        </div>
+        <div class="form-group">
+          <strong>Personen:</strong>
+          ${names.length ? names.map(startManagementEsc).join(' · ') : 'Keine Person zugeordnet'}
         </div>
 
         <div
@@ -1477,7 +1343,8 @@ function startManagementFormOeffnen(
 
         <button
           type="submit"
-          class="btn btn-primary">
+          class="btn btn-primary"
+          ${validVersion ? '' : 'disabled'}>
           Speichern
         </button>
       </div>
@@ -1523,36 +1390,6 @@ function startManagementFormOeffnen(
 
   modal
     .querySelector(
-      '#start-participant-search'
-    )
-    ?.addEventListener(
-      'input',
-      event => {
-        const search =
-          String(
-            event.target.value || ''
-          )
-            .trim()
-            .toLowerCase();
-
-        modal
-          .querySelectorAll(
-            '#start-participant-list label'
-          )
-          .forEach(label => {
-            label.style.display =
-              !search ||
-              label.textContent
-                .toLowerCase()
-                .includes(search)
-                ? ''
-                : 'none';
-          });
-      }
-    );
-
-  modal
-    .querySelector(
       '#start-management-form'
     )
     ?.addEventListener(
@@ -1577,22 +1414,23 @@ async function startManagementSpeichern(
     return;
   }
 
-  const selectedProfileIds =
-    [
-      ...document.querySelectorAll(
-        'input[name="start-participant"]:checked'
-      )
-    ]
-      .map(input =>
-        input.value
-      );
-
-  if (!selectedProfileIds.length) {
+  const entry = state.entries.find(item =>
+    String(item.id) === String(state.editingEntryId)
+  );
+  if (!entry) {
     toast(
-      'Bitte mindestens eine Person auswählen.',
-      'warning'
+      'Neue Starts können derzeit nicht sicher gespeichert werden.',
+      'danger'
     );
+    return;
+  }
 
+  const version = state.editingEntryVersion;
+  if (!startManagementVersionGueltig(version)) {
+    toast(
+      'Start kann ohne gültigen Versionsstand nicht sicher gespeichert werden. Bitte neu laden.',
+      'danger'
+    );
     return;
   }
 
@@ -1633,22 +1471,7 @@ async function startManagementSpeichern(
       ).toISOString();
   }
 
-  const entryType =
-    document.getElementById(
-      'start-entry-type'
-    )?.value ||
-    'individual';
-
   const payload = {
-    competition_id:
-      competition.id,
-
-    athlete_profile_id:
-      entryType === 'individual' &&
-      selectedProfileIds.length === 1
-        ? selectedProfileIds[0]
-        : null,
-
     discipline,
 
     round:
@@ -1667,16 +1490,10 @@ async function startManagementSpeichern(
         'start-number'
       )?.value.trim() || null,
 
-    status:
-      'geplant',
-
     notiz:
       document.getElementById(
         'start-note'
       )?.value.trim() || null,
-
-    entry_type:
-      entryType,
 
     section_label:
       document.getElementById(
@@ -1705,100 +1522,34 @@ async function startManagementSpeichern(
         )?.value || 0
       ) || null,
 
-    source_type:
-      'manual',
-
-    source_data:
-      {},
-
     updated_at:
-      new Date().toISOString()
+      new Date(Math.max(Date.now(), Date.parse(version) + 1)).toISOString()
   };
 
-  let entryId =
-    state.editingEntryId;
-
   try {
-    if (entryId) {
-      const updateResult =
-        await Backend.client
-          .from('competition_entries')
-          .update(payload)
-          .eq('id', entryId)
-          .select()
-          .single();
+    const updateResult =
+      await Backend.client
+        .from('competition_entries')
+        .update(payload)
+        .eq('id', entry.id)
+        .eq('competition_id', competition.id)
+        .eq('updated_at', version)
+        .select('id');
 
-      if (updateResult.error) {
-        throw updateResult.error;
-      }
-
-      const deleteResult =
-        await Backend.client
-          .from(
-            'competition_entry_participants'
-          )
-          .delete()
-          .eq('entry_id', entryId);
-
-      if (deleteResult.error) {
-        throw deleteResult.error;
-      }
-
-    } else {
-      payload.created_by =
-        Auth.id();
-
-      const insertResult =
-        await Backend.client
-          .from('competition_entries')
-          .insert([payload])
-          .select()
-          .single();
-
-      if (insertResult.error) {
-        throw insertResult.error;
-      }
-
-      entryId =
-        insertResult.data.id;
+    if (updateResult.error) {
+      throw updateResult.error;
     }
 
-    const participantRows =
-      selectedProfileIds.map(
-        (profileId, index) => ({
-          entry_id:
-            entryId,
-
-          athlete_profile_id:
-            profileId,
-
-          participant_role:
-            entryType === 'individual'
-              ? 'Athlet'
-              : 'Teammitglied',
-
-          position:
-            index + 1,
-
-          is_reserve:
-            false,
-
-          created_by:
-            Auth.id()
-        })
+    if (Array.isArray(updateResult.data) && updateResult.data.length === 0) {
+      toast(
+        'Start wurde zwischenzeitlich geändert oder ist nicht mehr verfügbar. Bitte neu laden und den Stand prüfen.',
+        'danger'
       );
+      return;
+    }
 
-    const participantResult =
-      await Backend.client
-        .from(
-          'competition_entry_participants'
-        )
-        .insert(
-          participantRows
-        );
-
-    if (participantResult.error) {
-      throw participantResult.error;
+    if (!Array.isArray(updateResult.data) || updateResult.data.length !== 1) {
+      throw new Error('Das Speicherergebnis konnte nicht überprüft werden');
     }
 
     document.getElementById(
@@ -1823,11 +1574,11 @@ async function startManagementSpeichern(
     );
 
     toast(
-      'Start konnte nicht gespeichert werden: ' +
+      'Speicherstatus unklar: ' +
       (
         error.message ||
         'Unbekannter Fehler'
-      ),
+      ) + '. Bitte vor erneutem Speichern neu laden und den Stand prüfen.',
       'danger'
     );
   }

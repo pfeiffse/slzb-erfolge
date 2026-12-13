@@ -8,13 +8,14 @@
 async function loescheVotingKampagne(kampagneId, titel) {
   if (!confirm(`Abstimmung "${titel}" wirklich löschen?\n\nAlle Kandidaten und Stimmen werden ebenfalls gelöscht.`)) return;
   try {
-    // Stimmen löschen
-    await Backend.client.from('voting_votes').delete().eq('campaign_id', kampagneId);
-    // Kandidaten löschen
-    await Backend.client.from('voting_candidates').delete().eq('campaign_id', kampagneId);
-    // Kampagne löschen
-    const { error } = await Backend.client.from('voting_campaigns').delete().eq('id', kampagneId);
+    const { data, error } = await Backend.client
+      .from('voting_campaigns')
+      .delete()
+      .eq('id', kampagneId)
+      .select('id')
+      .single();
     if (error) throw new Error(error.message);
+    if (!data?.id) throw new Error('Die Kampagne wurde nicht gelöscht.');
     toast('🗑️ Abstimmung gelöscht', 'success');
     navigateTo('voting');
   } catch(e) {

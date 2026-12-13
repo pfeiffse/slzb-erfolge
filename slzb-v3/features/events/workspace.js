@@ -81,18 +81,10 @@ async function ladeGespeicherteVeranstaltungenAsync() {
 }
 
 async function speichereVeranstaltung(daten) {
-  const id = 'av_' + Date.now();
-  const eintrag = { id, ...daten, gespeichertAm: new Date().toISOString() };
-
-  // 1. Immer in localStorage speichern (sofort verfügbar)
-  const lokal = workspaceReadJsonArray('slzb_av_veranstaltungen');
-  lokal.unshift(eintrag);
-  workspaceWriteLocalStorage('slzb_av_veranstaltungen', lokal.slice(0, 10));
-  _wsCache = null; // Cache invalidieren
-
-  // 2. Auch in Supabase speichern (persistent, geräteübergreifend)
-  try {
-    const { error } = await Backend.client.from('veranstaltungs_workspace').insert([{
+  const gespeichertAm = new Date().toISOString();
+  const { data, error } = await Backend.client
+    .from('veranstaltungs_workspace')
+    .insert([{
       erstellt_von: Auth.id(),
       veranstaltung: daten.veranstaltung,
       ort: daten.ort || null,
@@ -100,12 +92,19 @@ async function speichereVeranstaltung(daten) {
       format: daten.format || 'carousel',
       teamfoto_url: daten.teamfotoUrl || null,
       athleten: daten.athleten || [],
-      gespeichert_am: new Date().toISOString(),
-    }]);
-    if (error) console.warn('[Workspace] Supabase-Speicherung fehlgeschlagen:', error.message);
-  } catch(e) { console.warn('[Workspace] Supabase nicht erreichbar:', e.message); }
+      gespeichert_am: gespeichertAm,
+    }])
+    .select('id')
+    .single();
+  if (error) throw new Error(error.message);
+  if (!data?.id) throw new Error('Die gespeicherte Veranstaltung konnte nicht bestätigt werden.');
 
-  return id;
+  const eintrag = { id: data.id, ...daten, gespeichertAm, _supabase: true };
+  const lokal = workspaceReadJsonArray('slzb_av_veranstaltungen');
+  lokal.unshift(eintrag);
+  workspaceWriteLocalStorage('slzb_av_veranstaltungen', lokal.slice(0, 10));
+  _wsCache = null;
+  return data.id;
 }
 
 async function loescheGespeicherteVeranstaltung(id) {
@@ -175,8 +174,12 @@ async function avSpeichereWorkspace() {
     }))
   };
 
-  await speichereVeranstaltung(daten);
-  toast('✅ Veranstaltung gespeichert – unter "📋 Gespeicherte Veranstaltungen" abrufbar', 'success');
+  try {
+    await speichereVeranstaltung(daten);
+    toast('✅ Veranstaltung gespeichert – unter "📋 Gespeicherte Veranstaltungen" abrufbar', 'success');
+  } catch (error) {
+    toast(`Speichern fehlgeschlagen: ${error.message}`, 'danger');
+  }
 }
 
 
@@ -919,10 +922,23 @@ function speichereAthletenVorstellungDaten() {
     athleten,
     gespeichertAm: new Date().toISOString(),
   };
-  workspaceWriteLocalStorage('slzb_av_entwurf', daten);
+  const serialized = JSON.stringify(daten);
+  let gespeichert = false;
+  try {
+    gespeichert =
+      workspaceWriteLocalStorage('slzb_av_entwurf', daten) &&
+      localStorage.getItem('slzb_av_entwurf') === serialized;
+  } catch (error) {
+    console.warn('[Athletenvorstellung] Entwurf nicht gespeichert:', error);
+  }
+  if (!gespeichert) {
+    toast('Entwurf konnte nicht sicher gespeichert werden. Bitte Speicherplatz prüfen und erneut versuchen.', 'danger');
+    return false;
+  }
   window._avGespeicherteDaten = daten;
 
   toast(`✅ Entwurf gespeichert: ${veranstaltung} (${athleten.length} Athlet${athleten.length!==1?'en':''})`, 'success');
+  return true;
 }
 
 async function erstelleAthletenVorstellung() {
@@ -2728,6 +2744,24 @@ function competitionWorkspaceDashboardHtml(
 
       </section>
 
+
+      <section>
+        <h3 style="margin:0 0 10px">Sportlicher Ablauf</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('participants','${esc(competition.id)}')">
+            Teilnehmende verwalten
+          </button>
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('starts','${esc(competition.id)}')">
+            Starts verwalten
+          </button>
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('result-new','${esc(competition.id)}')">
+            Ergebnis erfassen
+          </button>
+        </div>
+      </section>
 
       <section>
         <h3 style="margin:0 0 10px">Kommunikation</h3>
