@@ -30,9 +30,11 @@ test("E2E-02 workspace opens participants and returns", async ({ page }) => {
       })
     });
   await expect(participantsOverlay).toBeVisible();
+  await expect(participantsOverlay).toContainText(FIXTURE_COMPETITION_NAME);
   await expect(participantsOverlay).toContainText(
     "STAGING-002 Synthetic Athlete 01"
   );
+  await participantsOverlay.getByRole("button", { name: "Schließen" }).click();
   await assertWorkspaceReturned(page);
   await expect(
     page.locator(".modal-overlay").filter({
@@ -52,6 +54,7 @@ test("E2E-03 workspace opens starts and returns", async ({ page }) => {
   await expect(page.locator("#start-management-overlay")).toContainText(
     FIXTURE_COMPETITION_NAME
   );
+  await page.locator("#start-management-close").click();
   await assertWorkspaceReturned(page);
   assertNoBrowserErrors();
 });
@@ -63,10 +66,8 @@ test("E2E-04 workspace opens result entry and returns", async ({ page }) => {
   await expect(page.locator("#main-page")).toContainText(
     FIXTURE_COMPETITION_NAME
   );
-  await page.evaluate(() => window.competitionWorkspaceReturn());
-  await expect(page.locator(".modal-overlay")).toContainText(
-    "Veranstaltungsübersicht"
-  );
+  await page.getByRole("button", { name: "Zurück zur Veranstaltung" }).click();
+  await assertWorkspaceReturned(page);
   assertNoBrowserErrors();
 });
 
@@ -83,6 +84,7 @@ test("E2E-05 workspace opens a linked message form and returns", async ({ page }
     "← Zurück zur Veranstaltung"
   );
   await expect(messagePage).toContainText(FIXTURE_COMPETITION_NAME);
+  await page.getByRole("button", { name: "Zurück zur Veranstaltung" }).click();
   await assertWorkspaceReturned(page);
   assertNoBrowserErrors();
 });

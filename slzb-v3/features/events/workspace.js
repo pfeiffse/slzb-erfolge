@@ -2730,6 +2730,24 @@ function competitionWorkspaceDashboardHtml(
 
 
       <section>
+        <h3 style="margin:0 0 10px">Sportlicher Ablauf</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('participants','${esc(competition.id)}')">
+            Teilnehmende verwalten
+          </button>
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('starts','${esc(competition.id)}')">
+            Starts verwalten
+          </button>
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="competitionWorkspaceOpen('result-new','${esc(competition.id)}')">
+            Ergebnis erfassen
+          </button>
+        </div>
+      </section>
+
+      <section>
         <h3 style="margin:0 0 10px">Kommunikation</h3>
 
         <div style="
