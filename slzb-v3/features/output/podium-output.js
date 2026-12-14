@@ -1,0 +1,994 @@
+// ============================================================
+// SLZB-Erfolge - Kanonische PODIUM-Ausgabe
+// ============================================================
+
+const PODIUM_FORMATS = {
+  'feed-4x5': { width: 1080, height: 1350 },
+  'screen-16x9': { width: 1920, height: 1080 }
+};
+
+const PODIUM_BLOCKED_STATUSES = new Set([
+  'DNS',
+  'DNF',
+  'DSQ',
+  'WDR',
+  'ABORTED'
+]);
+
+function podiumNormalizeGroupValue(value) {
+  return String(value || '').trim().toLocaleLowerCase('de');
+}
+
+function podiumResultViewModel(result, competition) {
+  if (result?.viewModel?.id) return result.viewModel;
+  if (typeof competitionResultToViewModel !== 'function') {
+    throw new Error('Das kanonische Ergebnis-View-Model ist nicht verfügbar.');
+  }
+  return competitionResultToViewModel(result, competition);
+}
+
+function podiumStatusBlocks(result) {
+  const status = String(result || '').trim().toUpperCase();
+  return [...PODIUM_BLOCKED_STATUSES].some(code =>
+    new RegExp(`^${code}(?:$|[\\s:/(])`).test(status)
+  );
+}
+
+function podiumSourceStatus(row) {
+  const importedStatus =
+    row?.source_data?._import?.result_status ||
+    row?.source_status ||
+    '';
+  return String(importedStatus || '').trim() || null;
+}
+
+function podiumPrivacyNameKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function podiumParticipantNames(result) {
+  return (result?.participants || [])
+    .map(participant => String(participant.name || '').trim())
+    .filter(Boolean);
+}
+
+function podiumGroupKey(result) {
+  return [
+    result.discipline,
+    result.category,
+    result.round
+  ].map(podiumNormalizeGroupValue).join('\u001f');
+}
+
+function findPodiumCandidates(results, competition) {
+  const groups = new Map();
+  const sourceById = new Map((results || []).map(row => [
+    String(row?.id || row?.viewModel?.id || ''),
+    row
+  ]));
+  for (const row of results || []) {
+    const result = podiumResultViewModel(row, competition);
+    if (!result.discipline || !Number.isInteger(result.placement)) continue;
+    const key = podiumGroupKey(result);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(result);
+  }
+
+  return [...groups.values()].map(group => {
+    const byPlacement = new Map();
+    for (const result of group) {
+      if (result.placement < 1 || result.placement > 3) continue;
+      if (!byPlacement.has(result.placement)) byPlacement.set(result.placement, []);
+      byPlacement.get(result.placement).push(result);
+    }
+
+    const selected = [1, 2, 3].map(placement =>
+      byPlacement.get(placement)?.length === 1
+        ? byPlacement.get(placement)[0]
+        : null
+    );
+    const missing = selected
+      .map((result, index) => result ? null : index + 1)
+      .filter(Boolean);
+    const participantsMissing = selected.some(result =>
+      result && !podiumParticipantNames(result).length
+    );
+    const statusBlocked = selected.some(result =>
+      result && podiumStatusBlocks(
+        podiumSourceStatus(sourceById.get(String(result.id)))
+      )
+    );
+    const labels = group[0];
+
+    return {
+      discipline: labels.discipline,
+      category: labels.category,
+      round: labels.round,
+      results: selected.filter(Boolean),
+      resultIds: selected.filter(Boolean).map(result => result.id),
+      blocker: missing.length
+        ? `Das Podium ist unvollständig: Platz ${missing.join(', ')} fehlt oder ist mehrfach belegt.`
+        : participantsMissing
+          ? 'Mindestens ein Ergebnis hat keine darstellbare Beteiligung.'
+          : statusBlocked
+            ? 'DNS, DNF, DSQ und vergleichbare Status sind keine Podiumsplätze.'
+            : null
+    };
+  }).sort((a, b) =>
+    String(a.discipline).localeCompare(String(b.discipline), 'de') ||
+    String(a.category).localeCompare(String(b.category), 'de') ||
+    String(a.round).localeCompare(String(b.round), 'de')
+  );
+}
+
+function createPodiumOutputViewModel(definition, results, competition, options = {}) {
+  if (definition?.family !== 'podium') {
+    throw new Error('Diese Ausgabe benötigt die Vorlage Podium.');
+  }
+  if (!PODIUM_FORMATS[definition.format]) {
+    throw new Error('Das gewählte Ausgabeformat wird nicht unterstützt.');
+  }
+  if (!Array.isArray(definition.resultIds) || definition.resultIds.length !== 3) {
+    throw new Error('Ein Podium benötigt genau drei ausgewählte Ergebnisse.');
+  }
+  if (new Set(definition.resultIds.map(String)).size !== 3) {
+    throw new Error('Ein Ergebnis darf im Podium nicht doppelt vorkommen.');
+  }
+  const mediaMode = definition.media?.mode || 'auto';
+  if (!['auto', 'profile', 'none'].includes(mediaMode)) {
+    throw new Error('Der gewählte Fotomodus wird nicht unterstützt.');
+  }
+  if (definition.theme && definition.theme !== 'slzb-default') {
+    throw new Error('Das gewählte Design wird nicht unterstützt.');
+  }
+  if (definition.motion?.enabled !== undefined && typeof definition.motion.enabled !== 'boolean') {
+    throw new Error('Die Bewegungseinstellung muss ein Ja/Nein-Wert sein.');
+  }
+
+  const byId = new Map((results || []).map(result => [
+    String(result?.id || result?.viewModel?.id || ''),
+    result
+  ]));
+  const selected = definition.resultIds.map(id => byId.get(String(id)));
+  if (selected.some(result => !result)) {
+    throw new Error('Mindestens ein ausgewähltes Ergebnis ist nicht mehr verfügbar.');
+  }
+  if (selected.some(result => !result.competition_id)) {
+    throw new Error('Alle drei Ergebnisse benötigen dieselbe kanonische Veranstaltung.');
+  }
+
+  const viewModels = selected.map(result =>
+    podiumResultViewModel(result, competition)
+  );
+  if (
+    competition?.id &&
+    String(competition.id) !== String(viewModels[0].competition?.id || '')
+  ) {
+    throw new Error('Die gewählte Veranstaltung stimmt nicht mit den kanonischen Ergebnissen überein.');
+  }
+  const competitionIds = new Set(viewModels.map(result =>
+    String(result.competition?.id || '')
+  ));
+  if (competitionIds.size !== 1 || competitionIds.has('')) {
+    throw new Error('Alle drei Ergebnisse müssen zu derselben Veranstaltung gehören.');
+  }
+
+  const groupKeys = new Set(viewModels.map(podiumGroupKey));
+  if (groupKeys.size !== 1 || !viewModels[0].discipline) {
+    throw new Error('Alle Ergebnisse müssen dieselbe Disziplin und Wertungsgruppe haben.');
+  }
+
+  const placements = viewModels.map(result => result.placement);
+  if (
+    placements.some(placement => !Number.isInteger(placement)) ||
+    new Set(placements).size !== 3 ||
+    ![1, 2, 3].every(placement => placements.includes(placement))
+  ) {
+    throw new Error('Für ein Podium müssen die eindeutigen Plätze 1, 2 und 3 vorliegen.');
+  }
+
+  const sorted = [...viewModels].sort((a, b) => a.placement - b.placement);
+  const sourceByResultId = new Map(selected.map(row => [
+    String(row.id || row.viewModel?.id || ''),
+    row
+  ]));
+  for (const result of sorted) {
+    const sourceStatus = podiumSourceStatus(
+      sourceByResultId.get(String(result.id))
+    );
+    if (podiumStatusBlocks(sourceStatus)) {
+      throw new Error(
+        `Platz ${result.placement} hat den Status ${sourceStatus} und kann nicht als Podiumsplatz ausgegeben werden.`
+      );
+    }
+    if (!podiumParticipantNames(result).length) {
+      throw new Error(`Für Platz ${result.placement} fehlt eine darstellbare Beteiligung.`);
+    }
+  }
+
+  const approvedMedia = options.approvedProfileMediaById || {};
+  const projectedResults = sorted.map(result => {
+    const participants = result.participants.map(participant => ({
+      profileId: participant.profileId || null,
+      name: participant.name,
+      role: participant.role || null,
+      position: participant.position || null,
+      isReserve: Boolean(participant.isReserve),
+      profileMedia:
+        definition.media?.mode !== 'none' && participant.profileId
+          ? approvedMedia[String(participant.profileId)] || null
+          : null
+    }));
+
+    return {
+      id: result.id,
+      placement: result.placement,
+      resultText: result.value?.text || '',
+      resultValue: result.value?.number ?? null,
+      resultUnit: result.value?.unit || '',
+      sportingStatus: podiumSourceStatus(
+        sourceByResultId.get(String(result.id))
+      ) || '',
+      publicationStatus: result.publicationStatus || '',
+      medal: result.medal || null,
+      achievement: result.achievement || null,
+      participants,
+      profileIds: participants.map(participant => participant.profileId).filter(Boolean)
+    };
+  });
+
+  return {
+    family: 'podium',
+    resultIds: sorted.map(result => result.id),
+    format: definition.format,
+    theme: definition.theme || 'slzb-default',
+    motion: { enabled: Boolean(definition.motion?.enabled) },
+    competition: {
+      id: sorted[0].competition.id,
+      name: sorted[0].competition.name || '',
+      location: sorted[0].competition.location || '',
+      startsOn: sorted[0].competition.startsOn || null,
+      endsOn: sorted[0].competition.endsOn || null,
+      eventDate: sorted[0].eventDate || null
+    },
+    discipline: {
+      name: sorted[0].discipline,
+      category: sorted[0].category || '',
+      round: sorted[0].round || ''
+    },
+    media: {
+      mode: definition.media?.mode || 'auto',
+      profileMedia: projectedResults.flatMap(result =>
+        result.participants
+          .filter(participant => participant.profileMedia)
+          .map(participant => ({
+            profileId: participant.profileId,
+            url: participant.profileMedia
+          }))
+      )
+    },
+    results: projectedResults
+  };
+}
+
+function podiumResultText(result) {
+  if (String(result.resultText || '').trim()) return result.resultText;
+  if (result.resultValue === null || result.resultValue === undefined) return '';
+  return `${result.resultValue}${result.resultUnit ? ` ${result.resultUnit}` : ''}`;
+}
+
+function podiumStructuredBadges(result) {
+  const achievement = result.achievement;
+  const labels = [];
+  if (achievement?.label) labels.push(achievement.label);
+  else if (achievement?.type) labels.push(achievement.type);
+  if (result.medal && result.medal !== 'keine') labels.push(result.medal);
+  if (
+    result.sportingStatus &&
+    !['OK', 'VALID', 'RESULT'].includes(String(result.sportingStatus).toUpperCase())
+  ) {
+    labels.push(result.sportingStatus);
+  }
+  if (result.publicationStatus && result.publicationStatus !== 'bestaetigt') {
+    labels.push(result.publicationStatus);
+  }
+  return labels;
+}
+
+function podiumWrapCanvasText(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const segments = [];
+    if (ctx.measureText(word).width <= maxWidth) {
+      segments.push(word);
+    } else {
+      let segment = '';
+      for (const character of Array.from(word)) {
+        if (segment && ctx.measureText(segment + character).width > maxWidth) {
+          segments.push(segment);
+          segment = character;
+        } else {
+          segment += character;
+        }
+      }
+      if (segment) segments.push(segment);
+    }
+
+    for (const segment of segments) {
+      const candidate = line ? `${line} ${segment}` : segment;
+      if (line && ctx.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = segment;
+      } else {
+        line = candidate;
+      }
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function podiumLoadImage(url) {
+  if (!url || typeof ladeBild !== 'function') return null;
+  try {
+    const image = await ladeBild(url);
+    if (!image) return null;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const context = probe.getContext('2d');
+    if (!context) return null;
+    context.drawImage(image, 0, 0, 1, 1);
+    context.getImageData(0, 0, 1, 1);
+    return image;
+  } catch (error) {
+    console.warn('[Podium] Profilbild kann nicht exportiert werden:', error?.message || error);
+    return null;
+  }
+}
+
+function podiumDrawCover(ctx, image, x, y, width, height) {
+  const scale = Math.max(width / image.width, height / image.height);
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  const sourceX = (image.width - sourceWidth) / 2;
+  const sourceY = (image.height - sourceHeight) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, width, height);
+  ctx.clip();
+  ctx.drawImage(
+    image,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    x,
+    y,
+    width,
+    height
+  );
+  ctx.restore();
+}
+
+async function renderPodiumFeed(canvas, viewModel) {
+  if (!canvas) throw new Error('Die Vorschaufläche für den Instagram-Beitrag fehlt.');
+  const { width: W, height: H } = PODIUM_FORMATS['feed-4x5'];
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Die Instagram-Vorschau konnte nicht gestartet werden.');
+  if (typeof ladeMontserrat === 'function') await ladeMontserrat();
+  if (typeof ladeLogo === 'function') await ladeLogo();
+
+  const images = await Promise.all(viewModel.results.map(async result => {
+    const participant = result.participants.find(person => person.profileMedia);
+    return participant ? podiumLoadImage(participant.profileMedia) : null;
+  }));
+
+  const gradient = ctx.createLinearGradient(0, 0, W, H);
+  gradient.addColorStop(0, '#003366');
+  gradient.addColorStop(0.58, '#15171B');
+  gradient.addColorStop(1, '#24151A');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#E2001A';
+  ctx.fillRect(0, 0, W, 18);
+
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  ctx.beginPath();
+  ctx.arc(W - 40, 100, 210, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (typeof drawLogo === 'function' && typeof _slzbLogo !== 'undefined' && _slzbLogo) {
+    drawLogo(ctx, 72, 50, 76);
+  } else {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 34px Montserrat, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('SLZB', 72, 58);
+  }
+
+  ctx.fillStyle = '#E3B23C';
+  ctx.font = '700 24px Montserrat, Arial, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('PODIUM', W - 72, 78);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = '800 47px Montserrat, Arial, sans-serif';
+  const eventLines = podiumWrapCanvasText(ctx, viewModel.competition.name || 'Wettkampf', W - 144);
+  eventLines.forEach((line, index) => ctx.fillText(line, 72, 157 + index * 55));
+  let headerBottom = 157 + eventLines.length * 55;
+  ctx.fillStyle = '#C9CCD2';
+  ctx.font = '600 27px Montserrat, Arial, sans-serif';
+  const subtitle = [
+    viewModel.discipline.name,
+    viewModel.discipline.category,
+    viewModel.discipline.round,
+    viewModel.competition.location,
+    podiumCompetitionDate(viewModel.competition)
+  ].filter(Boolean).join(' · ');
+  const subtitleLines = podiumWrapCanvasText(ctx, subtitle, W - 144);
+  subtitleLines.forEach((line, index) =>
+    ctx.fillText(line, 72, headerBottom + index * 35)
+  );
+
+  const rows = viewModel.results;
+  const firstY = Math.max(315, headerBottom + subtitleLines.length * 35 + 28);
+  const usableSpace = H - firstY - 194 - 40;
+  if (usableSpace < 570) {
+    throw new Error('Veranstaltungs- oder Disziplinname ist für das Feed-Layout zu lang.');
+  }
+  const baseCardHeights = [
+    Math.round(usableSpace * 0.41),
+    Math.round(usableSpace * 0.295),
+    Math.round(usableSpace * 0.295)
+  ];
+  const cardLayouts = rows.map((result, index) => {
+    const imageSize = index === 0 ? 190 : 140;
+    const imageX = W - 56 - imageSize - 28;
+    const textX = 92;
+    const textWidth = imageX - textX - 28;
+    const participantNames = result.participants
+      .map(participant => participant.name)
+      .filter(Boolean);
+    const namesText = participantNames.join(' · ');
+    const nameFontSize = index === 0 ? 40 : 33;
+    const lineHeight = index === 0 ? 48 : 40;
+    ctx.font = `800 ${nameFontSize}px Montserrat, Arial, sans-serif`;
+    const nameLines = podiumWrapCanvasText(ctx, namesText, textWidth);
+    const resultText = podiumResultText(result);
+    const detailLineHeight = index === 0 ? 43 : 36;
+    ctx.font = `700 ${index === 0 ? 38 : 31}px Montserrat, Arial, sans-serif`;
+    const valueLines = resultText
+      ? podiumWrapCanvasText(ctx, resultText, textWidth)
+      : [];
+    const badges = podiumStructuredBadges(result);
+    const detailBottom = 88 + nameLines.length * lineHeight +
+      valueLines.length * detailLineHeight;
+    const requiredHeight = Math.ceil(
+      Math.max(
+        detailBottom + 24,
+        badges.length ? detailBottom + 4 + 25 + 24 : 0
+      )
+    );
+    return {
+      badges,
+      detailLineHeight,
+      imageSize,
+      imageX,
+      lineHeight,
+      nameFontSize,
+      nameLines,
+      requiredHeight,
+      resultText,
+      textWidth,
+      textX,
+      valueLines
+    };
+  });
+  const cardHeights = baseCardHeights.map((height, index) =>
+    Math.max(height, cardLayouts[index].requiredHeight)
+  );
+  let overflow = cardHeights.reduce((total, height) => total + height, 0) - usableSpace;
+  for (const index of [1, 2, 0]) {
+    if (overflow <= 0) break;
+    const available = cardHeights[index] - cardLayouts[index].requiredHeight;
+    const reduction = Math.min(available, overflow);
+    cardHeights[index] -= reduction;
+    overflow -= reduction;
+  }
+  if (overflow > 0) {
+    throw new Error('Die Beteiligten und Ergebnisdetails sind für das Feed-Layout zu umfangreich.');
+  }
+  let y = firstY;
+  rows.forEach((result, index) => {
+    const cardHeight = cardHeights[index];
+    const layout = cardLayouts[index];
+    ctx.fillStyle = index === 0 ? 'rgba(227,178,60,.18)' : 'rgba(255,255,255,.08)';
+    ctx.strokeStyle = index === 0 ? '#E3B23C' : 'rgba(255,255,255,.16)';
+    ctx.lineWidth = index === 0 ? 3 : 1;
+    if (typeof slzbRoundRect === 'function') {
+      slzbRoundRect(ctx, 56, y, W - 112, cardHeight, 22);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillRect(56, y, W - 112, cardHeight);
+      ctx.strokeRect(56, y, W - 112, cardHeight);
+    }
+
+    const image = images[index];
+    const { imageSize, imageX, textWidth, textX } = layout;
+    const imageY = y + (cardHeight - imageSize) / 2;
+    if (image) {
+      podiumDrawCover(ctx, image, imageX, imageY, imageSize, imageSize);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.08)';
+      ctx.beginPath();
+      ctx.arc(imageX + imageSize / 2, imageY + imageSize / 2, imageSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#E3B23C';
+      ctx.font = `700 ${Math.round(imageSize * 0.39)}px Montserrat, Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(result.placement), imageX + imageSize / 2, imageY + imageSize / 2);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = index === 0 ? '#E3B23C' : '#E2001A';
+    ctx.font = `800 ${index === 0 ? 38 : 30}px Montserrat, Arial, sans-serif`;
+    ctx.fillText(`PLATZ ${result.placement}`, textX, y + 28);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `800 ${layout.nameFontSize}px Montserrat, Arial, sans-serif`;
+    layout.nameLines.forEach((line, nameIndex) =>
+      ctx.fillText(line, textX, y + 80 + nameIndex * layout.lineHeight)
+    );
+
+    let detailY = y + 88 + layout.nameLines.length * layout.lineHeight;
+    if (layout.resultText) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 ${index === 0 ? 38 : 31}px Montserrat, Arial, sans-serif`;
+      layout.valueLines.forEach(line => {
+        ctx.fillText(line, textX, detailY);
+        detailY += layout.detailLineHeight;
+      });
+    }
+
+    if (layout.badges.length) {
+      ctx.fillStyle = '#FFD2D6';
+      ctx.font = '700 21px Montserrat, Arial, sans-serif';
+      ctx.fillText(layout.badges.join('  ·  '), textX, detailY + 4, textWidth);
+    }
+    y += cardHeight + 20;
+  });
+
+  if (typeof drawLogo === 'function' && typeof _slzbLogo !== 'undefined' && _slzbLogo) {
+    drawLogo(ctx, W / 2 - 30, H - 113, 48);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.72)';
+  ctx.font = '600 17px Montserrat, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin  ·  #SLZBerlin', W / 2, H - 28);
+  return canvas;
+}
+
+function createPodiumScreenHtml(viewModel) {
+  const embeddedData = JSON.stringify(viewModel)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const motionEnabled = viewModel.motion.enabled;
+  return `<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<title>SLZB-Podium</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#15171b;color:#fff;font-family:Montserrat,Arial,sans-serif}
+.screen{width:1920px;height:1080px;position:relative;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 86% 12%,rgba(0,83,151,.5),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
+.stripe{position:absolute;inset:0 0 auto;height:14px;background:#E2001A}.brand{position:absolute;top:50px;left:100px;font-weight:900;font-size:30px;letter-spacing:.08em}.label{position:absolute;right:100px;top:58px;color:#E3B23C;font-size:24px;font-weight:800;letter-spacing:.18em}
+.scene{position:absolute;inset:135px 100px 65px;display:none;align-items:center;justify-content:center;text-align:center}.scene.active{display:flex}.intro,.finish{flex-direction:column}.eyebrow{font-size:24px;color:#E3B23C;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.event{font-size:68px;font-weight:900;max-width:1600px;margin:22px 0}.discipline{font-size:38px;color:#DDE0E4}.winner{display:flex;align-items:center;gap:80px;text-align:left;width:100%;height:100%;padding:55px 85px;border:1px solid rgba(255,255,255,.16);border-radius:34px;background:rgba(255,255,255,.06)}.winner>div:nth-child(2){flex:1;min-width:0}.rank{font-size:66px;color:#E3B23C;font-weight:900;white-space:nowrap}.winner[data-place="2"] .rank,.winner[data-place="3"] .rank{color:#E2001A}.name{font-size:78px;font-weight:900;line-height:1.08;overflow-wrap:anywhere}.value{font-size:48px;font-weight:700;margin-top:24px}.badges{font-size:24px;color:#FFD2D6;margin-top:24px;font-weight:700}.photos{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}.photos img{width:110px;height:110px;object-fit:cover;border-radius:50%;border:3px solid #E3B23C}.participants{display:grid;gap:22px;width:100%;max-width:1500px}.finish .event{font-size:52px}.podium-row{display:grid;grid-template-columns:150px 1fr 380px;align-items:center;text-align:left;gap:32px;padding:24px 35px;border-radius:20px;background:rgba(255,255,255,.08)}.podium-row .rank{font-size:38px}.podium-row .name{font-size:36px}.podium-row .badges{font-size:18px;margin-top:8px}.podium-row .value{font-size:30px;margin:0;text-align:right}.footer{position:absolute;bottom:32px;left:0;right:0;text-align:center;font-size:17px;color:rgba(255,255,255,.72)}
+</style></head>
+<body><main class="screen"><div class="stripe"></div><div class="brand">SLZB</div><div class="label">PODIUM</div><div id="scenes"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
+<script type="application/json" id="podium-data">${embeddedData}</script>
+<script>
+const data=JSON.parse(document.getElementById('podium-data').textContent);
+const root=document.getElementById('scenes');
+const safe=value=>String(value??'');
+const make=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;node.textContent=safe(text);return node};
+const addPhotos=(target,participants)=>{const photos=make('div','photos','');for(const person of participants){if(!person.profileMedia)continue;const image=document.createElement('img');image.src=person.profileMedia;image.alt='';image.onerror=()=>image.remove();photos.append(image)}if(photos.childElementCount)target.append(photos)};
+const intro=document.createElement('section');intro.className='scene intro active';
+intro.append(make('div','eyebrow','Veranstaltung'));
+intro.append(make('h1','event',data.competition.name));
+intro.append(make('div','discipline',[data.discipline.name,data.discipline.category,data.discipline.round,data.competition.location,data.competition.startsOn||data.competition.eventDate,data.competition.endsOn&&data.competition.endsOn!==data.competition.startsOn?data.competition.endsOn:null].filter(Boolean).join(' · ')));
+root.append(intro);
+for(const result of [...data.results].sort((a,b)=>b.placement-a.placement)){
+ const scene=document.createElement('section');scene.className='scene';
+ const card=document.createElement('article');card.className='winner';card.dataset.place=String(result.placement);
+ card.append(make('div','rank','PLATZ '+result.placement));
+ const details=document.createElement('div');
+ details.append(make('div','name',result.participants.map(person=>person.name).filter(Boolean).join(' · ')));
+ addPhotos(details,result.participants);
+ const value=(result.resultText&&result.resultText.trim())?result.resultText:((result.resultValue===null||result.resultValue===undefined)?'':String(result.resultValue)+(result.resultUnit?' '+result.resultUnit:''));
+ if(value)details.append(make('div','value',value));
+ const badges=[result.achievement?.label||result.achievement?.type,result.medal&&result.medal!=='keine'?result.medal:null,result.sportingStatus&&!['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:null,result.publicationStatus&&result.publicationStatus!=='bestaetigt'?result.publicationStatus:null].filter(Boolean);
+ if(badges.length)details.append(make('div','badges',badges.join(' · ')));
+ card.append(details);scene.append(card);root.append(scene);
+}
+const finish=document.createElement('section');finish.className='scene finish';
+finish.append(make('div','eyebrow','Podium'));
+finish.append(make('h2','event',data.competition.name));
+const list=make('div','participants','');
+for(const result of data.results){
+ const row=make('div','podium-row','');row.append(make('div','rank','PLATZ '+result.placement));
+ const details=make('div','podium-details','');
+ details.append(make('div','name',result.participants.map(person=>person.name).filter(Boolean).join(' · ')));
+ const badges=[result.achievement?.label||result.achievement?.type,result.medal&&result.medal!=='keine'?result.medal:null,result.sportingStatus&&!['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:null,result.publicationStatus&&result.publicationStatus!=='bestaetigt'?result.publicationStatus:null].filter(Boolean);
+ if(badges.length)details.append(make('div','badges',badges.join(' · ')));
+ row.append(details);
+ const value=(result.resultText&&result.resultText.trim())?result.resultText:((result.resultValue===null||result.resultValue===undefined)?'':String(result.resultValue)+(result.resultUnit?' '+result.resultUnit:''));
+ row.append(make('div','value',value));list.append(row);
+}
+finish.append(list);root.append(finish);
+const scenes=[...root.querySelectorAll('.scene')];
+const screen=document.querySelector('.screen');
+const fitScreen=()=>{const scale=Math.min(innerWidth/1920,innerHeight/1080);screen.style.transform='scale('+scale+')';document.body.style.width=(1920*scale)+'px';document.body.style.height=(1080*scale)+'px'};
+window.addEventListener('resize',fitScreen);fitScreen();
+${motionEnabled ? `let index=0;setInterval(()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active')},4500);` : `scenes.forEach(scene=>scene.classList.remove('active'));scenes[scenes.length-1].classList.add('active');`}
+</script></body></html>`;
+}
+
+function podiumCompetitionDate(competition) {
+  const startsOn = competition.startsOn || competition.starts_on;
+  const endsOn = competition.endsOn || competition.ends_on;
+  const eventDate = competition.eventDate || competition.event_date;
+  const date = startsOn || eventDate;
+  if (!date) return '';
+  const start = new Date(`${date}T00:00:00`).toLocaleDateString('de-DE');
+  if (!endsOn || endsOn === date) return start;
+  return `${start} – ${new Date(`${endsOn}T00:00:00`).toLocaleDateString('de-DE')}`;
+}
+
+function podiumOpenError(message) {
+  const output = document.getElementById('podium-output-error');
+  if (output) {
+    output.textContent = message;
+    output.hidden = false;
+  } else if (typeof toast === 'function') {
+    toast(message, 'danger');
+  }
+}
+
+function podiumDefinitionFor(group, format, mediaMode, motionEnabled) {
+  return {
+    family: 'podium',
+    resultIds: [...group.resultIds],
+    format,
+    theme: 'slzb-default',
+    media: { mode: mediaMode },
+    motion: { enabled: motionEnabled }
+  };
+}
+
+async function podiumApprovedProfileMedia(vm, definition, channel, competition) {
+  const names = vm.results.flatMap(result =>
+    result.participants.map(participant => participant.name)
+  );
+  if (typeof pruefeDatenschutzKanal !== 'function') {
+    throw new Error('Die Datenschutzprüfung ist nicht verfügbar; die Ausgabe wurde abgebrochen.');
+  }
+  const nameCheck = await pruefeDatenschutzKanal(names, channel, { requiresPhoto: false });
+  if (!nameCheck.allowed) {
+    if (typeof zeigeDatenschutzAusgabeSperre === 'function') {
+      await zeigeDatenschutzAusgabeSperre(names, channel, { requiresPhoto: false });
+    }
+    throw new Error('Die Ausgabe ist für mindestens eine beteiligte Person gesperrt.');
+  }
+  if (definition.media.mode === 'none') return {};
+
+  const profileIdsByName = new Map();
+  for (const participant of vm.results.flatMap(result => result.participants)) {
+    const nameKey = podiumPrivacyNameKey(participant.name);
+    if (!nameKey) continue;
+    if (!profileIdsByName.has(nameKey)) {
+      profileIdsByName.set(nameKey, { profileIds: new Set(), missingIdentity: false, count: 0 });
+    }
+    const identity = profileIdsByName.get(nameKey);
+    identity.count += 1;
+    if (participant.profileId) identity.profileIds.add(String(participant.profileId));
+    else identity.missingIdentity = true;
+  }
+  const ambiguousNames = new Set(
+    [...profileIdsByName.entries()]
+      .filter(([, identity]) =>
+        identity.profileIds.size > 1 ||
+        (identity.missingIdentity && identity.count > 1)
+      )
+      .map(([name]) => name)
+  );
+  const photoCheck = await pruefeDatenschutzKanal(names, channel, { requiresPhoto: true });
+  const photoAllowed = new Set(
+    (photoCheck.decisions || [])
+      .filter(decision => !decision.nameBlocked && !decision.photoBlocked)
+      .map(decision => podiumPrivacyNameKey(decision.name))
+      .filter(name => !ambiguousNames.has(name))
+  );
+  const mediaByProfileId = {};
+  const selectedIds = new Set(vm.resultIds.map(String));
+  for (const row of competition.results || []) {
+    if (!selectedIds.has(String(row.id || row.viewModel?.id || ''))) continue;
+    const result = podiumResultViewModel(row, competition);
+    for (const participant of result.participants) {
+      const sourceParticipant = (row.participants || []).find(item =>
+        String(item.athlete_profile_id || item.profile?.id || '') ===
+        String(participant.profileId || '')
+      );
+      const profile = sourceParticipant?.profile;
+      if (
+        participant.profileId &&
+        profile?.bild_url &&
+        photoAllowed.has(podiumPrivacyNameKey(participant.name))
+      ) {
+        mediaByProfileId[String(participant.profileId)] = profile.bild_url;
+      }
+    }
+  }
+  return mediaByProfileId;
+}
+
+async function buildPodiumPreview(competition, group, format, mediaMode, motionEnabled) {
+  const definition = podiumDefinitionFor(group, format, mediaMode, motionEnabled);
+  const base = createPodiumOutputViewModel(
+    definition,
+    competition.results || [],
+    competition
+  );
+  const channel = format === 'feed-4x5' ? 'social' : 'events';
+  const approvedProfileMediaById = await podiumApprovedProfileMedia(
+    base,
+    definition,
+    channel,
+    competition
+  );
+  const approvedResults = (competition.results || []).map(result => {
+    const viewModel = podiumResultViewModel(result, competition);
+    const participants = viewModel.participants.map(participant => ({
+      ...participant,
+      profile: (result.participants || []).find(item =>
+        String(item.athlete_profile_id || item.profile?.id || '') ===
+        String(participant.profileId || '')
+      )?.profile || null
+    }));
+    return { ...result, viewModel: { ...viewModel, participants } };
+  });
+  return createPodiumOutputViewModel(
+    definition,
+    approvedResults,
+    competition,
+    { approvedProfileMediaById }
+  );
+}
+
+function podiumOutputGroupFromSelect(select, candidates) {
+  const candidate = candidates[Number(select?.value)];
+  if (!candidate || candidate.blocker) {
+    throw new Error(candidate?.blocker || 'Bitte ein vollständiges Podium auswählen.');
+  }
+  return candidate;
+}
+
+function openPodiumOutput(competitionId) {
+  const competition = (window._competitionsVerwaltung || []).find(item =>
+    String(item.id) === String(competitionId)
+  );
+  if (!competition) {
+    toast('Die Veranstaltung konnte nicht mehr gefunden werden.', 'danger');
+    return;
+  }
+  const candidates = findPodiumCandidates(competition.results, competition);
+  const usable = candidates.filter(candidate => !candidate.blocker);
+  if (!usable.length) {
+    toast(
+      candidates.length
+        ? candidates.find(candidate => candidate.blocker)?.blocker ||
+          'Für diese Veranstaltung liegt noch kein vollständiges, darstellbares Podium vor.'
+        : 'Für diese Veranstaltung sind keine vollständigen Podiumsergebnisse vorhanden.',
+      'warning'
+    );
+    return;
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.style.maxWidth = '900px';
+  modal.innerHTML = `
+    <div class="modal-header" style="background:#003366;color:#fff">
+      <div>
+        <h3 style="color:#fff;margin:0">Ausgaben erstellen · Podium</h3>
+        <div style="font-size:.82rem;color:rgba(255,255,255,.78)">${esc(competition.name)}${competition.location ? ` · ${esc(competition.location)}` : ''}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">Schließen</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
+        <label>Disziplin
+          <select id="podium-output-group" style="display:block;width:100%;margin-top:5px">
+            ${usable.map((candidate, index) => `<option value="${index}">${esc([candidate.discipline,candidate.category,candidate.round].filter(Boolean).join(' · '))}</option>`).join('')}
+          </select>
+        </label>
+        <label>Ausgabe
+          <select id="podium-output-format" style="display:block;width:100%;margin-top:5px">
+            <option value="feed-4x5">Instagram-Beitrag</option>
+            <option value="screen-16x9">Schulmonitor</option>
+          </select>
+        </label>
+        <label>Fotos
+          <select id="podium-output-media" style="display:block;width:100%;margin-top:5px">
+            <option value="auto">Automatisch freigegebene Fotos</option>
+            <option value="none">Ohne Fotos</option>
+          </select>
+        </label>
+      </div>
+      <label id="podium-motion-setting" style="display:flex;align-items:center;gap:8px;margin-top:12px">
+        <input id="podium-output-motion" type="checkbox" checked>
+        Bewegung auf dem Schulmonitor
+      </label>
+      <div id="podium-output-error" class="alert alert-danger" hidden style="margin-top:12px"></div>
+      <div id="podium-output-preview" style="margin-top:16px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="podium-preview-button">Vorschau</button>
+      <button class="btn btn-outline" id="podium-create-button" disabled>Erstellen</button>
+    </div>`;
+  overlay.appendChild(modal);
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+
+  const formatSelect = modal.querySelector('#podium-output-format');
+  const groupSelect = modal.querySelector('#podium-output-group');
+  const mediaSelect = modal.querySelector('#podium-output-media');
+  const motionSelect = modal.querySelector('#podium-output-motion');
+  const motionLabel = modal.querySelector('#podium-motion-setting');
+  const previewArea = modal.querySelector('#podium-output-preview');
+  const createButton = modal.querySelector('#podium-create-button');
+  const previewButton = modal.querySelector('#podium-preview-button');
+  let currentViewModel = null;
+  let screenHtml = '';
+  const invalidatePreview = () => {
+    previewArea.replaceChildren();
+    currentViewModel = null;
+    screenHtml = '';
+    createButton.disabled = true;
+  };
+  const setFormatUi = () => {
+    motionLabel.hidden = formatSelect.value !== 'screen-16x9';
+    invalidatePreview();
+  };
+  formatSelect.addEventListener('change', setFormatUi);
+  groupSelect.addEventListener('change', invalidatePreview);
+  mediaSelect.addEventListener('change', invalidatePreview);
+  motionSelect.addEventListener('change', invalidatePreview);
+  setFormatUi();
+
+  previewButton.addEventListener('click', async () => {
+    const errorArea = modal.querySelector('#podium-output-error');
+    errorArea.hidden = true;
+    previewButton.disabled = true;
+    invalidatePreview();
+    try {
+      const group = podiumOutputGroupFromSelect(
+        groupSelect,
+        usable
+      );
+      currentViewModel = await buildPodiumPreview(
+        competition,
+        group,
+        formatSelect.value,
+        mediaSelect.value,
+        motionSelect.checked
+      );
+      previewArea.replaceChildren();
+      if (formatSelect.value === 'feed-4x5') {
+        const canvas = document.createElement('canvas');
+        canvas.style.width = 'min(100%, 432px)';
+        canvas.style.height = 'auto';
+        canvas.style.display = 'block';
+        canvas.style.margin = '0 auto';
+        canvas.setAttribute('aria-label', 'Instagram-Podiumvorschau');
+        previewArea.append(canvas);
+        await renderPodiumFeed(canvas, currentViewModel);
+      } else {
+        screenHtml = createPodiumScreenHtml(currentViewModel);
+        const frame = document.createElement('iframe');
+        frame.title = 'Vorschau des dynamischen Schulmonitor-Podiums';
+        frame.srcdoc = screenHtml;
+        frame.style.width = '100%';
+        frame.style.aspectRatio = '16 / 9';
+        frame.style.border = '1px solid #444';
+        frame.style.background = '#15171b';
+        previewArea.append(frame);
+      }
+      createButton.disabled = false;
+    } catch (error) {
+      podiumOpenError(error.message);
+    } finally {
+      previewButton.disabled = false;
+    }
+  });
+
+  createButton.addEventListener('click', async () => {
+    if (!currentViewModel) return;
+    if (currentViewModel.format === 'feed-4x5') {
+      const canvas = previewArea.querySelector('canvas');
+      if (!canvas) {
+        podiumOpenError('Die Bildvorschau fehlt. Bitte erstelle sie erneut.');
+        return;
+      }
+      let blob;
+      try {
+        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      } catch {
+        podiumOpenError('Der Instagram-Beitrag konnte wegen eines nicht exportierbaren Bildes nicht erstellt werden.');
+        return;
+      }
+      if (!blob) {
+        podiumOpenError('Der Instagram-Beitrag konnte nicht exportiert werden.');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'slzb-podium-instagram.png';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      const blob = new Blob([screenHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'slzb-podium-schulmonitor.html';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.findPodiumCandidates = findPodiumCandidates;
+  window.createPodiumOutputViewModel = createPodiumOutputViewModel;
+  window.renderPodiumFeed = renderPodiumFeed;
+  window.createPodiumScreenHtml = createPodiumScreenHtml;
+  window.openPodiumOutput = openPodiumOutput;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    createPodiumOutputViewModel,
+    createPodiumScreenHtml,
+    findPodiumCandidates,
+    podiumApprovedProfileMedia,
+    podiumResultText,
+    renderPodiumFeed
+  };
+}

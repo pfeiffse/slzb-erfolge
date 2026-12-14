@@ -1,0 +1,543 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+require('./../../slzb-v3/features/events/competition-result-view-model.js');
+const {
+  createPodiumOutputViewModel,
+  createPodiumScreenHtml,
+  findPodiumCandidates,
+  podiumApprovedProfileMedia,
+  podiumResultText,
+  renderPodiumFeed
+} = createRequire(import.meta.url)('../../slzb-v3/features/output/podium-output.js');
+
+const competition = {
+  id: 'synthetic-competition',
+  name: 'OUTPUT-002 Synthetic D-Cup',
+  location: 'Berlin',
+  starts_on: '2026-12-10',
+  ends_on: '2026-12-11'
+};
+
+function result(id, placement, name, options = {}) {
+  const profileId = `profile-${placement}`;
+  const participantNames = options.names || [name];
+  return {
+    id,
+    competition_id: options.competitionId || competition.id,
+    result_type: participantNames.length > 1 ? 'team' : 'individual',
+    event_date: '2026-12-10',
+    discipline: options.discipline || '500 m',
+    round: options.round || 'Finale',
+    placement,
+    medal: options.medal || null,
+    result_text: options.resultText ?? `${placement}:02,34`,
+    result_value: options.resultValue ?? null,
+    result_unit: options.resultUnit ?? '',
+    status: options.publicationStatus || 'bestaetigt',
+    source_data: {
+      _import: {
+        category: options.category || 'U18',
+        result_status: options.sportingStatus || 'OK',
+        achievement: options.achievement || null
+      }
+    },
+    participants: participantNames.map((participantName, index) => {
+      const currentProfileId = participantNames.length === 1
+        ? profileId
+        : `${profileId}-${index + 1}`;
+      return {
+        athlete_profile_id: currentProfileId,
+        participant_role: index ? 'Teammitglied' : 'athlete',
+        position: index + 1,
+        is_reserve: false,
+        profile: {
+          id: currentProfileId,
+          name: participantName,
+          bild_url: options.photos?.[index] || null
+        }
+      };
+    })
+  };
+}
+
+const results = [
+  result('result-1', 1, 'Synthetic Athlete 01', {
+    resultText: '1:02,34',
+    achievement: { type: 'PB', label: 'PB' }
+  }),
+  result('result-2', 2, 'Synthetic Athlete 02', {
+    resultText: '',
+    resultValue: 6234,
+    resultUnit: 'Punkte'
+  }),
+  result('result-3', 3, 'Synthetic Athlete 03', {
+    resultText: '1:05,80'
+  })
+];
+
+const resultIds = ['result-1', 'result-2', 'result-3'];
+const definition = (format, selectedResults = results) => ({
+  family: 'podium',
+  resultIds: selectedResults.map(item => item.id),
+  format,
+  theme: 'slzb-default',
+  media: { mode: 'auto' },
+  motion: { enabled: true }
+});
+
+function makeCanvas() {
+  const calls = [];
+  const textDraws = [];
+  let imageDraws = 0;
+  const ctx = {
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+    strokeRect() {}, save() {}, restore() {}, rect() {}, clip() {},
+    drawImage() { imageDraws += 1; }, closePath() {},
+    measureText: text => ({ width: String(text).length * 18 }),
+    fillText(text, x, y) {
+      calls.push(String(text));
+      textDraws.push({ text: String(text), x, y, font: ctx.font });
+    }
+  };
+  return {
+    calls,
+    textDraws,
+    get imageDraws() { return imageDraws; },
+    canvas: { getContext: () => ctx }
+  };
+}
+
+test('one output view model binds the three canonical results and source facts', () => {
+  const viewModel = createPodiumOutputViewModel(
+    definition('feed-4x5'),
+    results,
+    competition
+  );
+  assert.deepEqual(viewModel.resultIds, resultIds);
+  assert.deepEqual(viewModel.results.map(item => item.placement), [1, 2, 3]);
+  assert.deepEqual(
+    viewModel.results.map(item => item.participants[0].name),
+    ['Synthetic Athlete 01', 'Synthetic Athlete 02', 'Synthetic Athlete 03']
+  );
+  assert.equal(viewModel.results[0].achievement.label, 'PB');
+  assert.equal(viewModel.results[1].resultText, '');
+  assert.equal(viewModel.results[1].resultValue, 6234);
+  assert.equal(viewModel.competition.name, 'OUTPUT-002 Synthetic D-Cup');
+  assert.equal(viewModel.discipline.name, '500 m');
+});
+
+test('static and dynamic definitions retain exactly the same selected result IDs', () => {
+  const feed = createPodiumOutputViewModel(definition('feed-4x5'), results, competition);
+  const screen = createPodiumOutputViewModel(definition('screen-16x9'), results, competition);
+  assert.deepEqual(feed.resultIds, screen.resultIds);
+  assert.deepEqual(
+    feed.results.map(({ placement, resultText, achievement, participants }) => ({
+      placement, resultText, achievement, participants
+    })),
+    screen.results.map(({ placement, resultText, achievement, participants }) => ({
+      placement, resultText, achievement, participants
+    }))
+  );
+});
+
+test('mixed and team results retain every ordered participant and profile reference', () => {
+  const teamResults = [
+    result('team-1', 1, '', { names: ['Relay Member A', 'Relay Member B'] }),
+    results[1],
+    results[2]
+  ];
+  const viewModel = createPodiumOutputViewModel(
+    definition('feed-4x5', teamResults),
+    teamResults,
+    competition
+  );
+  assert.deepEqual(
+    viewModel.results[0].participants.map(participant => participant.name),
+    ['Relay Member A', 'Relay Member B']
+  );
+  assert.deepEqual(
+    viewModel.results[0].participants.map(participant => participant.position),
+    [1, 2]
+  );
+  assert.equal(viewModel.results[0].profileIds.length, 2);
+});
+
+test('duplicate participant names never share approved profile photos', async () => {
+  const duplicateResults = [
+    result('shared-1', 1, 'Shared Athlete', {
+      photos: ['https://images.example/shared-one.jpg']
+    }),
+    result('shared-2', 2, 'Shared Athlete', {
+      photos: ['https://images.example/shared-two.jpg']
+    }),
+    results[2]
+  ];
+  const originalCheck = globalThis.pruefeDatenschutzKanal;
+  globalThis.pruefeDatenschutzKanal = async names => ({
+    allowed: true,
+    decisions: names.map(name => ({
+      name,
+      nameBlocked: false,
+      photoBlocked: false
+    }))
+  });
+  try {
+    const vm = createPodiumOutputViewModel(
+      definition('feed-4x5', duplicateResults),
+      duplicateResults,
+      competition
+    );
+    const approved = await podiumApprovedProfileMedia(
+      vm,
+      definition('feed-4x5', duplicateResults),
+      'social',
+      { ...competition, results: duplicateResults }
+    );
+    assert.deepEqual(approved, {});
+  } finally {
+    if (originalCheck === undefined) delete globalThis.pruefeDatenschutzKanal;
+    else globalThis.pruefeDatenschutzKanal = originalCheck;
+  }
+});
+
+test('podium validation rejects different events, duplicate placements, missing participants and DNS/DNF/DSQ', () => {
+  assert.throws(
+    () => createPodiumOutputViewModel(
+      definition('feed-4x5', [
+        results[0],
+        result('other-event', 2, 'Other', { competitionId: 'other-competition' }),
+        results[2]
+      ]),
+      [
+        results[0],
+        result('other-event', 2, 'Other', { competitionId: 'other-competition' }),
+        results[2]
+      ],
+      competition
+    ),
+    /derselben Veranstaltung/
+  );
+  assert.throws(
+    () => createPodiumOutputViewModel(
+      definition('feed-4x5', [results[0], result('duplicate', 1, 'Other'), results[2]]),
+      [results[0], result('duplicate', 1, 'Other'), results[2]],
+      competition
+    ),
+    /eindeutigen Plätze/
+  );
+  assert.throws(
+    () => createPodiumOutputViewModel(
+      definition('feed-4x5', [results[0], results[1], result('dns', 3, '', { names: [], sportingStatus: 'DNS' })]),
+      [results[0], results[1], result('dns', 3, '', { names: [], sportingStatus: 'DNS' })],
+      competition
+    ),
+    /DNS/
+  );
+  const candidates = findPodiumCandidates(
+    [results[0], results[1], result('dns', 3, 'Synthetic Athlete 03', { sportingStatus: 'DNF' })],
+    competition
+  );
+  assert.match(candidates[0].blocker, /DNS, DNF, DSQ/);
+});
+
+test('partial podiums are visible as blockers and never receive inferred places', () => {
+  const candidates = findPodiumCandidates(results.slice(0, 2), competition);
+  assert.equal(candidates.length, 1);
+  assert.match(candidates[0].blocker, /Platz 3 fehlt/);
+  assert.deepEqual(candidates[0].resultIds, ['result-1', 'result-2']);
+});
+
+test('no, all and partial approved photos render in both formats without broken states', async () => {
+  const images = {
+    'profile-1': 'https://images.example/one.jpg',
+    'profile-2': 'https://images.example/two.jpg',
+    'profile-3': 'https://images.example/three.jpg'
+  };
+  const original = {
+    ladeMontserrat: globalThis.ladeMontserrat,
+    ladeLogo: globalThis.ladeLogo,
+    ladeBild: globalThis.ladeBild,
+    drawLogo: globalThis.drawLogo,
+    slzbRoundRect: globalThis.slzbRoundRect,
+    _slzbLogo: globalThis._slzbLogo,
+    document: globalThis.document
+  };
+  Object.assign(globalThis, {
+    ladeMontserrat: async () => {},
+    ladeLogo: async () => null,
+    ladeBild: async url => url.includes('/broken.')
+      ? null
+      : { width: 100, height: 100, taintsCanvas: url.includes('/unsafe.') },
+    drawLogo: () => 0,
+    slzbRoundRect: () => {},
+    _slzbLogo: null,
+    document: {
+      createElement: () => {
+        let image = null;
+        return {
+          getContext: () => ({
+            drawImage: value => { image = value; },
+            getImageData: () => {
+              if (image?.taintsCanvas) throw new Error('Canvas is not origin-clean');
+              return {};
+            }
+          })
+        };
+      }
+    }
+  });
+  try {
+    for (const [mode, approved] of [
+      ['none', {}],
+      ['all', images],
+      ['partial', {
+        'profile-1': 'https://images.example/broken.jpg',
+        'profile-2': images['profile-2']
+      }]
+    ]) {
+      for (const format of ['feed-4x5', 'screen-16x9']) {
+        const vm = createPodiumOutputViewModel(
+          { ...definition(format), media: { mode: mode === 'none' ? 'none' : 'auto' } },
+          results,
+          competition,
+          { approvedProfileMediaById: approved }
+        );
+        assert.equal(vm.media.profileMedia.length, Object.keys(approved).length);
+        assert.equal(vm.results.length, 3);
+        assert.deepEqual(vm.resultIds, resultIds);
+        const html = createPodiumScreenHtml(vm);
+        assert.match(html, /Synthetic Athlete 01/);
+        const { canvas } = makeCanvas();
+        await renderPodiumFeed(canvas, vm);
+        assert.equal(canvas.width, 1080);
+        assert.equal(canvas.height, 1350);
+      }
+    }
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('feed renderer falls back cleanly when photos cannot be loaded', async () => {
+  const original = {
+    ladeMontserrat: globalThis.ladeMontserrat,
+    ladeLogo: globalThis.ladeLogo,
+    ladeBild: globalThis.ladeBild,
+    drawLogo: globalThis.drawLogo,
+    slzbRoundRect: globalThis.slzbRoundRect,
+    _slzbLogo: globalThis._slzbLogo,
+    document: globalThis.document
+  };
+  const { calls, canvas } = makeCanvas();
+  Object.assign(globalThis, {
+    ladeMontserrat: async () => {},
+    ladeLogo: async () => null,
+    ladeBild: async () => null,
+    drawLogo: () => 0,
+    slzbRoundRect: () => {},
+    _slzbLogo: null,
+    document: {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          drawImage() {},
+          getImageData() { return {}; }
+        })
+      })
+    }
+  });
+
+  try {
+    const vm = createPodiumOutputViewModel(definition('feed-4x5'), results, competition);
+    await renderPodiumFeed(canvas, vm);
+    assert.equal(canvas.width, 1080);
+    assert.equal(canvas.height, 1350);
+    assert.ok(calls.includes('PLATZ 1'));
+    assert.ok(calls.includes('Synthetic Athlete 01'));
+    assert.ok(calls.includes('1:02,34'));
+    assert.ok(calls.includes('PB'));
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('feed cards grow for long team entries without clipping participant names or details', async () => {
+  const teamResults = [
+    result('long-team-1', 1, '', {
+      names: ['Alexandria Strongfield', 'Maximilian Independent'],
+      achievement: { type: 'PB', label: 'PB' }
+    }),
+    result('long-team-2', 2, '', {
+      names: ['Katherine Champion', 'Christopher Marathon']
+    }),
+    result('long-team-3', 3, 'Synthetic Athlete 03')
+  ];
+  const original = {
+    ladeMontserrat: globalThis.ladeMontserrat,
+    ladeLogo: globalThis.ladeLogo,
+    drawLogo: globalThis.drawLogo,
+    slzbRoundRect: globalThis.slzbRoundRect,
+    _slzbLogo: globalThis._slzbLogo
+  };
+  const cardBounds = [];
+  const rendered = makeCanvas();
+  Object.assign(globalThis, {
+    ladeMontserrat: async () => {},
+    ladeLogo: async () => null,
+    drawLogo: () => 0,
+    slzbRoundRect: (ctx, x, y, width, height) => {
+      cardBounds.push({ top: y, bottom: y + height });
+    },
+    _slzbLogo: null
+  });
+  try {
+    const vm = createPodiumOutputViewModel(
+      definition('feed-4x5', teamResults),
+      teamResults,
+      competition
+    );
+    await renderPodiumFeed(rendered.canvas, vm);
+    assert.equal(cardBounds.length, 3);
+    for (const [index, resultItem] of teamResults.entries()) {
+      const { top, bottom } = cardBounds[index];
+      const cardDraws = rendered.textDraws.filter(draw => draw.y >= top && draw.y < bottom);
+      for (const participant of resultItem.participants) {
+        for (const word of participant.profile.name.split(' ')) {
+          assert.ok(cardDraws.some(draw => draw.text.includes(word)), `missing ${word}`);
+        }
+      }
+      assert.ok(cardDraws.some(draw => draw.text === `PLATZ ${index + 1}`));
+      assert.ok(cardDraws.every(draw => {
+        const fontSize = Number(draw.font.match(/(\d+)px/)?.[1] || 0);
+        return draw.y + fontSize <= bottom;
+      }));
+    }
+    assert.ok(rendered.calls.includes('PB'));
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('a photo that would taint the export canvas falls back to typography', async () => {
+  const original = {
+    ladeMontserrat: globalThis.ladeMontserrat,
+    ladeLogo: globalThis.ladeLogo,
+    ladeBild: globalThis.ladeBild,
+    drawLogo: globalThis.drawLogo,
+    slzbRoundRect: globalThis.slzbRoundRect,
+    _slzbLogo: globalThis._slzbLogo,
+    document: globalThis.document
+  };
+  Object.assign(globalThis, {
+    ladeMontserrat: async () => {},
+    ladeLogo: async () => null,
+    ladeBild: async () => ({ width: 100, height: 100, taintsCanvas: true }),
+    drawLogo: () => 0,
+    slzbRoundRect: () => {},
+    _slzbLogo: null,
+    document: {
+      createElement: () => {
+        let image = null;
+        return {
+          getContext: () => ({
+            drawImage: value => { image = value; },
+            getImageData: () => {
+              if (image?.taintsCanvas) throw new Error('Canvas is not origin-clean');
+              return {};
+            }
+          })
+        };
+      }
+    }
+  });
+  try {
+    const vm = createPodiumOutputViewModel(
+      definition('feed-4x5'),
+      results,
+      competition,
+      { approvedProfileMediaById: { 'profile-1': 'https://images.example/unsafe.jpg' } }
+    );
+    const rendered = makeCanvas();
+    await renderPodiumFeed(rendered.canvas, vm);
+    assert.equal(rendered.imageDraws, 0);
+    assert.equal(rendered.canvas.width, 1080);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('screen output uses view-model values, contains the five-stage order and honors disabled motion', () => {
+  const moving = createPodiumOutputViewModel(
+    definition('screen-16x9'),
+    results,
+    competition
+  );
+  const html = createPodiumScreenHtml(moving);
+  assert.match(html, /1920px/);
+  assert.match(html, /setInterval/);
+  assert.ok(
+    html.indexOf('sort((a,b)=>b.placement-a.placement)') <
+    html.indexOf("finish.className='scene finish'")
+  );
+  assert.match(html, /Synthetic Athlete 01/);
+  assert.match(html, /1:02,34/);
+  assert.match(html, /PB/);
+
+  const still = createPodiumOutputViewModel(
+    { ...definition('screen-16x9'), motion: { enabled: false } },
+    results,
+    competition
+  );
+  const staticHtml = createPodiumScreenHtml(still);
+  assert.doesNotMatch(staticHtml, /setInterval/);
+  assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
+});
+
+test('official result text takes precedence over a numeric value without inventing badge text', () => {
+  const resultModel = createPodiumOutputViewModel(
+    definition('feed-4x5', [
+      result('text-and-number-1', 1, 'One', { resultText: '01:02.30', resultValue: 62.3, resultUnit: 's' }),
+      results[1],
+      results[2]
+    ]),
+    [
+      result('text-and-number-1', 1, 'One', { resultText: '01:02.30', resultValue: 62.3, resultUnit: 's' }),
+      results[1],
+      results[2]
+    ],
+    competition
+  );
+  assert.equal(podiumResultText(resultModel.results[0]), '01:02.30');
+  assert.equal(resultModel.results[0].achievement, null);
+});
+
+test('a defaulted status in the legacy result view model is not presented as source fact', () => {
+  const rows = results.map(item => ({
+    ...item,
+    source_data: { _import: { category: 'U18' } }
+  }));
+  const viewModel = createPodiumOutputViewModel(
+    definition('feed-4x5', rows),
+    rows,
+    competition
+  );
+  assert.deepEqual(viewModel.results.map(item => item.sportingStatus), ['', '', '']);
+});
