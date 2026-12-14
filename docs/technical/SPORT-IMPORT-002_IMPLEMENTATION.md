@@ -52,6 +52,25 @@ werden keine Profilstammdaten verändert. Die Produktionsmetadaten bestätigen
 die optionalen Profilspalten; das Replay-Schema kann sie auslassen und wird
 schema-aware behandelt.
 
+Manuelle Profilzuordnungen gelten innerhalb eines Import-Batches für dieselbe
+Quellidentität: zuerst exakt `Namespace + externe Beteiligten-ID`, andernfalls
+Namespace, normalisierter Quellname und derselbe Kategorie-/Klassifikations-/
+Sportkontext. Ein exakter Profilname oder Alias hebt diese Kontextgrenze nicht
+automatisch auf. Die UI bietet dafür eine zusätzliche, standardmäßig deaktivierte
+Bestätigung, mit der der Trainer die angezeigten Vorkommen desselben Quellnamens
+über mehrere Kontexte ausdrücklich als eine Person verbinden kann. Bei
+widersprüchlichen Serververknüpfungen bleibt diese Verbindung gesperrt.
+Wiederholt sich ein Name ohne externe ID in mehreren Positionen derselben
+Staffel/Teamzeile, erhält jede Position eine eigene manuelle Zuordnung; solche
+Namensprovenienz wird nicht als bestätigter Alias wiederverwendet.
+Mehrfachzuordnung desselben Profils in einer Ergebniszeile blockiert weiterhin
+den Import.
+Widersprüchliche serverbestätigte Profilkandidaten blockieren die Zuordnung;
+ein einzelner bestätigter Crosswalk- oder exakter externer Profil-ID-Treffer wird
+wiederverwendet und als bestätigte Importprovenienz gespeichert. Eine manuelle
+Korrektur ersetzt die Zuordnung für alle Vorkommen derselben bestätigten Batch-Identität.
+Explizit abgewählte Zeilen bleiben bei solchen Korrekturen abgewählt.
+
 Die Identity-Wrapper-RPC prüft kanonische Identitätsfelder vor dem Aufruf der
 bestehenden Ergebnis-RPC und weist Überlängen zurück, statt sie stillschweigend
 abzuschneiden. Bei erneutem Quellschlüssel führen abweichende bestätigte
@@ -78,6 +97,10 @@ Die Workspace-Integration beschränkt sich auf Import und Ergebnisverwaltung.
 Das kanonische View-Model ist eine lesende Projektion; dieser MVP fügt keine
 Meldungs-, Broadcast- oder sonstigen Ausgabe-Workflows hinzu und kopiert
 Ergebnisfakten nicht in ausgabespezifische Editierfelder.
+Die Importansicht zeigt eine kompakte Bereitschafts-/Problemeübersicht; die
+vollständige Spaltenzuordnung ist standardmäßig eingeklappt und öffnet sich
+automatisch, wenn erforderliche Zuordnungen fehlen oder kollidieren. Datei und
+Tabellen-Paste verwenden dieselbe lokale Analyse- und Vorschau-Pipeline.
 
 ## Technische Grenzen des MVP
 

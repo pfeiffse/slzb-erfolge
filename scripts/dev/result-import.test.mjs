@@ -77,6 +77,7 @@ async function prepareFixture(context, source = fixture) {
     familyDefault: '',
     profiles,
     profileSelections: {},
+    crossContextIdentitySelections: new Map(),
     profileMatches: {},
     sourceIdentityMatches: {},
     prepared: [],
@@ -445,6 +446,362 @@ test('synthetic D-Cup fixture contains the requested placements and one two-pers
   assert.equal(rows.filter(row => row.sourceResultId === 'dcup-500-maria').length, 2);
 });
 
+test('one manual D-Cup person match covers the same unambiguous athlete across source categories and relay', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(fixture);
+  const header = context.resultImportUniversalFindHeader(rows);
+  const headers = rows[header.index].map(value => String(value).trim());
+  const state = {
+    competitionId: 'SYNTHETIC-DCUP',
+    batchId: '00000000-0000-4000-8000-000000000099',
+    rows,
+    headers,
+    headerIndex: header.index,
+    headerNeedsMapping: header.needsMapping,
+    mapping: context.resultImportUniversalSuggestedMapping(headers),
+    familyDefault: '',
+    profiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    prepared: [],
+    selectedRows: new Set(),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null,
+    mappingExpanded: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context);
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  const mariaOccurrences = [2, 5, 7, 10].map(rowNumber =>
+    context.resultImportUniversalParticipantSourceInputs(
+      rows[rowNumber - 1],
+      state,
+      rowNumber
+    )[0]
+  );
+  assert.equal(new Set(mariaOccurrences.map(identity => identity.selectionKey)).size, 3);
+  assert.equal(mariaOccurrences[0].selectionKey, mariaOccurrences[3].selectionKey);
+  const relayIdentity = context.resultImportUniversalParticipantSourceInputs(
+    rows[6],
+    state,
+    7
+  )[0];
+  assert.equal(relayIdentity.externalId, '');
+  assert.equal(relayIdentity.sourceNamespace, 'dcup-fixture');
+
+  const firstMariaIdentity = mariaOccurrences[0];
+  await context.resultImportUniversalSetProfile(
+    firstMariaIdentity.selectionKey,
+    profiles[0].id
+  );
+  assert.equal(state.prepared.find(row => row.rowNumber === 2).errors.length, 0);
+  assert.ok(state.prepared.find(row => row.rowNumber === 5).errors.length > 0);
+  assert.ok(state.prepared.find(row => row.rowNumber === 7).errors.length > 0);
+
+  const crossContextControl = context.resultImportUniversalParticipantSelectors(
+    state.prepared.find(row => row.rowNumber === 2)
+  );
+  assert.match(crossContextControl, /data-result-import-cross-context=/);
+  assert.match(crossContextControl, /Junioren B/);
+  assert.match(crossContextControl, /Juniorinnen/);
+  assert.match(crossContextControl, /Junioren A\/B/);
+  await context.resultImportUniversalSetCrossContextIdentity(
+    firstMariaIdentity.crossContextSelectionKey,
+    true
+  );
+
+  for (const rowNumber of [2, 5, 10]) {
+    const row = state.prepared.find(item => item.rowNumber === rowNumber);
+    assert.equal(row.errors.length, 0, row.errors.join('; '));
+    assert.equal(row.participants[0].athlete_profile_id, profiles[0].id);
+    assert.equal(
+      state.participantSourceIdentities[rowNumber][0].identity_confirmed,
+      true
+    );
+  }
+  const relay = state.prepared.find(item => item.rowNumber === 7);
+  assert.equal(relay.participants[0].athlete_profile_id, profiles[0].id);
+  assert.ok(relay.errors.some(error => error.includes('Samuel Zschätzsch')));
+
+  const samuel = context.resultImportUniversalParticipantSourceInputs(
+    rows[6],
+    state,
+    7
+  )[1];
+  await context.resultImportUniversalSetProfile(samuel.selectionKey, profiles[4].id);
+  const completedRelay = state.prepared.find(item => item.rowNumber === 7);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(completedRelay.participants.map(person => person.athlete_profile_id))),
+    [profiles[0].id, profiles[4].id]
+  );
+  assert.equal(completedRelay.errors.length, 0, completedRelay.errors.join('; '));
+  assert.ok(
+    state.prepared.find(item => item.rowNumber === 9).errors.some(error =>
+      error.includes('Unbekannter Name')
+    )
+  );
+
+  const mapping = context.resultImportUniversalMappingHtml();
+  assert.doesNotMatch(mapping, /data-result-import-advanced-mapping[^>]*\sopen>/);
+});
+
+test('one exact profile name does not silently merge distinct source people across contexts', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\tSource System\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tAlex Same\tJunior B\tprovider-a\n' +
+    'ranking\tindividual\t200 m\t2026-12-05\t2\tAlex Same\tJuniorinnen\tprovider-a'
+  );
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles: [{ ...profiles[0], name: 'Alex Same' }],
+    profileSelections: {},
+    crossContextIdentitySelections: new Map(),
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context);
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  const first = context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2)[0];
+  const second = context.resultImportUniversalParticipantSourceInputs(rows[2], state, 3)[0];
+  assert.notEqual(first.selectionKey, second.selectionKey);
+  await context.resultImportUniversalSetProfile(first.selectionKey, state.profiles[0].id);
+  assert.equal(state.prepared[0].errors.length, 0);
+  assert.ok(state.prepared[1].errors.length > 0);
+  assert.equal(state.crossContextIdentitySelections.size, 0);
+  const control = context.resultImportUniversalParticipantSelectors(state.prepared[0]);
+  assert.match(control, /alle Vorkommen von „Alex Same“/);
+  assert.match(control, /Junior B/);
+  assert.match(control, /Juniorinnen/);
+  assert.doesNotMatch(control, /aria-label="[^"]+"\s+checked(?:\s|>)/);
+});
+
+test('cross-context confirmation is invalidated on remapping and restores saved local matches', async () => {
+  const context = createBrowserContext();
+  const source = [
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\tSource System\tSource Result ID\tAlternate Result ID',
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tAlex Same\tJunior B\tprovider-a\tresult-1\talt-1',
+    'ranking\tindividual\t200 m\t2026-12-05\t2\tAlex Same\tJuniorinnen\tprovider-a\tresult-2\talt-2',
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\tSource System\tSource Result ID\tAlternate Result ID',
+    'ranking\tindividual\t300 m\t2026-12-05\t3\tAlex Same\tJunior A\tprovider-a\tresult-3\talt-3'
+  ].join('\n');
+  const rows = context.resultImportUniversalParseDelimited(source);
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles: [{ ...profiles[0], name: 'Alex Same' }, profiles[1]],
+    profileSelections: {},
+    crossContextIdentitySelections: new Map(),
+    activeCrossContextIdentityKeys: new Set(),
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context);
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  const first = context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2)[0];
+  const second = context.resultImportUniversalParticipantSourceInputs(rows[2], state, 3)[0];
+  state.profileSelections[first.contextSelectionKey] = state.profiles[0].id;
+  await context.resultImportUniversalPrepareRows();
+  await context.resultImportUniversalSetCrossContextIdentity(
+    first.crossContextSelectionKey,
+    true
+  );
+  assert.equal(state.prepared.find(row => row.rowNumber === 5).errors.length, 0);
+  assert.equal(state.profileSelections[first.contextSelectionKey], state.profiles[0].id);
+
+  const additionalOccurrence = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\tSource System\tSource Result ID\tAlternate Result ID\n' +
+    'ranking\tindividual\t400 m\t2026-12-05\t4\tAlex Same\tJunior A/B\tprovider-a\tresult-4\talt-4'
+  );
+  state.rows.push(additionalOccurrence[1]);
+  await context.resultImportUniversalPrepareRows();
+  assert.equal(state.crossContextIdentitySelections.size, 0);
+  assert.ok(state.prepared.find(row => row.rowNumber === 6).errors.length > 0);
+
+  await context.resultImportUniversalSetCrossContextIdentity(
+    first.crossContextSelectionKey,
+    true
+  );
+  await context.resultImportUniversalSetProfile(
+    first.crossContextSelectionKey,
+    profiles[1].id
+  );
+  await context.resultImportUniversalSetCrossContextIdentity(
+    first.crossContextSelectionKey,
+    false
+  );
+  assert.equal(state.profileSelections[first.contextSelectionKey], state.profiles[0].id);
+  assert.equal(state.profileSelections[second.contextSelectionKey], undefined);
+  assert.equal(state.prepared.find(row => row.rowNumber === 2).participants[0].athlete_profile_id, state.profiles[0].id);
+  assert.ok(state.prepared.find(row => row.rowNumber === 3).errors.length > 0);
+
+  await context.resultImportUniversalSetCrossContextIdentity(
+    first.crossContextSelectionKey,
+    true
+  );
+  const selectors = Object.entries(state.mapping).map(([field, index]) => ({
+    dataset: { resultImportMap: field },
+    value: String(field === 'source_result_id' ? 9 : index)
+  }));
+  context.document.querySelectorAll = () => selectors;
+  context.document.getElementById = () => null;
+  await context.resultImportUniversalMappingChanged();
+  assert.equal(state.crossContextIdentitySelections.size, 0);
+  assert.equal(state.profileSelections[first.crossContextSelectionKey], undefined);
+  assert.equal(state.profileSelections[first.contextSelectionKey], state.profiles[0].id);
+  assert.ok(state.prepared.find(row => row.rowNumber === 3).errors.length > 0);
+  assert.ok(state.prepared.find(row => row.rowNumber === 5).errors.length > 0);
+  assert.ok(state.prepared.find(row => row.rowNumber === 6).errors.length > 0);
+
+  await context.resultImportUniversalSetCrossContextIdentity(
+    first.crossContextSelectionKey,
+    true
+  );
+  await context.resultImportUniversalHeaderChanged('3');
+  assert.equal(state.crossContextIdentitySelections.size, 0);
+  assert.equal(state.prepared.length, 2);
+  assert.ok(state.prepared.every(row => row.errors.length > 0));
+});
+
+test('a relay with two people manually assigned to the same profile is blocked', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tPosition\tSource System\n' +
+    'team-relay\trelay\tMixed Relay\t2026-12-05\t2\tMaria Hübner|Nele Pechstein\t1|2\tdcup-fixture'
+  );
+  const state = {
+    competitionId: 'SYNTHETIC-DCUP',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set([2]),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context);
+  await context.resultImportUniversalResolveSourceIdentities();
+  const first = context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2);
+  state.profileSelections[first[0].selectionKey] = profiles[0].id;
+  state.profileSelections[first[1].selectionKey] = profiles[0].id;
+  await context.resultImportUniversalPrepareRows();
+
+  assert.ok(state.prepared[0].errors.some(error =>
+    error.includes('Ein Profil ist in derselben Ergebniszeile mehrfach zugeordnet')
+  ));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(
+      state.prepared[0].participants.map(person => person.athlete_profile_id)
+    )),
+    [profiles[0].id, profiles[0].id]
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await context.resultImportUniversalBuildItems())),
+    []
+  );
+});
+
+test('a repeated relay name without external IDs is separately assignable and never auto-propagated', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tSource System\n' +
+    'team-relay\trelay\tMixed Relay\t2026-12-05\t2\tMaria Hübner|Maria Hübner\tprovider-a'
+  );
+  const duplicateProfiles = [
+    profiles[0],
+    { ...profiles[0], id: '00000000-0000-4000-8000-000000000099' }
+  ];
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles: duplicateProfiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context, {
+    'provider-a:maria hubner': [duplicateProfiles[0].id]
+  });
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  const people = context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2);
+  assert.equal(people[0].duplicateNameInRow, true);
+  assert.equal(people[1].duplicateNameInRow, true);
+  assert.notEqual(people[0].selectionKey, people[1].selectionKey);
+  assert.ok(state.prepared[0].errors.some(error =>
+    error.includes('jede Position muss manuell zugeordnet werden')
+  ));
+  assert.equal(state.prepared[0].participants.length, 0);
+  const selectors = context.resultImportUniversalParticipantSelectors(state.prepared[0]);
+  assert.equal((selectors.match(/data-result-import-name=/g) || []).length, 2);
+  assert.match(selectors, /Wiederholter Name/);
+
+  await context.resultImportUniversalSetProfile(people[0].selectionKey, duplicateProfiles[0].id);
+  assert.equal(state.prepared[0].errors.length > 0, true);
+  assert.equal(state.prepared[0].participants.length, 1);
+  await context.resultImportUniversalSetProfile(people[1].selectionKey, duplicateProfiles[1].id);
+  assert.equal(state.prepared[0].errors.length, 0, state.prepared[0].errors.join('; '));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(
+      state.prepared[0].participants.map(person => person.athlete_profile_id)
+    )),
+    duplicateProfiles.map(profile => profile.id)
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(
+      state.participantSourceIdentities[2].map(identity => identity.identity_confirmed)
+    )),
+    [false, false]
+  );
+});
+
 test('manual matching classifies EXACT, SUGGESTED, AMBIGUOUS and UNMATCHED without auto-linking', () => {
   const context = createBrowserContext();
   assert.equal(
@@ -597,11 +954,16 @@ test('external result and participant IDs require a non-generic source namespace
   );
 });
 
-test('manual assignments for same-name people are isolated by row and class context', async () => {
+test('manual assignments isolate same-name people across distinct class contexts', async () => {
   const context = createBrowserContext();
   const duplicateProfiles = [
-    { ...profiles[0], klasse: 'Junior A' },
-    { ...profiles[0], id: '00000000-0000-4000-8000-000000000099', klasse: 'Junior B' }
+    { ...profiles[0], name: 'Alex Same', klasse: 'Junior A' },
+    {
+      ...profiles[0],
+      name: 'Alex Same',
+      id: '00000000-0000-4000-8000-000000000099',
+      klasse: 'Junior B'
+    }
   ];
   const rows = context.resultImportUniversalParseDelimited(
     'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\n' +
@@ -650,8 +1012,467 @@ test('manual assignments for same-name people are isolated by row and class cont
     JSON.parse(JSON.stringify(
       state.prepared.map(row => row.participants[0].athlete_profile_id)
     )),
-    duplicateProfiles.map(profile => profile.id)
+    [duplicateProfiles[0].id, duplicateProfiles[1].id]
   );
+
+  const collisionRows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tAlex Same\tJunior A\n' +
+    'ranking\tindividual\t200 m\t2026-12-05\t2\tAlex Same\tJunior A'
+  );
+  const collisionState = {
+    ...state,
+    rows: collisionRows,
+    headerIndex: 0,
+    mapping: context.resultImportUniversalSuggestedMapping(collisionRows[0])
+  };
+  const collisionKeys = collisionRows.slice(1).map((row, index) =>
+    context.resultImportUniversalParticipantSourceInputs(
+      row,
+      collisionState,
+      index + 2
+    )[0].selectionKey
+  );
+  assert.notEqual(collisionKeys[0], collisionKeys[1]);
+});
+
+test('manual matches propagate through a namespaced external ID across rows and relay participants', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tAthlete ID\tSource System\tCategory\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tNele Pechstein\tperson-77\tprovider-a\tJunior B\n' +
+    'team-relay\trelay\tMixed Relay\t2026-12-05\t2\tNele Pechstein|Maria Hübner\tperson-77|person-1\tprovider-a\tJunior B\n' +
+    'ranking\tindividual\t1500 m\t2026-12-05\t3\tNele Pechstein (corrected spelling)\tperson-77\tprovider-a\tJunior A'
+  );
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context);
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  const relayPeople = context.resultImportUniversalParticipantSourceInputs(
+    rows[2], state, 3
+  );
+  const firstResultPerson = context.resultImportUniversalParticipantSourceInputs(
+    rows[1], state, 2
+  )[0];
+  assert.equal(relayPeople[0].selectionKey, firstResultPerson.selectionKey);
+  assert.notEqual(relayPeople[0].selectionKey, relayPeople[1].selectionKey);
+
+  state.profileSelections[relayPeople[0].selectionKey] = profiles[1].id;
+  state.profileSelections[relayPeople[1].selectionKey] = profiles[0].id;
+  await context.resultImportUniversalPrepareRows();
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(state.prepared.map(row => row.errors.length))),
+    [0, 0, 0]
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(
+      state.prepared.map(row => row.participants.map(person => person.athlete_profile_id))
+    )),
+    [[profiles[1].id], [profiles[1].id, profiles[0].id], [profiles[1].id]]
+  );
+  assert.equal(state.participantSourceIdentities[2][0].identity_confirmed, true);
+  assert.equal(state.participantSourceIdentities[3][0].identity_confirmed, true);
+  assert.equal(state.participantSourceIdentities[4][0].identity_confirmed, true);
+  assert.equal(
+    state.participantSourceIdentities[4][0].source_name_normalized,
+    'nele pechstein corrected spelling'
+  );
+});
+
+test('name-based manual matches propagate only within matching namespace and identity context', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tSource System\tCategory\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tNo Profile\tprovider-a\tJunior A\n' +
+    'ranking\tindividual\t200 m\t2026-12-05\t2\tNo Profile\tprovider-a\tJunior A\n' +
+    'ranking\tindividual\t300 m\t2026-12-05\t3\tNo Profile\tprovider-a\tJunior B\n' +
+    'ranking\tindividual\t400 m\t2026-12-05\t4\tNo Profile\tprovider-b\tJunior A'
+  );
+  const duplicateProfiles = [
+    { ...profiles[0], name: 'Alex Same', klasse: 'Junior A' },
+    { ...profiles[1], name: 'Alex Same', klasse: 'Junior B' }
+  ];
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles: duplicateProfiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  const identities = rows.slice(1).map((row, index) =>
+    context.resultImportUniversalParticipantSourceInputs(row, state, index + 2)[0]
+  );
+  assert.equal(identities[0].selectionKey, identities[1].selectionKey);
+  assert.notEqual(identities[0].selectionKey, identities[2].selectionKey);
+  assert.notEqual(identities[0].selectionKey, identities[3].selectionKey);
+
+  state.profileSelections[identities[0].selectionKey] = duplicateProfiles[0].id;
+  state.profileSelections[identities[2].selectionKey] = duplicateProfiles[1].id;
+  state.profileSelections[identities[3].selectionKey] = duplicateProfiles[0].id;
+  await context.resultImportUniversalPrepareRows();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(state.prepared.map(row => row.errors.length))),
+    [0, 0, 0, 0]
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(
+      state.prepared.map(row => row.participants[0].athlete_profile_id)
+    )),
+    [
+      duplicateProfiles[0].id,
+      duplicateProfiles[0].id,
+      duplicateProfiles[1].id,
+      duplicateProfiles[0].id
+    ]
+  );
+});
+
+test('server-confirmed participant identities are reused and retain confirmation provenance', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tAthlete ID\tSource System\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tProvider spelling\tconfirmed-1\tprovider-a'
+  );
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles,
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  installIdentityLookup(context, {
+    'provider-a:confirmed-1': [profiles[2].id]
+  });
+  await context.resultImportUniversalResolveSourceIdentities();
+  await context.resultImportUniversalPrepareRows();
+
+  assert.equal(state.prepared[0].errors.length, 0, state.prepared[0].errors.join('; '));
+  assert.equal(state.prepared[0].participants[0].athlete_profile_id, profiles[2].id);
+  assert.equal(state.participantSourceIdentities[2][0].identity_confirmed, true);
+  assert.equal(state.profileSelections[
+    context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2)[0].selectionKey
+  ], undefined);
+});
+
+test('manual reassignment propagates and never reselects rows explicitly deselected by the trainer', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tName\n' +
+    'ranking\tindividual\t100 m\t2026-12-05\t1\tAlex Same\n' +
+    'ranking\tindividual\t200 m\t2026-12-05\t2\tAlex Same'
+  );
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headerIndex: 0,
+    headers: rows[0],
+    mapping: context.resultImportUniversalSuggestedMapping(rows[0]),
+    profiles: [{ ...profiles[0], name: 'Alex Same' }, profiles[1]],
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set([3]),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null
+  };
+  context._resultImportUniversalState = state;
+  const identity = context.resultImportUniversalParticipantSourceInputs(rows[1], state, 2)[0];
+  state.profileSelections[identity.selectionKey] = profiles[0].id;
+  await context.resultImportUniversalPrepareRows();
+  state.selectedRows = new Set([2, 3]);
+  context.resultImportUniversalToggleRow(3, false);
+
+  await context.resultImportUniversalSetProfile(identity.selectionKey, profiles[1].id);
+  assert.deepEqual([...state.selectedRows], [2]);
+  assert.equal(state.prepared[0].participants[0].athlete_profile_id, profiles[1].id);
+  assert.equal(state.prepared[1].participants[0].athlete_profile_id, profiles[1].id);
+  assert.equal(state.deselectedRows.has(3), true);
+
+  await context.resultImportUniversalSetProfile(identity.selectionKey, profiles[0].id);
+  assert.deepEqual([...state.prepared.map(row => row.participants[0].athlete_profile_id)], [
+    profiles[0].id,
+    profiles[0].id
+  ]);
+  assert.deepEqual([...state.selectedRows], [2]);
+});
+
+test('advanced mapping is compact by default and opens automatically for missing mappings', () => {
+  const context = createBrowserContext();
+  const host = { innerHTML: '', querySelector: () => null };
+  context.document.getElementById = id =>
+    id === 'result-import-universal-preview' ? host : null;
+  const baseState = {
+    rows: [['Family', 'Result Type', 'Discipline', 'Date', 'Placement']],
+    headers: ['Family', 'Result Type', 'Discipline', 'Date', 'Placement'],
+    headerIndex: 0,
+    headerNeedsMapping: false,
+    mapping: {
+      family: 0,
+      result_type: 1,
+      discipline: 2,
+      event_date: 3,
+      placement: 4
+    },
+    familyDefault: '',
+    prepared: [],
+    selectedRows: new Set(),
+    profiles: [],
+    profileSelections: {},
+    serverPreview: null
+  };
+  context._resultImportUniversalState = baseState;
+  assert.doesNotMatch(
+    context.resultImportUniversalMappingHtml(),
+    /data-result-import-advanced-mapping[^>]*\sopen>/
+  );
+
+  baseState.mapping = {};
+  baseState.headerNeedsMapping = true;
+  assert.match(
+    context.resultImportUniversalMappingHtml(),
+    /data-result-import-advanced-mapping[^>]*\sopen>/
+  );
+
+  baseState.mapping = {
+    family: 0,
+    result_type: 1,
+    discipline: 2,
+    event_date: 3,
+    placement: 4
+  };
+  baseState.headerNeedsMapping = false;
+  baseState.mappingExpanded = null;
+  baseState.mapping.participant_names = 0;
+  assert.match(
+    context.resultImportUniversalMappingHtml(),
+    /data-result-import-advanced-mapping[^>]*\sopen>/
+  );
+});
+
+test('preview summary reports ready, open-person, problem, and selected counts compactly', () => {
+  const context = createBrowserContext();
+  const host = { innerHTML: '', querySelector: () => null };
+  context.document.getElementById = id =>
+    id === 'result-import-universal-preview' ? host : null;
+  const makeRow = (rowNumber, errors = []) => ({
+    rowNumber,
+    result: {
+      result_type: 'summary',
+      discipline: rowNumber === 2 ? '500 m' : '1000 m',
+      event_date: '2026-12-05',
+      placement: rowNumber === 2 ? 1 : 2,
+      result_text: null,
+      result_value: null,
+      result_unit: null,
+      title: null
+    },
+    participants: [],
+    sourceData: { _import: { family: 'ranking', result_status: 'OK' } },
+    errors,
+    state: errors.length ? 'invalid' : 'ready'
+  });
+  context._resultImportUniversalState = {
+    rows: [[], []],
+    headers: [],
+    mapping: {},
+    profiles: [],
+    profileSelections: {},
+    prepared: [
+      makeRow(2),
+      makeRow(3, ['Beteiligte Person „Alex“ muss manuell zugeordnet werden.'])
+    ],
+    selectedRows: new Set([2]),
+    serverPreview: null
+  };
+  context.resultImportUniversalRender();
+
+  const summaryHtml = host.innerHTML.match(
+    /<div class="alert alert-info">([\s\S]*?)<\/div>/
+  )?.[1];
+  assert.ok(summaryHtml);
+  assert.equal(
+    summaryHtml.replace(/\s+/g, ' ').trim(),
+    '2 Zeilen · 1 bereit · 1 mit offener Personenzuordnung · 1 mit Problemen · 0 unverändert · 0 Konflikte · 1 ausgewählt'
+  );
+  assert.match(host.innerHTML, /Zeile 2: 500 m/);
+  assert.match(host.innerHTML, /Rang 1/);
+});
+
+test('advanced mapping retains every field and corrections preserve provenance fields', async () => {
+  const context = createBrowserContext();
+  const rows = context.resultImportUniversalParseDelimited(
+    'Family\tResult Type\tDiscipline\tDate\tPlacement\tSource Result ID\tSource System\tCategory\tSource Classification\tAchievement Type\tAchievement Label\tEntry ID\tSource URL\tCorrected Discipline\n' +
+    'ranking\tsummary\t500 m\t2026-12-05\t1\tresult-1\tprovider-a\tJunior B\tMixed\tNJR\tJun B\tentry-1\thttps://example.test/500\t500 m corrected'
+  );
+  const headers = rows[0];
+  const state = {
+    competitionId: 'SYNTHETIC',
+    rows,
+    headers,
+    headerIndex: 0,
+    headerNeedsMapping: false,
+    mapping: context.resultImportUniversalSuggestedMapping(headers),
+    familyDefault: '',
+    profiles: [],
+    profileSelections: {},
+    profileMatches: {},
+    sourceIdentityMatches: {},
+    participantSourceIdentities: {},
+    prepared: [],
+    selectedRows: new Set([2]),
+    deselectedRows: new Set(),
+    serverPreview: null,
+    confirmedSelection: null,
+    mappingExpanded: null
+  };
+  context._resultImportUniversalState = state;
+  const allFields = vm.runInContext('Object.keys(RESULT_IMPORT_FIELDS)', context);
+  const mappingHtml = context.resultImportUniversalMappingHtml();
+  for (const field of allFields) {
+    assert.ok(
+      mappingHtml.includes(`data-result-import-map="${field}"`),
+      `advanced mapping should retain ${field}`
+    );
+  }
+
+  const selectors = Object.entries(state.mapping).map(([field, index]) => ({
+    dataset: { resultImportMap: field },
+    value: String(index)
+  }));
+  selectors.find(select => select.dataset.resultImportMap === 'discipline').value = '13';
+  context.document.querySelectorAll = () => selectors;
+  context.document.getElementById = () => null;
+  await context.resultImportUniversalMappingChanged();
+
+  const [prepared] = state.prepared;
+  assert.equal(prepared.result.discipline, '500 m corrected');
+  assert.equal(prepared.sourceData._import.source_result_id, 'result-1');
+  assert.equal(prepared.sourceData._import.entry_id, 'entry-1');
+  assert.equal(prepared.sourceData._import.category, 'Junior B');
+  assert.equal(prepared.sourceData._import.source_classification, 'Mixed');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(prepared.sourceData._import.achievement)),
+    { type: 'NJR', label: 'Jun B' }
+  );
+  assert.equal(prepared.result.source_url, 'https://example.test/500');
+  assert.deepEqual(
+    {
+      sourceResultId: state.mapping.source_result_id,
+      category: state.mapping.category,
+      sourceClassification: state.mapping.source_classification,
+      achievementType: state.mapping.achievement_type,
+      achievementLabel: state.mapping.achievement_label,
+      entryId: state.mapping.entry_id,
+      sourceUrl: state.mapping.source_url
+    },
+    {
+      sourceResultId: 5,
+      category: 7,
+      sourceClassification: 8,
+      achievementType: 9,
+      achievementLabel: 10,
+      entryId: 11,
+      sourceUrl: 12
+    }
+  );
+});
+
+test('file and paste inputs share parsing, readiness, and preview preparation', async () => {
+  const source = [
+    'Family\tResult Type\tDiscipline\tDate\tPlacement',
+    'ranking\tsummary\t500 m\t2026-12-05\t1'
+  ].join('\n');
+  const makeContext = () => {
+    const context = createBrowserContext();
+    context._resultImportUniversalState = {
+      competitionId: 'SYNTHETIC',
+      batchId: 'synthetic-batch',
+      profiles: [],
+      profileSelections: {},
+      profileMatches: {},
+      sourceIdentityMatches: {},
+      prepared: [],
+      selectedRows: new Set(),
+      deselectedRows: new Set(),
+      serverPreview: null,
+      confirmedSelection: null
+    };
+    return context;
+  };
+
+  const fileContext = makeContext();
+  await fileContext.resultImportUniversalFileChosen({
+    name: 'results.tsv',
+    size: source.length,
+    text: async () => source
+  });
+  const fileState = fileContext._resultImportUniversalState;
+
+  const pasteContext = makeContext();
+  pasteContext.document.getElementById = id => id === 'result-import-universal-paste'
+    ? { value: source }
+    : null;
+  await pasteContext.resultImportUniversalPaste();
+  const pasteState = pasteContext._resultImportUniversalState;
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(fileState.mapping)),
+    JSON.parse(JSON.stringify(pasteState.mapping))
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(fileState.prepared.map(row => ({
+      result: row.result,
+      errors: row.errors
+    })))),
+    JSON.parse(JSON.stringify(pasteState.prepared.map(row => ({
+      result: row.result,
+      errors: row.errors
+    }))))
+  );
+  assert.deepEqual([...fileState.selectedRows], [...pasteState.selectedRows]);
+  assert.equal(fileState.prepared[0].errors.length, 0);
 });
 
 test('first/last-name headers map to one participant; unknown headers remain manually mappable', async () => {

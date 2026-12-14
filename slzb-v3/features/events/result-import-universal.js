@@ -823,6 +823,27 @@ function resultImportUniversalIdentityContextKey(row, mapping) {
   return `v1:${JSON.stringify(values)}`;
 }
 
+function resultImportUniversalNameSelectionKey(
+  sourceName,
+  namespace,
+  identityContextKey,
+  normalizedSourceName,
+  state,
+  rowNumber,
+  participantIndex
+) {
+  const match = resultImportUniversalProfileMatch(
+    sourceName,
+    state.profiles || []
+  );
+  if (match.status === 'AMBIGUOUS') {
+    return `row:${rowNumber}:${participantIndex}:${encodeURIComponent(identityContextKey)}:${encodeURIComponent(normalizedSourceName)}`;
+  }
+  return normalizedSourceName
+    ? `source-name:${encodeURIComponent(namespace)}:${encodeURIComponent(identityContextKey)}:${encodeURIComponent(normalizedSourceName)}`
+    : `row:${rowNumber}:${participantIndex}:${encodeURIComponent(identityContextKey)}`;
+}
+
 function resultImportUniversalParticipantSourceInputs(row, state, rowNumber) {
   const values = field =>
     resultImportUniversalSplitValues(
@@ -862,13 +883,44 @@ function resultImportUniversalParticipantSourceInputs(row, state, rowNumber) {
     row,
     state.mapping
   );
+  const repeatedNames = new Map();
+  sourceNames.forEach((sourceName, index) => {
+    if (!sourceName || profileIds[index]) return;
+    const key = resultImportUniversalProfileNameKey(sourceName);
+    if (key) repeatedNames.set(key, (repeatedNames.get(key) || 0) + 1);
+  });
 
   return Array.from({ length: count }, (_unused, index) => {
     const sourceName = sourceNames[index] || '';
     const externalId = externalIds[index] || '';
+    const profileId = profileIds[index] || '';
     const normalizedSourceName = sourceName
       ? resultImportUniversalProfileNameKey(sourceName)
       : '';
+    const duplicateNameInRow = Boolean(
+      normalizedSourceName &&
+      !externalId &&
+      !profileId &&
+      repeatedNames.get(normalizedSourceName) > 1
+    );
+    const crossContextSelectionKey = normalizedSourceName
+      ? `source-name-global:${encodeURIComponent(namespace)}:${encodeURIComponent(normalizedSourceName)}`
+      : '';
+    const contextSelectionKey = externalId && namespace && namespace !== 'generic_csv'
+      ? `source-id:${encodeURIComponent(namespace)}:${encodeURIComponent(externalId)}`
+      : resultImportUniversalNameSelectionKey(
+          sourceName,
+          namespace,
+          identityContextKey,
+          normalizedSourceName,
+          state,
+          rowNumber,
+          index
+        );
+    const crossContextConfirmed =
+      !externalId &&
+      !duplicateNameInRow &&
+      state.activeCrossContextIdentityKeys?.has(crossContextSelectionKey);
     return {
       participantIndex: index,
       sourceName: sourceName || (externalId ? `Quell-ID ${externalId}` : ''),
@@ -876,13 +928,107 @@ function resultImportUniversalParticipantSourceInputs(row, state, rowNumber) {
       externalId,
       normalizedSourceName,
       identityContextKey,
-      profileId: profileIds[index] || '',
-      selectionKey: externalId
-        ? `source-id:${encodeURIComponent(namespace)}:${encodeURIComponent(externalId)}`
-        : `row:${rowNumber}:${index}:${encodeURIComponent(identityContextKey)}:${encodeURIComponent(normalizedSourceName)}`,
+      profileId,
+      duplicateNameInRow,
+      contextSelectionKey,
+      crossContextSelectionKey,
+      crossContextConfirmed,
+      selectionKey: duplicateNameInRow
+        ? `row:${rowNumber}:${index}:${encodeURIComponent(identityContextKey)}:${encodeURIComponent(normalizedSourceName)}`
+        : crossContextConfirmed
+          ? crossContextSelectionKey
+          : contextSelectionKey,
       lookupKey: `${rowNumber}:${index}`
     };
   });
+}
+
+function resultImportUniversalCrossContextIdentityGroups(state) {
+  const groups = new Map();
+  for (let offset = state.headerIndex + 1; offset < state.rows.length; offset++) {
+    const rowNumber = offset + 1;
+    const row = state.rows[offset] || [];
+    for (const identity of resultImportUniversalParticipantSourceInputs(
+      row,
+      state,
+      rowNumber
+    )) {
+      if (
+        !identity.normalizedSourceName ||
+        identity.externalId ||
+        identity.profileId
+      ) continue;
+      const group = groups.get(identity.crossContextSelectionKey) || {
+        contexts: new Map(),
+        selectionKeys: new Set(),
+        occurrences: [],
+        candidateProfileIds: new Set(),
+        ambiguousServerMatches: false,
+        duplicateNameInRow: false
+      };
+      group.contexts.set(identity.identityContextKey, row);
+      group.selectionKeys.add(identity.contextSelectionKey);
+      group.occurrences.push({
+        rowNumber,
+        participantIndex: identity.participantIndex,
+        identity
+      });
+      group.duplicateNameInRow ||= identity.duplicateNameInRow;
+      const serverMatch = state.sourceIdentityMatches?.[identity.lookupKey];
+      group.ambiguousServerMatches ||= Boolean(serverMatch?.ambiguous);
+      for (const profileId of serverMatch?.candidate_profile_ids || []) {
+        group.candidateProfileIds.add(String(profileId));
+      }
+      groups.set(identity.crossContextSelectionKey, group);
+    }
+  }
+  for (const group of groups.values()) {
+    group.signature = resultImportUniversalStableStringify(
+      group.occurrences
+        .map(({ rowNumber, participantIndex, identity }) => [
+          rowNumber,
+          participantIndex,
+          identity.sourceNamespace,
+          identity.normalizedSourceName,
+          identity.identityContextKey
+        ])
+        .sort((left, right) =>
+          left[0] - right[0] || left[1] - right[1]
+        )
+    );
+  }
+  return groups;
+}
+
+function resultImportUniversalRefreshCrossContextSelections(state) {
+  const active = new Set();
+  const groups = resultImportUniversalCrossContextIdentityGroups(state);
+  for (const [identityKey, confirmation] of
+    state.crossContextIdentitySelections || []) {
+    const group = groups.get(identityKey);
+    if (
+      group &&
+      group.signature === confirmation.signature &&
+      group.contexts.size > 1 &&
+      !group.duplicateNameInRow &&
+      !group.ambiguousServerMatches &&
+      group.candidateProfileIds.size <= 1
+    ) {
+      active.add(identityKey);
+    } else {
+      delete state.profileSelections[identityKey];
+      state.crossContextIdentitySelections.delete(identityKey);
+    }
+  }
+  state.activeCrossContextIdentityKeys = active;
+}
+
+function resultImportUniversalInvalidateCrossContextSelections(state) {
+  for (const identityKey of state.crossContextIdentitySelections?.keys?.() || []) {
+    delete state.profileSelections[identityKey];
+  }
+  state.crossContextIdentitySelections = new Map();
+  state.activeCrossContextIdentityKeys = new Set();
 }
 
 function resultImportUniversalMappedParticipants(
@@ -964,7 +1110,7 @@ function resultImportUniversalMappedParticipants(
     const sourceInput = sourceInputs[index] || {};
     const sourceName = identities[index] || sourceInput.sourceName || '';
     const identityLookup = state.sourceIdentityMatches?.[sourceInput.lookupKey];
-    const nameMatch = sourceName
+    const profileNameMatch = sourceName
       ? resultImportUniversalProfileMatch(
           sourceName,
           state.profiles,
@@ -977,6 +1123,9 @@ function resultImportUniversalMappedParticipants(
           }
         )
       : { status: 'UNMATCHED', candidates: [] };
+    const nameMatch = sourceInput.duplicateNameInRow
+      ? { status: 'DUPLICATE_IN_TEAM', candidates: profileNameMatch.candidates }
+      : profileNameMatch;
     state.profileMatches[rowNumber][index] = nameMatch;
     const knownIdentityCandidates = new Set([
       ...(identityLookup?.candidate_profile_ids || []).map(String),
@@ -1016,13 +1165,23 @@ function resultImportUniversalMappedParticipants(
         continue;
       }
     } else {
+      const manualProfileId = state.profileSelections[sourceInput.selectionKey];
+      const trustedMatchProfileId =
+        identityLookup?.candidate_profile_ids?.length === 1
+          ? identityLookup.candidate_profile_ids[0]
+          : nameMatch.status === 'EXTERNAL_ID'
+            ? nameMatch.candidates[0]?.id
+            : null;
       profile = resultImportUniversalProfileById(
-        state.profileSelections[sourceInput.selectionKey],
+        manualProfileId ||
+          (sourceInput.duplicateNameInRow ? null : trustedMatchProfileId),
         state.profiles
       );
       if (!profile) {
         errors.push(
-          sourceName
+          sourceInput.duplicateNameInRow
+            ? `Derselbe Quellname „${sourceName}“ erscheint mehrfach im Team/Staffeleintrag; jede Position muss manuell zugeordnet werden.`
+            : sourceName
             ? `Beteiligte Person „${sourceName}“ muss manuell zugeordnet werden.`
             : 'Eine Beteiligtenzuordnung fehlt.'
         );
@@ -1059,9 +1218,19 @@ function resultImportUniversalMappedParticipants(
         source_name_normalized: sourceInput.normalizedSourceName || null,
         identity_context_key: sourceInput.identityContextKey,
         identity_confirmed: Boolean(
-          state.profileSelections[sourceInput.selectionKey] &&
-          String(state.profileSelections[sourceInput.selectionKey]) ===
-            String(profile.id)
+          !sourceInput.duplicateNameInRow && (
+            state.profileSelections[sourceInput.selectionKey] &&
+            String(state.profileSelections[sourceInput.selectionKey]) ===
+              String(profile.id)
+          ) ||
+          !sourceInput.duplicateNameInRow && (
+            identityLookup?.candidate_profile_ids?.length === 1 &&
+            String(identityLookup.candidate_profile_ids[0]) === String(profile.id)
+          ) ||
+          !sourceInput.duplicateNameInRow && (
+            nameMatch.status === 'EXTERNAL_ID' &&
+            String(nameMatch.candidates[0]?.id) === String(profile.id)
+          )
         )
       }
     });
@@ -1136,6 +1305,7 @@ async function resultImportUniversalPrepareRows() {
   const state = resultImportUniversalState();
   if (!state?.rows?.length || state.headerIndex < 0) return [];
 
+  resultImportUniversalRefreshCrossContextSelections(state);
   state.participantSourceIdentities = {};
   const dataRows = state.rows.slice(state.headerIndex + 1);
   const prepared = [];
@@ -1403,10 +1573,73 @@ function resultImportUniversalMappingOptions(selectedIndex) {
 
 function resultImportUniversalMappingHtml() {
   const state = resultImportUniversalState();
+  const mappedColumns = new Map();
+  for (const [field, index] of Object.entries(state.mapping)) {
+    if (!mappedColumns.has(index)) mappedColumns.set(index, []);
+    mappedColumns.get(index).push(field);
+  }
+  const ambiguousRequiredMapping = [...mappedColumns.values()].some(fields =>
+    fields.length > 1 && fields.some(field => [
+      'family',
+      'discipline',
+      'event_date',
+      'participant_names',
+      'participant_first_names',
+      'participant_last_names',
+      'participant_profile_ids'
+    ].includes(field))
+  );
+  const participantIdentityDataPresent = state.prepared.some(row => {
+    const sourceRow = state.rows[row.rowNumber - 1] || [];
+    return resultImportUniversalParticipantSourceInputs(
+      sourceRow,
+      state,
+      row.rowNumber
+    ).length > 0;
+  });
+  const requiredMappingMissing =
+    state.mapping.discipline === undefined ||
+    state.mapping.event_date === undefined ||
+    (state.mapping.family === undefined && !state.familyDefault) ||
+    (
+      state.prepared.some(row =>
+        row.errors.some(error =>
+          error.includes('Beteiligte fehlen') ||
+          error.includes('Beteiligtennamen') ||
+          error.includes('Beteiligtenzuordnung fehlt')
+        )
+      ) &&
+      !participantIdentityDataPresent
+    );
+  const mappingNeedsAttention =
+    state.headerNeedsMapping ||
+    requiredMappingMissing ||
+    ambiguousRequiredMapping ||
+    state.prepared.some(row =>
+      row.errors.some(error =>
+        error.includes('Wettkampftag fehlt') ||
+        error.includes('Disziplin / Ereignis fehlt') ||
+        error.includes('Ergebnisfamilie muss zugeordnet')
+      )
+    );
+  const existingMappingPanel = document
+    .getElementById('result-import-universal-preview')
+    ?.querySelector('[data-result-import-advanced-mapping]');
+  if (state.mappingExpanded === undefined || state.mappingExpanded === null) {
+    state.mappingExpanded = existingMappingPanel
+      ? existingMappingPanel.open
+      : null;
+  }
+  const mappingExpanded =
+    mappingNeedsAttention || state.mappingExpanded === true;
   return `
-    <section class="card" style="padding:14px;margin-top:12px">
-      <h4 style="margin:0 0 8px">Spalten zuordnen</h4>
-      <p class="text-sm text-muted" style="margin-top:0">
+    <details class="card" style="padding:14px;margin-top:12px"
+      data-result-import-advanced-mapping
+      ontoggle="resultImportUniversalMappingToggled(this.open)"${mappingExpanded ? ' open' : ''}>
+      <summary style="cursor:pointer;font-weight:700">
+        Erweiterte Spaltenzuordnung${mappingNeedsAttention ? ' — bitte prüfen' : ''}
+      </summary>
+      <p class="text-sm text-muted" style="margin-top:8px">
         Vorschläge sind nicht verbindlich. Zielveranstaltung und jede Datenzuordnung vor dem Import prüfen.
       </p>
       <label class="text-sm" style="display:block;margin-bottom:10px">
@@ -1452,7 +1685,7 @@ function resultImportUniversalMappingHtml() {
         Namenszuordnungen werden immer manuell bestätigt. Externe IDs und bestätigte Quellaliase
         werden schreibgeschützt im eigenen Namespace abgeglichen; Profilstammdaten bleiben unverändert.
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -1476,6 +1709,7 @@ function resultImportUniversalParticipantSelectors(prepared) {
     EXTERNAL_ID: 'Bekannte externe ID',
     SOURCE_ID: 'Bestätigte Quell-ID',
     SOURCE_ALIAS: 'Bestätigter Quellalias',
+    DUPLICATE_IN_TEAM: 'Wiederholter Name – je Team-/Staffelposition getrennt zuordnen',
     ALIAS: 'Exakter Profilalias',
     EXACT: 'Exakter Namensabgleich',
     CONTEXT: 'Exakter Name plus Kategorie/Sportart',
@@ -1506,7 +1740,23 @@ function resultImportUniversalParticipantSelectors(prepared) {
             </div>
           `;
         }
-        const selectedId = state.profileSelections[identity.selectionKey] || '';
+        const trustedIdentityMatch = !identity.duplicateNameInRow && [
+          'EXTERNAL_ID',
+          'SOURCE_ID',
+          'SOURCE_ALIAS'
+        ].includes(match.status) && match.candidates.length === 1
+          ? match.candidates[0].id
+          : '';
+        const selectedId =
+          state.profileSelections[identity.selectionKey] ||
+          identity.profileId ||
+          trustedIdentityMatch ||
+          '';
+        const identityConfirmed = Boolean(
+          state.profileSelections[identity.selectionKey] ||
+          identity.profileId ||
+          trustedIdentityMatch
+        );
         const candidates = match.candidates
           .map(profile => esc(profile.name || 'Profil ohne Namen'))
           .join(', ');
@@ -1514,7 +1764,7 @@ function resultImportUniversalParticipantSelectors(prepared) {
           <label class="text-xs">
             ${esc(name || 'Unbekannte Person')}${identity.externalId
               ? ` · ${esc(identity.sourceNamespace)}-ID ${esc(identity.externalId)}`
-              : ''} — manuelle Profilbestätigung
+              : ''} — ${identityConfirmed ? 'bestätigte Zuordnung (änderbar)' : 'manuelle Profilbestätigung'}
             <span class="text-muted">(${esc(matchLabels[match.status] || match.status)}${candidates ? `: ${candidates}` : ''})</span>
             <select class="form-control" data-result-import-name="${esc(identity.selectionKey)}"
               onchange="resultImportUniversalSetProfile(this.dataset.resultImportName,this.value)">
@@ -1527,9 +1777,58 @@ function resultImportUniversalParticipantSelectors(prepared) {
               `).join('')}
             </select>
           </label>
+          ${resultImportUniversalCrossContextIdentityControl(
+            prepared.rowNumber,
+            identity
+          )}
         `;
       }).join('')}
     </div>
+  `;
+}
+
+function resultImportUniversalCrossContextIdentityControl(rowNumber, identity) {
+  const state = resultImportUniversalState();
+  if (
+    identity.externalId ||
+    identity.profileId ||
+    identity.duplicateNameInRow
+  ) return '';
+  const group = resultImportUniversalCrossContextIdentityGroups(state)
+    .get(identity.crossContextSelectionKey);
+  if (
+    !group ||
+    group.duplicateNameInRow ||
+    group.contexts.size < 2 ||
+    group.occurrences[0]?.rowNumber !== rowNumber ||
+    group.occurrences[0]?.participantIndex !== identity.participantIndex
+  ) return '';
+
+  const contextLabels = [...group.contexts.values()].map(row => {
+    const category = resultImportUniversalFieldValue(row, state.mapping, 'category');
+    const classification = resultImportUniversalFieldValue(
+      row,
+      state.mapping,
+      'source_classification'
+    );
+    const sport = resultImportUniversalFieldValue(row, state.mapping, 'source_sport');
+    return [category, classification, sport].filter(Boolean).join(' · ') ||
+      'ohne Kategorie-/Sportkontext';
+  });
+  const contexts = [...new Set(contextLabels)].map(esc).join('; ');
+  const label = `Ich bestätige, dass alle Vorkommen von „${identity.sourceName}“ in ${contextLabels.join('; ')} dieselbe Person sind.`;
+  const confirmation = state.crossContextIdentitySelections?.get(
+    identity.crossContextSelectionKey
+  );
+  const checked = confirmation?.signature === group.signature;
+  return `
+    <label class="text-xs" style="display:block;margin:4px 0 8px">
+      <input type="checkbox"
+        data-result-import-cross-context="${esc(identity.crossContextSelectionKey)}"
+        aria-label="${esc(label)}"${checked ? ' checked' : ''}
+        onchange="resultImportUniversalSetCrossContextIdentity(this.dataset.resultImportCrossContext,this.checked)">
+      ${esc(label)} Alle Kontexte (${group.occurrences.length} Vorkommen): ${contexts}
+    </label>
   `;
 }
 
@@ -1651,6 +1950,14 @@ function resultImportUniversalRender() {
       .filter(item => item.status === 'unchanged').length,
     conflict: [...(state.serverPreview?.values() || [])]
       .filter(item => item.status === 'conflict').length,
+    ready: prepared.filter(item => !item.errors.length).length,
+    unassigned: prepared.filter(item =>
+      item.errors.some(error =>
+        error.includes('muss manuell zugeordnet') ||
+        error.includes('manuell auswählen') ||
+        error.includes('Zuordnung fehlt')
+      )
+    ).length,
     selected: prepared.filter(item =>
       !item.errors.length && state.selectedRows.has(item.rowNumber)
     ).length
@@ -1661,9 +1968,10 @@ function resultImportUniversalRender() {
     ${prepared.length ? `
       <section style="margin-top:14px">
         <div class="alert alert-info">
-          ${prepared.length} Zeilen · ${counts.invalid} fehlerhaft ·
-          ${counts.duplicate} unverändert · ${counts.conflict} Konflikte ·
-          ${counts.selected} ausgewählt
+          ${prepared.length} Zeilen · ${counts.ready} bereit ·
+          ${counts.unassigned} mit offener Personenzuordnung ·
+          ${counts.invalid} mit Problemen · ${counts.duplicate} unverändert ·
+          ${counts.conflict} Konflikte · ${counts.selected} ausgewählt
         </div>
         ${state.serverPreview === null && counts.selected > 0
           ? `<button type="button" class="btn btn-outline" onclick="resultImportUniversalCheck()">
@@ -1688,6 +1996,11 @@ function resultImportUniversalRender() {
       </section>
     ` : ''}
   `;
+}
+
+function resultImportUniversalMappingToggled(open) {
+  const state = resultImportUniversalState();
+  if (state) state.mappingExpanded = Boolean(open);
 }
 
 function resultImportUniversalStatus(message, type = 'info') {
@@ -1784,18 +2097,29 @@ async function resultImportUniversalResolveSourceIdentities() {
     ] = match;
   }
 
-  const idsInFile = new Map();
-  for (const identity of identities.filter(item => item.external_id)) {
-    const key = `${identity.source_namespace}\u0000${identity.external_id}`;
-    const record = idsInFile.get(key) || { names: new Set(), rows: [] };
-    if (identity.normalized_source_name) {
-      record.names.add(identity.normalized_source_name);
+  const identityGroups = new Map();
+  for (let offset = state.headerIndex + 1; offset < state.rows.length; offset++) {
+    const rowNumber = offset + 1;
+    for (const identity of resultImportUniversalParticipantSourceInputs(
+      state.rows[offset] || [],
+      state,
+      rowNumber
+    )) {
+      const match = state.sourceIdentityMatches[identity.lookupKey];
+      if (!match) continue;
+      const record = identityGroups.get(identity.selectionKey) || {
+        candidateProfileIds: new Set(),
+        rows: []
+      };
+      for (const profileId of match.candidate_profile_ids || []) {
+        record.candidateProfileIds.add(String(profileId));
+      }
+      record.rows.push(identity.lookupKey);
+      identityGroups.set(identity.selectionKey, record);
     }
-    record.rows.push(`${identity.row_number}:${identity.participant_index}`);
-    idsInFile.set(key, record);
   }
-  for (const record of idsInFile.values()) {
-    if (record.names.size > 1) {
+  for (const record of identityGroups.values()) {
+    if (record.candidateProfileIds.size > 1) {
       for (const lookupKey of record.rows) {
         state.sourceIdentityMatches[lookupKey] = {
           ...(state.sourceIdentityMatches[lookupKey] || {}),
@@ -1815,20 +2139,27 @@ async function resultImportUniversalSetRows(rows, sourceName, sheetName = '') {
   state.headers = (rows[header.index] || []).map(value => String(value ?? '').trim());
   state.mapping = resultImportUniversalSuggestedMapping(state.headers);
   state.familyDefault = '';
+  state.mappingExpanded = null;
   state.profileSelections = {};
+  state.crossContextIdentitySelections = new Map();
+  state.activeCrossContextIdentityKeys = new Set();
   state.sourceName = sourceName || 'Zwischenablage';
   state.sheetName = sheetName;
   state.prepared = [];
   state.serverPreview = null;
   state.confirmedSelection = null;
   state.selectedRows = new Set();
+  state.deselectedRows = new Set();
   state.profileMatches = {};
   state.sourceIdentityMatches = {};
   await resultImportUniversalResolveSourceIdentities();
   await resultImportUniversalPrepareRows();
   state.selectedRows = new Set(
     state.prepared
-      .filter(row => row.errors.length === 0)
+      .filter(row =>
+        row.errors.length === 0 &&
+        !state.deselectedRows.has(row.rowNumber)
+      )
       .map(row => row.rowNumber)
   );
   resultImportUniversalRender();
@@ -1845,9 +2176,13 @@ function resultImportUniversalClearRows() {
   state.headerNeedsMapping = false;
   state.mapping = {};
   state.familyDefault = '';
+  state.mappingExpanded = null;
   state.profileSelections = {};
+  state.crossContextIdentitySelections = new Map();
+  state.activeCrossContextIdentityKeys = new Set();
   state.prepared = [];
   state.selectedRows = new Set();
+  state.deselectedRows = new Set();
   state.serverPreview = null;
   state.confirmedSelection = null;
   state.profileMatches = {};
@@ -1926,6 +2261,7 @@ async function resultImportUniversalMappingChanged() {
   const previouslyInvalid = new Set(
     state.prepared.filter(row => row.errors.length).map(row => row.rowNumber)
   );
+  resultImportUniversalInvalidateCrossContextSelections(state);
   document.querySelectorAll('[data-result-import-map]').forEach(select => {
     const value = select.value;
     if (value === '') delete state.mapping[select.dataset.resultImportMap];
@@ -1947,6 +2283,7 @@ async function resultImportUniversalMappingChanged() {
     state.prepared
       .filter(row =>
         !row.errors.length &&
+        !state.deselectedRows?.has(row.rowNumber) &&
         (
           previouslySelected.has(row.rowNumber) ||
           previouslyInvalid.has(row.rowNumber)
@@ -1970,6 +2307,7 @@ async function resultImportUniversalHeaderChanged(value) {
   const previouslyInvalid = new Set(
     state.prepared.filter(row => row.errors.length).map(row => row.rowNumber)
   );
+  resultImportUniversalInvalidateCrossContextSelections(state);
   state.headerIndex = headerIndex;
   state.headers = (state.rows[headerIndex] || [])
     .map(value => String(value ?? '').trim());
@@ -1989,6 +2327,7 @@ async function resultImportUniversalHeaderChanged(value) {
     state.prepared
       .filter(row =>
         !row.errors.length &&
+        !state.deselectedRows?.has(row.rowNumber) &&
         (
           previouslySelected.has(row.rowNumber) ||
           previouslyInvalid.has(row.rowNumber)
@@ -2012,6 +2351,7 @@ async function resultImportUniversalSetProfile(nameKey, profileId) {
     state.prepared
       .filter(row =>
         !row.errors.length &&
+        !state.deselectedRows?.has(row.rowNumber) &&
         (
           previouslySelected.has(row.rowNumber) ||
           previouslyInvalid.has(row.rowNumber)
@@ -2022,10 +2362,97 @@ async function resultImportUniversalSetProfile(nameKey, profileId) {
   resultImportUniversalRender();
 }
 
+async function resultImportUniversalSetCrossContextIdentity(identityKey, confirmed) {
+  const state = resultImportUniversalState();
+  const group = resultImportUniversalCrossContextIdentityGroups(state).get(identityKey);
+  if (!group || group.contexts.size < 2 || group.duplicateNameInRow) {
+    resultImportUniversalStatus(
+      'Diese Quellidentität kann nicht sicher über Kontexte hinweg verbunden werden.',
+      'error'
+    );
+    resultImportUniversalRender();
+    return;
+  }
+  if (
+    confirmed &&
+    (
+      group.ambiguousServerMatches ||
+      group.candidateProfileIds.size > 1
+    )
+  ) {
+    resultImportUniversalStatus(
+      'Für diese Quellidentität liegen widersprüchliche bestätigte Profilverknüpfungen vor. Die Kontexte bleiben getrennt.',
+      'error'
+    );
+    resultImportUniversalRender();
+    return;
+  }
+
+  const previousSelection = new Set(state.selectedRows);
+  const previouslyInvalid = new Set(
+    state.prepared.filter(row => row.errors.length).map(row => row.rowNumber)
+  );
+  state.crossContextIdentitySelections ||= new Map();
+  const localSelectionKeys = [...group.selectionKeys];
+  if (confirmed) {
+    const assignedProfileIds = new Set(
+      localSelectionKeys
+        .map(key => state.profileSelections[key])
+        .filter(Boolean)
+        .map(String)
+    );
+    if (assignedProfileIds.size > 1) {
+      resultImportUniversalStatus(
+        'Die Kontexte haben bereits unterschiedliche manuelle Profilzuordnungen. Bitte hebe diese zuerst auf oder gleiche sie einzeln ab.',
+        'error'
+      );
+      resultImportUniversalRender();
+      return;
+    }
+    state.crossContextIdentitySelections.set(identityKey, {
+      signature: group.signature
+    });
+    const assignedProfileId = [...assignedProfileIds][0];
+    if (assignedProfileId) state.profileSelections[identityKey] = assignedProfileId;
+  } else {
+    state.crossContextIdentitySelections.delete(identityKey);
+    delete state.profileSelections[identityKey];
+  }
+
+  state.serverPreview = null;
+  state.confirmedSelection = null;
+  await resultImportUniversalPrepareRows();
+  state.selectedRows = new Set(
+    state.prepared
+      .filter(row =>
+        !row.errors.length &&
+        !state.deselectedRows?.has(row.rowNumber) &&
+        (
+          previousSelection.has(row.rowNumber) ||
+          previouslyInvalid.has(row.rowNumber)
+        )
+      )
+      .map(row => row.rowNumber)
+  );
+  resultImportUniversalRender();
+  resultImportUniversalStatus(
+    confirmed
+      ? 'Die Quellvorkommen sind jetzt ausdrücklich als dieselbe Person bestätigt.'
+      : 'Die Quellvorkommen werden wieder getrennt zugeordnet.',
+    'success'
+  );
+}
+
 function resultImportUniversalToggleRow(rowNumber, checked) {
   const state = resultImportUniversalState();
-  if (checked) state.selectedRows.add(rowNumber);
-  else state.selectedRows.delete(rowNumber);
+  state.deselectedRows ||= new Set();
+  if (checked) {
+    state.selectedRows.add(rowNumber);
+    state.deselectedRows.delete(rowNumber);
+  } else {
+    state.selectedRows.delete(rowNumber);
+    state.deselectedRows.add(rowNumber);
+  }
   state.serverPreview = null;
   state.confirmedSelection = null;
   resultImportUniversalRender();
@@ -2044,6 +2471,10 @@ function resultImportUniversalSelectNew() {
       )
       .map(row => row.rowNumber)
   );
+  state.deselectedRows ||= new Set();
+  for (const rowNumber of state.selectedRows) {
+    state.deselectedRows.delete(rowNumber);
+  }
   state.serverPreview = null;
   state.confirmedSelection = null;
   resultImportUniversalRender();
@@ -2288,13 +2719,17 @@ function resultImportUniversalOpen(competitionId) {
     headerNeedsMapping: false,
     mapping: {},
     familyDefault: '',
+    mappingExpanded: null,
     profiles: [],
     profileSelections: {},
+    crossContextIdentitySelections: new Map(),
+    activeCrossContextIdentityKeys: new Set(),
     profileMatches: {},
     sourceIdentityMatches: {},
     profileIdentitySchema: {},
     prepared: [],
     selectedRows: new Set(),
+    deselectedRows: new Set(),
     serverPreview: null,
     sourceName: ''
   };

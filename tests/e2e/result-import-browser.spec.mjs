@@ -130,7 +130,7 @@ test("valid selected rows can be previewed while another row is invalid", async 
       "ranking\tsummary\tBroken Event\t2026-12-05\t3\tUNKNOWN"
   );
 
-  await expect(page.getByText(/1 fehlerhaft/)).toBeVisible();
+  await expect(page.getByText(/1 mit Problemen/)).toBeVisible();
   const preview = page.getByRole("button", {
     name: "Vorschau für 2 gültige Zeilen prüfen"
   });
@@ -153,12 +153,12 @@ test("confirmed person assignments select newly valid rows before preview", asyn
       "ranking\tindividual\tEvent Two\t2026-12-05\t2\tBob Athlete"
   );
 
-  const alice = page.locator('[data-result-import-name^="row:2:0:"]');
+  const alice = page.locator("[data-result-import-name]").nth(0);
   await expect(alice).toBeVisible();
   await alice.selectOption("00000000-0000-4000-8000-000000000001");
   await expect(page.getByLabel("Zeile 2 importieren")).toBeChecked();
 
-  const bob = page.locator('[data-result-import-name^="row:3:0:"]');
+  const bob = page.locator("[data-result-import-name]").nth(1);
   await expect(bob).toBeVisible();
   await bob.selectOption("00000000-0000-4000-8000-000000000002");
   await expect(page.getByLabel("Zeile 3 importieren")).toBeChecked();
@@ -175,6 +175,73 @@ test("confirmed person assignments select newly valid rows before preview", asyn
   expect(await page.evaluate(
     () => window.resultImportRpcCalls[0].p_items.length
   )).toBe(2);
+});
+
+test("manual person matching propagates into relay participants without selecting unresolved rows", async ({ page }) => {
+  await openImportDialog(page);
+  await pasteTable(
+    page,
+    "Family\tResult Type\tDiscipline\tDate\tPlacement\tName\n" +
+      "ranking\tindividual\t100 m\t2026-12-05\t1\tAlice Athlete\n" +
+      "team-relay\trelay\tMixed Relay\t2026-12-05\t2\tAlice Athlete|Bob Athlete"
+  );
+
+  const participants = page.locator("[data-result-import-name]");
+  await expect(participants).toHaveCount(3);
+  await participants.nth(0).selectOption("00000000-0000-4000-8000-000000000001");
+  await expect(page.getByLabel("Zeile 2 importieren")).toBeChecked();
+  await expect(page.getByLabel("Zeile 3 importieren")).not.toBeChecked();
+
+  await expect(participants.nth(1)).toHaveValue("00000000-0000-4000-8000-000000000001");
+  await participants.nth(2).selectOption("00000000-0000-4000-8000-000000000002");
+  await expect(page.getByLabel("Zeile 3 importieren")).toBeChecked();
+  expect(await page.evaluate(() =>
+    window._resultImportUniversalState.prepared.map(row =>
+      row.participants.map(participant => participant.athlete_profile_id)
+    )
+  )).toEqual([
+    ["00000000-0000-4000-8000-000000000001"],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000002"
+    ]
+  ]);
+});
+
+test("cross-context matching requires an explicit confirmation of shared identity", async ({ page }) => {
+  await openImportDialog(page);
+  await pasteTable(
+    page,
+    "Family\tResult Type\tDiscipline\tDate\tPlacement\tName\tCategory\tSource System\n" +
+      "ranking\tindividual\t100 m\t2026-12-05\t1\tAlice Athlete\tJunior B\tprovider-a\n" +
+      "ranking\tindividual\t200 m\t2026-12-05\t2\tAlice Athlete\tJuniorinnen\tprovider-a"
+  );
+
+  const personSelectors = page.locator("[data-result-import-name]");
+  await expect(personSelectors).toHaveCount(2);
+  await personSelectors.nth(0).selectOption("00000000-0000-4000-8000-000000000001");
+  await expect(page.getByLabel("Zeile 2 importieren")).toBeChecked();
+  await expect(page.getByLabel("Zeile 3 importieren")).not.toBeChecked();
+
+  const crossContextConfirmation = page.getByRole("checkbox", {
+    name: /alle Vorkommen von „Alice Athlete“.*Junior B.*Juniorinnen/
+  });
+  await expect(crossContextConfirmation).toBeVisible();
+  await expect(crossContextConfirmation).not.toBeChecked();
+  await crossContextConfirmation.check();
+  await expect(page.getByLabel("Zeile 3 importieren")).toBeChecked();
+  expect(await page.evaluate(() => ({
+    linkedContexts: window._resultImportUniversalState.crossContextIdentitySelections.size,
+    profileIds: window._resultImportUniversalState.prepared.map(row =>
+      row.participants[0]?.athlete_profile_id
+    )
+  }))).toEqual({
+    linkedContexts: 1,
+    profileIds: [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000001"
+    ]
+  });
 });
 
 test("header row can be selected after a title row with unknown column labels", async ({ page }) => {
@@ -229,7 +296,7 @@ test("external IDs cannot preview with an implicit generic namespace", async ({ 
 
   await expect(page.getByText(/Externe Ergebnis- oder Beteiligten-IDs benötigen/))
     .toBeVisible();
-  await expect(page.getByText(/1 fehlerhaft/)).toBeVisible();
+  await expect(page.getByText(/1 mit Problemen/)).toBeVisible();
   expect(await page.evaluate(
     () => window.resultImportRpcCalls.length
   )).toBe(0);
