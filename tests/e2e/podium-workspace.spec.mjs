@@ -1,11 +1,100 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+async function assertScreenFits(frame) {
+  await expect.poll(() => frame.evaluate(element =>
+    Boolean(element.contentDocument.querySelector(".screen"))
+  )).toBe(true);
+  const layout = await frame.evaluate(element => {
+    const view = element.contentWindow;
+    const document = view.document;
+    const screen = document.querySelector(".screen");
+    const rect = screen.getBoundingClientRect();
+    const matrix = new view.DOMMatrixReadOnly(view.getComputedStyle(screen).transform);
+    return {
+      viewport: { width: view.innerWidth, height: view.innerHeight },
+      stage: {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        logicalWidth: screen.offsetWidth,
+        logicalHeight: screen.offsetHeight
+      },
+      scale: matrix.a,
+      scroll: {
+        documentWidth: document.documentElement.scrollWidth,
+        documentClientWidth: document.documentElement.clientWidth,
+        bodyWidth: document.body.scrollWidth,
+        bodyClientWidth: document.body.clientWidth
+      }
+    };
+  });
+
+  expect(layout.stage.logicalWidth).toBe(1920);
+  expect(layout.stage.logicalHeight).toBe(1080);
+  expect(layout.scale).toBeCloseTo(
+    Math.min(
+      layout.viewport.width / 1920,
+      layout.viewport.height / 1080
+    ),
+    3
+  );
+  expect(layout.stage.x).toBeGreaterThanOrEqual(-1);
+  expect(layout.stage.y).toBeGreaterThanOrEqual(-1);
+  expect(layout.stage.x + layout.stage.width).toBeLessThanOrEqual(layout.viewport.width + 1);
+  expect(layout.stage.y + layout.stage.height).toBeLessThanOrEqual(layout.viewport.height + 1);
+  expect(layout.scroll.documentWidth).toBeLessThanOrEqual(layout.scroll.documentClientWidth);
+  expect(layout.scroll.bodyWidth).toBeLessThanOrEqual(layout.scroll.bodyClientWidth);
+  return layout;
+}
+
+async function assertVisibleSceneContentFits(frame, sceneSelector) {
+  const fits = await frame.evaluate((element, selector) => {
+    const screen = element.contentDocument.querySelector(".screen");
+    const scene = element.contentDocument.querySelector(selector);
+    const stage = screen.getBoundingClientRect();
+    const nodes = [scene, ...scene.querySelectorAll("*")];
+    return nodes.every(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.width === 0 && rect.height === 0 ||
+        rect.left >= stage.left - 1 &&
+        rect.top >= stage.top - 1 &&
+        rect.right <= stage.right + 1 &&
+        rect.bottom <= stage.bottom + 1;
+    });
+  }, sceneSelector);
+  expect(fits).toBe(true);
+}
+
+async function assertNoHorizontalPageOverflow(page) {
+  const layout = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    overflowing: [...document.querySelectorAll("body *")]
+      .map(element => ({
+        tag: element.tagName,
+        id: element.id,
+        className: typeof element.className === "string" ? element.className : "",
+        left: element.getBoundingClientRect().left,
+        right: element.getBoundingClientRect().right,
+        width: element.getBoundingClientRect().width
+      }))
+      .filter(element =>
+        element.left < -1 || element.right > document.documentElement.clientWidth + 1
+      )
+      .slice(0, 10)
+  }));
+  expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(layout.clientWidth);
+}
+
 for (const [device, viewport] of [
   ["Desktop", { width: 1280, height: 800 }],
+  ["Kleiner Desktop", { width: 960, height: 800 }],
   ["Mobil", { width: 390, height: 844 }]
 ]) {
 test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`, async ({ page }) => {
@@ -108,7 +197,30 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   await expect(page.locator("#podium-motion-setting")).toBeHidden();
   await page.getByLabel("Fotos").selectOption({ label: "Ohne Fotos" });
   await page.getByRole("button", { name: "Vorschau", exact: true }).click();
-  await expect(page.getByLabel("Instagram-Podiumvorschau")).toBeVisible();
+  const feedPreview = page.getByLabel("Instagram-Podiumvorschau");
+  await expect(feedPreview).toBeVisible();
+  const feedPixels = await feedPreview.evaluate(canvas => {
+    const context = canvas.getContext("2d");
+    const sample = (x, y) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3);
+    const text = context.getImageData(72, 157, 800, 60).data;
+    let brightTextPixels = 0;
+    for (let index = 0; index < text.length; index += 4) {
+      if (text[index] > 220 && text[index + 1] > 220 && text[index + 2] > 220) {
+        brightTextPixels += 1;
+      }
+    }
+    return {
+      top: sample(1050, 100),
+      early: sample(1050, Math.round(canvas.height * 0.68)),
+      lower: sample(1050, Math.round(canvas.height * 0.92)),
+      brightTextPixels
+    };
+  });
+  expect(feedPixels.top[2]).toBeGreaterThan(feedPixels.top[0] + 10);
+  expect(feedPixels.early[0]).toBeGreaterThan(feedPixels.early[2]);
+  expect(feedPixels.lower[0]).toBeGreaterThan(feedPixels.lower[2] + 8);
+  expect(feedPixels.lower[0]).toBeGreaterThan(feedPixels.early[0] + 8);
+  expect(feedPixels.brightTextPixels).toBeGreaterThan(100);
   const feedDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Erstellen", exact: true }).click();
   expect((await feedDownload).suggestedFilename()).toBe("slzb-podium-instagram.png");
@@ -118,10 +230,66 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   await expect(page.locator("#podium-motion-setting")).toBeVisible();
   await page.getByLabel("Bewegung auf dem Schulmonitor").uncheck();
   await page.getByRole("button", { name: "Vorschau", exact: true }).click();
-  await expect(page.getByTitle("Vorschau des dynamischen Schulmonitor-Podiums")).toBeVisible();
+  const screenFrame = page.getByTitle("Vorschau des dynamischen Schulmonitor-Podiums");
+  await expect(screenFrame).toBeVisible();
+  const initialLayout = await assertScreenFits(screenFrame);
+  await assertNoHorizontalPageOverflow(page);
+  await expect.poll(() => screenFrame.evaluate(frame =>
+    frame.contentDocument.querySelector(".scene.finish").classList.contains("active")
+  )).toBe(true);
+  await assertVisibleSceneContentFits(screenFrame, ".scene.finish");
+
+  const resizedViewport = {
+    width: Math.min(600, Math.max(370, viewport.width - 80)),
+    height: viewport.height
+  };
+  await page.setViewportSize(resizedViewport);
+  await expect.poll(() => screenFrame.evaluate(frame =>
+    frame.contentWindow.innerWidth
+  )).toBeGreaterThan(0);
+  const resizedLayout = await assertScreenFits(screenFrame);
+  expect(resizedLayout.scale).toBeLessThan(initialLayout.scale);
+  await assertNoHorizontalPageOverflow(page);
+
   const screenDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Erstellen", exact: true }).click();
-  expect((await screenDownload).suggestedFilename()).toBe("slzb-podium-schulmonitor.html");
+  const downloadedScreen = await screenDownload;
+  expect(downloadedScreen.suggestedFilename()).toBe("slzb-podium-schulmonitor.html");
+  const standaloneHtml = await readFile(await downloadedScreen.path(), "utf8");
+  const standalonePage = await page.context().newPage();
+  await standalonePage.setViewportSize({ width: 1920, height: 1080 });
+  await standalonePage.setContent(standaloneHtml);
+  await expect.poll(() => standalonePage.locator(".screen").evaluate(screen => {
+    const rect = screen.getBoundingClientRect();
+    return [rect.x, rect.y, rect.width, rect.height, screen.offsetWidth, screen.offsetHeight];
+  })).toEqual([0, 0, 1920, 1080, 1920, 1080]);
+  await standalonePage.close();
+
+  await page.getByLabel("Bewegung auf dem Schulmonitor").check();
+  await page.getByRole("button", { name: "Vorschau", exact: true }).click();
+  await assertScreenFits(screenFrame);
+  const sceneCount = await screenFrame.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene").length
+  );
+  expect(sceneCount).toBe(5);
+  const motionScript = await screenFrame.evaluate(frame =>
+    [...frame.contentDocument.scripts].map(script => script.textContent).join("\n")
+  );
+  expect(motionScript).toContain("},4500);");
+  for (const selector of [
+    ".scene.intro",
+    '.scene:not(.intro):not(.finish):has(.winner[data-place="3"])',
+    '.scene:not(.intro):not(.finish):has(.winner[data-place="2"])',
+    '.scene:not(.intro):not(.finish):has(.winner[data-place="1"])',
+    ".scene.finish"
+  ]) {
+    await screenFrame.evaluate((frame, activeSelector) => {
+      const document = frame.contentDocument;
+      document.querySelectorAll(".scene").forEach(item => item.classList.remove("active"));
+      document.querySelector(activeSelector).classList.add("active");
+    }, selector);
+    await assertVisibleSceneContentFits(screenFrame, selector);
+  }
 
   await page.locator(".modal-overlay").getByRole("button", { name: "Schließen" }).click();
   await page.getByRole("button", { name: "Medaillen", exact: true }).click();

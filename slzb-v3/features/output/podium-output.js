@@ -398,11 +398,18 @@ async function renderPodiumFeed(canvas, viewModel) {
     return participant ? podiumLoadImage(participant.profileMedia) : null;
   }));
 
-  const gradient = ctx.createLinearGradient(0, 0, W, H);
+  const gradient = ctx.createLinearGradient(0, 0, 0, H);
   gradient.addColorStop(0, '#003366');
-  gradient.addColorStop(0.58, '#15171B');
-  gradient.addColorStop(1, '#24151A');
+  gradient.addColorStop(0.52, '#15171B');
+  gradient.addColorStop(0.64, '#15171B');
+  gradient.addColorStop(0.70, '#21161B');
+  gradient.addColorStop(1, '#321117');
   ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, H);
+  const redAccent = ctx.createRadialGradient(W * 0.98, H * 1.03, 0, W * 0.98, H * 1.03, H * 0.9);
+  redAccent.addColorStop(0, 'rgba(110,0,24,.22)');
+  redAccent.addColorStop(1, 'rgba(110,0,24,0)');
+  ctx.fillStyle = redAccent;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#E2001A';
   ctx.fillRect(0, 0, W, 18);
@@ -603,7 +610,7 @@ function createPodiumScreenHtml(viewModel) {
 <title>SLZB-Podium</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#15171b;color:#fff;font-family:Montserrat,Arial,sans-serif}
-.screen{width:1920px;height:1080px;position:relative;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 86% 12%,rgba(0,83,151,.5),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
+.screen{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 86% 12%,rgba(0,83,151,.5),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
 .stripe{position:absolute;inset:0 0 auto;height:14px;background:#E2001A}.brand{position:absolute;top:50px;left:100px;font-weight:900;font-size:30px;letter-spacing:.08em}.label{position:absolute;right:100px;top:58px;color:#E3B23C;font-size:24px;font-weight:800;letter-spacing:.18em}
 .scene{position:absolute;inset:135px 100px 65px;display:none;align-items:center;justify-content:center;text-align:center}.scene.active{display:flex}.intro,.finish{flex-direction:column}.eyebrow{font-size:24px;color:#E3B23C;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.event{font-size:68px;font-weight:900;max-width:1600px;margin:22px 0}.discipline{font-size:38px;color:#DDE0E4}.winner{display:flex;align-items:center;gap:80px;text-align:left;width:100%;height:100%;padding:55px 85px;border:1px solid rgba(255,255,255,.16);border-radius:34px;background:rgba(255,255,255,.06)}.winner>div:nth-child(2){flex:1;min-width:0}.rank{font-size:66px;color:#E3B23C;font-weight:900;white-space:nowrap}.winner[data-place="2"] .rank,.winner[data-place="3"] .rank{color:#E2001A}.name{font-size:78px;font-weight:900;line-height:1.08;overflow-wrap:anywhere}.value{font-size:48px;font-weight:700;margin-top:24px}.badges{font-size:24px;color:#FFD2D6;margin-top:24px;font-weight:700}.photos{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}.photos img{width:110px;height:110px;object-fit:cover;border-radius:50%;border:3px solid #E3B23C}.participants{display:grid;gap:22px;width:100%;max-width:1500px}.finish .event{font-size:52px}.podium-row{display:grid;grid-template-columns:150px 1fr 380px;align-items:center;text-align:left;gap:32px;padding:24px 35px;border-radius:20px;background:rgba(255,255,255,.08)}.podium-row .rank{font-size:38px}.podium-row .name{font-size:36px}.podium-row .badges{font-size:18px;margin-top:8px}.podium-row .value{font-size:30px;margin:0;text-align:right}.footer{position:absolute;bottom:32px;left:0;right:0;text-align:center;font-size:17px;color:rgba(255,255,255,.72)}
 </style></head>
@@ -650,7 +657,7 @@ for(const result of data.results){
 finish.append(list);root.append(finish);
 const scenes=[...root.querySelectorAll('.scene')];
 const screen=document.querySelector('.screen');
-const fitScreen=()=>{const scale=Math.min(innerWidth/1920,innerHeight/1080);screen.style.transform='scale('+scale+')';document.body.style.width=(1920*scale)+'px';document.body.style.height=(1080*scale)+'px'};
+const fitScreen=()=>{const scale=Math.min(innerWidth/1920,innerHeight/1080);screen.style.transform='translate(-50%, -50%) scale('+scale+')'};
 window.addEventListener('resize',fitScreen);fitScreen();
 ${motionEnabled ? `let index=0;setInterval(()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active')},4500);` : `scenes.forEach(scene=>scene.classList.remove('active'));scenes[scenes.length-1].classList.add('active');`}
 </script></body></html>`;

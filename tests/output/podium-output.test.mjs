@@ -95,6 +95,7 @@ function makeCanvas() {
   let imageDraws = 0;
   const ctx = {
     createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
     fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
     strokeRect() {}, save() {}, restore() {}, rect() {}, clip() {},
     drawImage() { imageDraws += 1; }, closePath() {},
