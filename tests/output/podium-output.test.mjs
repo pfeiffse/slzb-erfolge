@@ -6,7 +6,9 @@ const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
 require('./../../slzb-v3/features/events/competition-result-view-model.js');
 const {
+  PODIUM_FORMATS,
   createPodiumOutputViewModel,
+  createPodiumPrintHtml,
   createPodiumScreenHtml,
   findPodiumCandidates,
   podiumLogoDataUrl,
@@ -118,6 +120,71 @@ function makeCanvas() {
     canvas: { getContext: () => ctx }
   };
 }
+
+test('all output formats share the same canonical podium and declared dimensions', () => {
+  const expected = {
+    'screen-split': [960, 1080],
+    'screen-16x9': [1920, 1080],
+    'reel-9x16': [1080, 1920],
+    'feed-4x5': [1080, 1350],
+    'print-a3-landscape': [420, 297]
+  };
+  const models = Object.entries(expected).map(([format, dimensions]) => {
+    assert.deepEqual([PODIUM_FORMATS[format].width, PODIUM_FORMATS[format].height], dimensions);
+    return createPodiumOutputViewModel(definition(format), results, competition);
+  });
+  for (const model of models.slice(1)) {
+    assert.deepEqual(model.results, models[0].results);
+    assert.deepEqual(model.competition, models[0].competition);
+    assert.deepEqual(model.discipline, models[0].discipline);
+  }
+  assert.equal(PODIUM_FORMATS['print-a3-landscape'].unit, 'mm');
+});
+
+test('A3 print uses escaped canonical details in a 2-1-3 podium without invented QR links', () => {
+  const rows = [
+    result('a3-1', 1, '', { names: ['Team <A>', 'Team B'], resultText: 'Official 1:02' }),
+    results[1],
+    results[2]
+  ];
+  const vm = createPodiumOutputViewModel(definition('print-a3-landscape', rows), rows, competition);
+  const html = createPodiumPrintHtml(vm, 'data:image/png;base64,UE5H');
+  assert.match(html, /@page\{size:A3 landscape;margin:8mm\}/);
+  assert.ok(html.indexOf('class="place place-2"') < html.indexOf('class="place place-1"'));
+  assert.ok(html.indexOf('class="place place-1"') < html.indexOf('class="place place-3"'));
+  assert.match(html, /Team &lt;A&gt; · Team B/);
+  assert.match(html, /Official 1:02/);
+  assert.match(html, /data:image\/png;base64,UE5H/);
+  assert.doesNotMatch(html, /qr-code|<script[^>]+src=|slzb-logo\.png/i);
+});
+
+test('new formats preserve ordered mixed-team members and only approved photos', () => {
+  const rows = [
+    result('mixed-1', 1, '', {
+      names: ['Alexandria Strongfield', 'Maximilian Independent', 'Jordan Strongfield'],
+      resultText: 'Official long result text'
+    }),
+    results[1],
+    results[2]
+  ];
+  for (const format of ['reel-9x16', 'feed-4x5', 'print-a3-landscape']) {
+    const vm = createPodiumOutputViewModel(definition(format, rows), rows, competition, {
+      approvedProfileMediaById: { 'profile-1-2': 'data:image/png;base64,UE5H' }
+    });
+    assert.deepEqual(vm.results[0].participants.map(person => person.name), [
+      'Alexandria Strongfield', 'Maximilian Independent', 'Jordan Strongfield'
+    ]);
+    assert.deepEqual(vm.results[0].participants.map(person => person.profileMedia), [
+      null, 'data:image/png;base64,UE5H', null
+    ]);
+    assert.equal(podiumResultText(vm.results[0]), 'Official long result text');
+    const without = createPodiumOutputViewModel(
+      { ...definition(format, rows), media: { mode: 'none' } },
+      rows, competition, { approvedProfileMediaById: { 'profile-1-2': 'data:image/png;base64,UE5H' } }
+    );
+    assert.ok(without.results[0].participants.every(person => person.profileMedia === null));
+  }
+});
 
 test('one output view model binds the three canonical results and source facts', () => {
   const viewModel = createPodiumOutputViewModel(
@@ -402,15 +469,12 @@ test('feed cards grow for long team entries without clipping participant names o
     slzbRoundRect: globalThis.slzbRoundRect,
     _slzbLogo: globalThis._slzbLogo
   };
-  const cardBounds = [];
   const rendered = makeCanvas();
   Object.assign(globalThis, {
     ladeMontserrat: async () => {},
     ladeLogo: async () => null,
     drawLogo: () => 0,
-    slzbRoundRect: (ctx, x, y, width, height) => {
-      cardBounds.push({ top: y, bottom: y + height });
-    },
+    slzbRoundRect: () => {},
     _slzbLogo: null
   });
   try {
@@ -420,6 +484,9 @@ test('feed cards grow for long team entries without clipping participant names o
       competition
     );
     await renderPodiumFeed(rendered.canvas, vm);
+    const cardBounds = rendered.fillRects
+      .filter(rect => rect.x === 56 && rect.width === 6)
+      .map(rect => ({ top: rect.y, bottom: rect.y + rect.height }));
     assert.equal(cardBounds.length, 3);
     for (const [index, resultItem] of teamResults.entries()) {
       const { top, bottom } = cardBounds[index];
@@ -430,7 +497,7 @@ test('feed cards grow for long team entries without clipping participant names o
         }
       }
       assert.ok(cardDraws.some(draw => draw.text === `PLATZ ${index + 1}`));
-      assert.ok(cardDraws.every(draw => {
+      assert.ok(cardDraws.filter(draw => !/^[123]$/.test(draw.text)).every(draw => {
         const fontSize = Number(draw.font.match(/(\d+)px/)?.[1] || 0);
         return draw.y + fontSize <= bottom;
       }));

@@ -4,7 +4,8 @@
 
 Die Ausgabe bleibt transient. Die Definition enthält `family: "podium"`,
 die drei kanonischen `resultIds`, das Format (`feed-4x5`,
-`screen-16x9` oder `screen-split`), Theme, Foto-Modus und Motion-Option.
+`screen-16x9`, `screen-split`, `reel-9x16` oder
+`print-a3-landscape`), Theme, Foto-Modus und Motion-Option.
 Sie wird pro Vorschau aus `competition_results`, `competition_result_participants` und
 `competition-result-view-model.js` in ein lesendes Output View Model
 projiziert. Das Modell bewahrt Quelltext, Zahlenwert/Einheit, Status,
@@ -27,8 +28,9 @@ werden das kanonische Competition Result View Model, die SLZB-Palette,
 Montserrat, die vorhandene Logo-Ladefunktion, die Logo-Proportionen und
 Canvas-Helfer aus `poster.js`. Der neue Canvas-Adapter erstellt ein eigenes
 4:5-Raster für drei Ergebnisse und verwendet keine manuell editierbaren
-Ergebnisfelder. Die 16:9-Ausgabe ist eine HTML/CSS/JS-Vorlage; beide Renderer
-erhalten exakt dieselbe geordnete Auswahl und dasselbe View Model.
+Ergebnisfelder. Monitor und Reel verwenden eine gemeinsame HTML/CSS/JS-Bühne
+mit formatabhängigem Layout; A3 verwendet eine statische Druckvorlage.
+Alle erhalten dieselbe geordnete Auswahl und dasselbe View Model.
 
 Das Feed-Layout setzt Veranstaltung/Disziplin als Kontext, macht Platz 1
 größer und zeigt danach Platz, Beteiligte, vorhandene Leistung und
@@ -38,7 +40,7 @@ Abfolge; ohne Motion bleibt die vollständige Abschlussansicht stehen. Die
 Ausgabe erstellt einen PNG-Download oder eine eigenständige Monitor-HTML-Datei,
 veröffentlicht aber nichts automatisch.
 
-Die 8:9-Split-Screen-Sequenz dauert 18 Sekunden: Intro 2 s, Platz 3 und 2
+Die 8:9- und 16:9-Monitorsequenz dauert 18 Sekunden: Intro 2 s, Platz 3 und 2
 je 3 s, Platz 1 4 s und Gesamtpodium 6 s. Die letzten 350 ms jeder Szene
 bilden den gestaffelten Exit; anschließend erscheinen Akzent, Platz, Name,
 Ergebnis und Foto zeitversetzt. Das Gesamtpodium baut die Zeilen 3 → 2 → 1
@@ -46,6 +48,17 @@ auf und bleibt danach lesbar stehen. Vorschau und eigenständiges HTML teilen
 dieselbe CSS-/JS-Logik ohne externe Animationsbibliothek. Bei Motion-off oder
 `prefers-reduced-motion` steht unmittelbar das vollständige Gesamtpodium;
 Änderungen der Systemeinstellung werden auch während der Wiedergabe beachtet.
+
+Das 9:16-Reel nutzt dieselbe Reihenfolge, ein viersekündiges Gesamtpodium und
+ein zweisekündiges SLZB-Outro. Es wird als animierte, eigenständige HTML-Datei
+heruntergeladen; ein Videoexport ist nicht enthalten. Die 4:5-Ausgabe wird als
+PNG gespeichert. A3 quer wird über die Druckvorschau und den Browser-Dialog
+gedruckt oder als PDF gespeichert; ein QR-Code wird nicht erzeugt. Wenn die
+Angaben nicht vollständig in die Druckvorschau passen, wird der Druck
+blockiert und ein Hinweis angezeigt. Das eingebettete Logo benötigt keinen
+Zugriff auf App-Assets; gegebenenfalls verwendete Profilfoto-URLs bleiben
+externe Ressourcen und können bei fehlendem Zugriff durch Typografie ersetzt
+werden.
 
 ## Foto-Fallback und Datenschutz
 
