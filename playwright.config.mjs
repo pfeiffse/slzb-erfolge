@@ -17,6 +17,10 @@ export default defineConfig({
       testMatch: "**/public-smoke.spec.mjs"
     },
     {
+      name: "result-import-browser",
+      testMatch: "**/result-import-browser.spec.mjs"
+    },
+    {
       name: "staging-auth-setup",
       testMatch: "**/auth.setup.mjs",
       use: {

@@ -80,7 +80,9 @@ async function ladeCompetitionVerwaltung() {
         'id,competition_id,athlete_profile_id,' +
         'result_type,event_date,discipline,round,' +
         'placement,medal,result_text,result_value,' +
-        'result_unit,short_info,status,created_at'
+        'result_unit,short_info,status,created_at,' +
+        'competition_name,location,sport_id,title,' +
+        'source_type,source_external_id,source_data'
       )
       .order('created_at', { ascending: false }),
 
@@ -355,27 +357,41 @@ async function ladeCompetitionVerwaltung() {
       }];
     }
 
+    const competition =
+      (competitionsResult.data || [])
+        .find(item =>
+          String(item.id) ===
+          String(result.competition_id)
+        ) || null;
+
+    const hydratedResult = {
+      ...result,
+      participants,
+      media:
+        mediaByResult.get(
+          String(result.id)
+        ) || [],
+      /*
+       * Compatibler Name für den vorhandenen
+       * Broadcast-Renderer.
+       */
+      achievement_media:
+        mediaByResult.get(
+          String(result.id)
+        ) || []
+    };
+
+    if (typeof competitionResultToViewModel === 'function') {
+      hydratedResult.viewModel =
+        competitionResultToViewModel(
+          hydratedResult,
+          competition
+        );
+    }
+
     resultsByCompetition
       .get(result.competition_id)
-      .push({
-        ...result,
-
-        participants,
-
-        media:
-          mediaByResult.get(
-            String(result.id)
-          ) || [],
-
-        /*
-         * Kompatibler Name f?r den vorhandenen
-         * Broadcast-Renderer.
-         */
-        achievement_media:
-          mediaByResult.get(
-            String(result.id)
-          ) || []
-      });
+      .push(hydratedResult);
   }
 
   const achievementsByCompetition = new Map();

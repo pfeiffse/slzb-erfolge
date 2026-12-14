@@ -2760,6 +2760,10 @@ function competitionWorkspaceDashboardHtml(
             onclick="competitionWorkspaceOpen('result-new','${esc(competition.id)}')">
             Ergebnis erfassen
           </button>
+          <button type="button" class="btn btn-outline btn-sm"
+            onclick="competitionWorkspaceOpen('result-import','${esc(competition.id)}')">
+            Ergebnisse importieren
+          </button>
         </div>
       </section>
 
@@ -3453,7 +3457,6 @@ async function competitionWorkspaceOpen(
       return;
     }
   }
-
 
   /*
    * SEITENWECHSEL

@@ -6,10 +6,15 @@
   },
   "scripts": {
     "test:agent": "node --test scripts/agent/task-graph.test.mjs",
+    "test:result-import": "node --test scripts/dev/result-import.test.mjs",
+    "test:lenex-matcher": "node --test scripts/dev/lenex-matcher.test.mjs",
+    "test:result-import:postgres": "node scripts/dev/run-result-import-postgres-test.mjs",
     "test:staging:safety": "node --test scripts/staging/*.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:public": "playwright test --project public-smoke",
-    "test:e2e:staging": "playwright test --project staging-authenticated"
+    "test:e2e:result-import": "playwright test --project result-import-browser",
+    "test:e2e:staging": "playwright test --project staging-authenticated",
+    "test:e2e:staging-proxy": "playwright test --config playwright.staging-proxy.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0"

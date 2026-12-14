@@ -5,6 +5,7 @@ import {
   assertStagingTarget
 } from "../../scripts/staging/target.mjs";
 import { assertSupabasePublicKey } from "../../scripts/staging/public-key.mjs";
+import { installStagingProxy } from "./staging-proxy.mjs";
 
 export const FIXTURE_COMPETITION_ID = "STAGING-002-E2E-COMPETITION";
 export const FIXTURE_COMPETITION_NAME =
@@ -75,6 +76,10 @@ export async function installSafeStagingNetwork(page, gates) {
   const localOrigin = new URL(
     test.info().project.use.baseURL
   ).origin;
+  if (test.info().project.metadata.stagingProxy) {
+    await installStagingProxy(page.context(), localOrigin, gates);
+    return;
+  }
   const stagingOrigin = new URL(gates.url).origin;
 
   await page.route("**/*", async route => {
