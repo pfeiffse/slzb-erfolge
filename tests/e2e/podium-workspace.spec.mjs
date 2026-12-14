@@ -118,6 +118,19 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     await page.addScriptTag({ path: path.join(root, script) });
   }
   await page.evaluate(async () => {
+    window.ladeLogo = async () => {
+      const image = new Image();
+      image.src = new URL("/slzb-v3/slzb-logo.png", location.origin).href;
+      await image.decode();
+      window._slzbLogo = image;
+      return image;
+    };
+    window.drawLogo = (context, x, y, maxHeight) => {
+      const logo = window._slzbLogo;
+      const width = maxHeight * logo.width / logo.height;
+      context.drawImage(logo, x, y, width, maxHeight);
+      return width;
+    };
     const competition = {
       id: "synthetic-event",
       name: "Synthetische Veranstaltung",
@@ -211,11 +224,14 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     }
     return {
       top: sample(1050, 100),
+      topEdge: sample(1050, 0),
       early: sample(1050, Math.round(canvas.height * 0.68)),
       lower: sample(1050, Math.round(canvas.height * 0.92)),
       brightTextPixels
     };
   });
+  expect(feedPixels.topEdge[2]).toBeGreaterThan(feedPixels.topEdge[0] + 10);
+  expect(feedPixels.topEdge[0]).toBeLessThan(20);
   expect(feedPixels.top[2]).toBeGreaterThan(feedPixels.top[0] + 10);
   expect(feedPixels.early[0]).toBeGreaterThan(feedPixels.early[2]);
   expect(feedPixels.lower[0]).toBeGreaterThan(feedPixels.lower[2] + 8);
@@ -232,6 +248,23 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   await page.getByRole("button", { name: "Vorschau", exact: true }).click();
   const screenFrame = page.getByTitle("Vorschau des dynamischen Schulmonitor-Podiums");
   await expect(screenFrame).toBeVisible();
+  const screenBranding = await screenFrame.evaluate(frame => {
+    const document = frame.contentDocument;
+    const screen = document.querySelector(".screen");
+    const logo = document.querySelector(".brand-logo");
+    return {
+      logoLoaded: Boolean(logo?.complete && logo.naturalWidth > 0),
+      logoSrc: logo?.src || "",
+      fallbackHidden: document.querySelector(".brand-text").hidden,
+      topStripeCount: document.querySelectorAll(".stripe").length,
+      background: frame.contentWindow.getComputedStyle(screen).backgroundImage
+    };
+  });
+  expect(screenBranding.logoLoaded).toBe(true);
+  expect(screenBranding.logoSrc).toMatch(/^data:image\/png;base64,/);
+  expect(screenBranding.fallbackHidden).toBe(true);
+  expect(screenBranding.topStripeCount).toBe(0);
+  expect(screenBranding.background).toContain("rgb(36, 21, 26)");
   const initialLayout = await assertScreenFits(screenFrame);
   await assertNoHorizontalPageOverflow(page);
   await expect.poll(() => screenFrame.evaluate(frame =>
@@ -256,9 +289,15 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   const downloadedScreen = await screenDownload;
   expect(downloadedScreen.suggestedFilename()).toBe("slzb-podium-schulmonitor.html");
   const standaloneHtml = await readFile(await downloadedScreen.path(), "utf8");
+  expect(standaloneHtml).toContain(screenBranding.logoSrc);
+  expect(standaloneHtml).not.toMatch(/slzb-logo\.png|slzb-v3\//);
   const standalonePage = await page.context().newPage();
   await standalonePage.setViewportSize({ width: 1920, height: 1080 });
   await standalonePage.setContent(standaloneHtml);
+  await expect.poll(() => standalonePage.locator(".brand-logo").evaluate(logo =>
+    [logo.complete, logo.naturalWidth, logo.src]
+  )).toEqual([true, 240, screenBranding.logoSrc]);
+  await expect(standalonePage.locator(".brand-text")).toBeHidden();
   await expect.poll(() => standalonePage.locator(".screen").evaluate(screen => {
     const rect = screen.getBoundingClientRect();
     return [rect.x, rect.y, rect.width, rect.height, screen.offsetWidth, screen.offsetHeight];
@@ -268,6 +307,10 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   await page.getByLabel("Bewegung auf dem Schulmonitor").check();
   await page.getByRole("button", { name: "Vorschau", exact: true }).click();
   await assertScreenFits(screenFrame);
+  await expect.poll(() => screenFrame.evaluate(frame => {
+    const logo = frame.contentDocument.querySelector(".brand-logo");
+    return [logo.complete && logo.naturalWidth > 0, logo.src];
+  })).toEqual([true, screenBranding.logoSrc]);
   const sceneCount = await screenFrame.evaluate(frame =>
     frame.contentDocument.querySelectorAll(".scene").length
   );

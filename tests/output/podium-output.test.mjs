@@ -9,6 +9,7 @@ const {
   createPodiumOutputViewModel,
   createPodiumScreenHtml,
   findPodiumCandidates,
+  podiumLogoDataUrl,
   podiumApprovedProfileMedia,
   podiumResultText,
   renderPodiumFeed
@@ -92,11 +93,15 @@ const definition = (format, selectedResults = results) => ({
 function makeCanvas() {
   const calls = [];
   const textDraws = [];
+  const fillRects = [];
   let imageDraws = 0;
   const ctx = {
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
-    fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+    fillRect(x, y, width, height) {
+      fillRects.push({ x, y, width, height, fillStyle: ctx.fillStyle });
+    },
+    beginPath() {}, arc() {}, fill() {}, stroke() {},
     strokeRect() {}, save() {}, restore() {}, rect() {}, clip() {},
     drawImage() { imageDraws += 1; }, closePath() {},
     measureText: text => ({ width: String(text).length * 18 }),
@@ -108,6 +113,7 @@ function makeCanvas() {
   return {
     calls,
     textDraws,
+    fillRects,
     get imageDraws() { return imageDraws; },
     canvas: { getContext: () => ctx }
   };
@@ -337,7 +343,7 @@ test('feed renderer falls back cleanly when photos cannot be loaded', async () =
     _slzbLogo: globalThis._slzbLogo,
     document: globalThis.document
   };
-  const { calls, canvas } = makeCanvas();
+  const { calls, fillRects, canvas } = makeCanvas();
   Object.assign(globalThis, {
     ladeMontserrat: async () => {},
     ladeLogo: async () => null,
@@ -366,6 +372,10 @@ test('feed renderer falls back cleanly when photos cannot be loaded', async () =
     assert.ok(calls.includes('Synthetic Athlete 01'));
     assert.ok(calls.includes('1:02,34'));
     assert.ok(calls.includes('PB'));
+    assert.ok(!fillRects.some(rect =>
+      rect.x === 0 && rect.y === 0 && rect.width === 1080 &&
+      rect.height === 18 && rect.fillStyle === '#E2001A'
+    ));
   } finally {
     for (const [key, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[key];
@@ -486,14 +496,18 @@ test('a photo that would taint the export canvas falls back to typography', asyn
 });
 
 test('screen output uses view-model values, contains the five-stage order and honors disabled motion', () => {
+  const logoDataUrl = 'data:image/png;base64,UE5H';
   const moving = createPodiumOutputViewModel(
     definition('screen-16x9'),
     results,
     competition
   );
-  const html = createPodiumScreenHtml(moving);
+  const html = createPodiumScreenHtml(moving, logoDataUrl);
   assert.match(html, /1920px/);
   assert.match(html, /setInterval/);
+  assert.match(html, /src="data:image\/png;base64,UE5H"/);
+  assert.doesNotMatch(html, /\.stripe|class="stripe"/);
+  assert.match(html, /linear-gradient\(135deg,#003366,#15171b 64%,#24151a\)/);
   assert.ok(
     html.indexOf('sort((a,b)=>b.placement-a.placement)') <
     html.indexOf("finish.className='scene finish'")
@@ -507,9 +521,54 @@ test('screen output uses view-model values, contains the five-stage order and ho
     results,
     competition
   );
-  const staticHtml = createPodiumScreenHtml(still);
+  const staticHtml = createPodiumScreenHtml(still, logoDataUrl);
   assert.doesNotMatch(staticHtml, /setInterval/);
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
+  assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
+  assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
+});
+
+test('screen logo embeds the approved local image and falls back without a broken image', async () => {
+  const original = {
+    ladeLogo: globalThis.ladeLogo,
+    document: globalThis.document
+  };
+  let drawnImage = null;
+  const logo = { width: 240, height: 272 };
+  Object.assign(globalThis, {
+    ladeLogo: async () => logo,
+    document: {
+      createElement: () => ({
+        set width(value) { this.canvasWidth = value; },
+        set height(value) { this.canvasHeight = value; },
+        getContext: () => ({ drawImage: image => { drawnImage = image; } }),
+        toDataURL: () => 'data:image/png;base64,UE5H'
+      })
+    }
+  });
+  try {
+    const dataUrl = await podiumLogoDataUrl();
+    assert.equal(dataUrl, 'data:image/png;base64,UE5H');
+    assert.equal(drawnImage, logo);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+
+  const noLogoOriginal = globalThis.ladeLogo;
+  globalThis.ladeLogo = async () => null;
+  try {
+    assert.equal(await podiumLogoDataUrl(), null);
+    const vm = createPodiumOutputViewModel(definition('screen-16x9'), results, competition);
+    const html = createPodiumScreenHtml(vm, await podiumLogoDataUrl());
+    assert.doesNotMatch(html, /<img class="brand-logo"/);
+    assert.match(html, /<span class="brand-text">SLZB<\/span>/);
+  } finally {
+    if (noLogoOriginal === undefined) delete globalThis.ladeLogo;
+    else globalThis.ladeLogo = noLogoOriginal;
+  }
 });
 
 test('official result text takes precedence over a numeric value without inventing badge text', () => {

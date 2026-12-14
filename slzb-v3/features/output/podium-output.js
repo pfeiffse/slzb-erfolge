@@ -411,8 +411,6 @@ async function renderPodiumFeed(canvas, viewModel) {
   redAccent.addColorStop(1, 'rgba(110,0,24,0)');
   ctx.fillStyle = redAccent;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#E2001A';
-  ctx.fillRect(0, 0, W, 18);
 
   ctx.fillStyle = 'rgba(255,255,255,.07)';
   ctx.beginPath();
@@ -597,13 +595,39 @@ async function renderPodiumFeed(canvas, viewModel) {
   return canvas;
 }
 
-function createPodiumScreenHtml(viewModel) {
+async function podiumLogoDataUrl() {
+  if (typeof ladeLogo !== 'function') return null;
+  try {
+    const logo = await ladeLogo();
+    const width = logo?.naturalWidth || logo?.width;
+    const height = logo?.naturalHeight || logo?.height;
+    if (!width || !height || typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.drawImage(logo, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL('image/png');
+    return /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)
+      ? dataUrl
+      : null;
+  } catch (error) {
+    console.warn('[Podium] SLZB-Logo kann nicht eingebettet werden:', error?.message || error);
+    return null;
+  }
+}
+
+function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
   const embeddedData = JSON.stringify(viewModel)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
+  const embeddedLogo = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl || '')
+    ? `<img class="brand-logo" src="${logoDataUrl}" alt="SLZB" onload="this.style.display='block';this.nextElementSibling.hidden=true" onerror="this.nextElementSibling.hidden=false;this.remove()">`
+    : '';
   const motionEnabled = viewModel.motion.enabled;
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
@@ -611,10 +635,10 @@ function createPodiumScreenHtml(viewModel) {
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#15171b;color:#fff;font-family:Montserrat,Arial,sans-serif}
 .screen{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 86% 12%,rgba(0,83,151,.5),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
-.stripe{position:absolute;inset:0 0 auto;height:14px;background:#E2001A}.brand{position:absolute;top:50px;left:100px;font-weight:900;font-size:30px;letter-spacing:.08em}.label{position:absolute;right:100px;top:58px;color:#E3B23C;font-size:24px;font-weight:800;letter-spacing:.18em}
+.brand{position:absolute;top:42px;left:100px;height:54px}.brand-logo{display:none;height:54px;width:auto;object-fit:contain}.brand-text{font-weight:900;font-size:30px;letter-spacing:.08em}.label{position:absolute;right:100px;top:58px;color:#E3B23C;font-size:24px;font-weight:800;letter-spacing:.18em}
 .scene{position:absolute;inset:135px 100px 65px;display:none;align-items:center;justify-content:center;text-align:center}.scene.active{display:flex}.intro,.finish{flex-direction:column}.eyebrow{font-size:24px;color:#E3B23C;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.event{font-size:68px;font-weight:900;max-width:1600px;margin:22px 0}.discipline{font-size:38px;color:#DDE0E4}.winner{display:flex;align-items:center;gap:80px;text-align:left;width:100%;height:100%;padding:55px 85px;border:1px solid rgba(255,255,255,.16);border-radius:34px;background:rgba(255,255,255,.06)}.winner>div:nth-child(2){flex:1;min-width:0}.rank{font-size:66px;color:#E3B23C;font-weight:900;white-space:nowrap}.winner[data-place="2"] .rank,.winner[data-place="3"] .rank{color:#E2001A}.name{font-size:78px;font-weight:900;line-height:1.08;overflow-wrap:anywhere}.value{font-size:48px;font-weight:700;margin-top:24px}.badges{font-size:24px;color:#FFD2D6;margin-top:24px;font-weight:700}.photos{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}.photos img{width:110px;height:110px;object-fit:cover;border-radius:50%;border:3px solid #E3B23C}.participants{display:grid;gap:22px;width:100%;max-width:1500px}.finish .event{font-size:52px}.podium-row{display:grid;grid-template-columns:150px 1fr 380px;align-items:center;text-align:left;gap:32px;padding:24px 35px;border-radius:20px;background:rgba(255,255,255,.08)}.podium-row .rank{font-size:38px}.podium-row .name{font-size:36px}.podium-row .badges{font-size:18px;margin-top:8px}.podium-row .value{font-size:30px;margin:0;text-align:right}.footer{position:absolute;bottom:32px;left:0;right:0;text-align:center;font-size:17px;color:rgba(255,255,255,.72)}
 </style></head>
-<body><main class="screen"><div class="stripe"></div><div class="brand">SLZB</div><div class="label">PODIUM</div><div id="scenes"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
+<body><main class="screen"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="podium-data">${embeddedData}</script>
 <script>
 const data=JSON.parse(document.getElementById('podium-data').textContent);
@@ -928,7 +952,8 @@ function openPodiumOutput(competitionId) {
         previewArea.append(canvas);
         await renderPodiumFeed(canvas, currentViewModel);
       } else {
-        screenHtml = createPodiumScreenHtml(currentViewModel);
+        const logoDataUrl = await podiumLogoDataUrl();
+        screenHtml = createPodiumScreenHtml(currentViewModel, logoDataUrl);
         const frame = document.createElement('iframe');
         frame.title = 'Vorschau des dynamischen Schulmonitor-Podiums';
         frame.srcdoc = screenHtml;
@@ -986,6 +1011,7 @@ function openPodiumOutput(competitionId) {
 if (typeof window !== 'undefined') {
   window.findPodiumCandidates = findPodiumCandidates;
   window.createPodiumOutputViewModel = createPodiumOutputViewModel;
+  window.podiumLogoDataUrl = podiumLogoDataUrl;
   window.renderPodiumFeed = renderPodiumFeed;
   window.createPodiumScreenHtml = createPodiumScreenHtml;
   window.openPodiumOutput = openPodiumOutput;
@@ -995,6 +1021,7 @@ if (typeof module !== 'undefined' && module.exports) {
     createPodiumOutputViewModel,
     createPodiumScreenHtml,
     findPodiumCandidates,
+    podiumLogoDataUrl,
     podiumApprovedProfileMedia,
     podiumResultText,
     renderPodiumFeed
