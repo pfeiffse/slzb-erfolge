@@ -1403,16 +1403,6 @@ function zeigeCompetitionDetail(id) {
     </div>
 
     <div class="modal-body">
-      <div class="card" style="padding:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <strong>Ausgaben erstellen</strong>
-          <div class="text-sm text-muted">Ein vollständiges Podium als Instagram-Beitrag oder Schulmonitor-Vorschau.</div>
-        </div>
-        <button type="button" class="btn btn-primary" onclick="openPodiumOutput('${esc(c.id)}')">
-          Podium erstellen
-        </button>
-      </div>
-
       <div
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px">
 

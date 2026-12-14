@@ -40,6 +40,15 @@ function broadcastAktuelleCompetition() {
   ) || null;
 }
 
+function broadcastPodiumOeffnen() {
+  const competition = broadcastAktuelleCompetition();
+  if (!competition) {
+    toast('Bitte zuerst eine Veranstaltung auswählen.', 'warning');
+    return;
+  }
+  openPodiumOutput(competition.id);
+}
+
 
 function broadcastPhaseCard(
   title,
@@ -3970,6 +3979,16 @@ async function renderBroadcastStudio() {
           style="margin-top:14px">
         </div>
       </div>
+
+      <section class="card" style="padding:18px;margin-bottom:16px">
+        <h2 style="margin:0 0 6px">Ausgaben erstellen</h2>
+        <p class="text-sm text-muted" style="margin:0 0 14px">
+          Platz 1–3 einer Disziplin als Instagram-Beitrag oder Schulmonitor-Ausgabe.
+        </p>
+        <button type="button" class="btn btn-primary" onclick="broadcastPodiumOeffnen()">
+          Podium
+        </button>
+      </section>
 
       <div
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">

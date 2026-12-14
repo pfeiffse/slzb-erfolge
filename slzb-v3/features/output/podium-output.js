@@ -849,7 +849,7 @@ function openPodiumOutput(competitionId) {
           </select>
         </label>
       </div>
-      <label id="podium-motion-setting" style="display:flex;align-items:center;gap:8px;margin-top:12px">
+      <label id="podium-motion-setting" style="align-items:center;gap:8px;margin-top:12px">
         <input id="podium-output-motion" type="checkbox" checked>
         Bewegung auf dem Schulmonitor
       </label>
@@ -884,6 +884,7 @@ function openPodiumOutput(competitionId) {
   };
   const setFormatUi = () => {
     motionLabel.hidden = formatSelect.value !== 'screen-16x9';
+    motionLabel.style.display = motionLabel.hidden ? 'none' : 'flex';
     invalidatePreview();
   };
   formatSelect.addEventListener('change', setFormatUi);

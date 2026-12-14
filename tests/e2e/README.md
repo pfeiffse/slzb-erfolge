@@ -50,6 +50,9 @@ npm run test:e2e
 
 `npm run test:e2e:public` führt nur den anonymen Smoke-Test aus.
 
+`npm run test:e2e:podium` prüft den lokalen Veranstaltungs- und
+Ausgabenweg mit ausschließlich synthetischen Daten und ohne Staging-Zugriff.
+
 ## Isolierter Staging-Proxy
 
 `npm run test:e2e:staging-proxy` verwendet einen eigenen Server auf

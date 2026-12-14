@@ -21,6 +21,10 @@ export default defineConfig({
       testMatch: "**/result-import-browser.spec.mjs"
     },
     {
+      name: "podium-workspace",
+      testMatch: "**/podium-workspace.spec.mjs"
+    },
+    {
       name: "staging-auth-setup",
       testMatch: "**/auth.setup.mjs",
       use: {

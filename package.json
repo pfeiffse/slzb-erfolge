@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "test:e2e:public": "playwright test --project public-smoke",
     "test:e2e:result-import": "playwright test --project result-import-browser",
+    "test:e2e:podium": "playwright test --project podium-workspace",
     "test:e2e:staging": "playwright test --project staging-authenticated",
     "test:e2e:staging-proxy": "playwright test --config playwright.staging-proxy.config.mjs"
   },
