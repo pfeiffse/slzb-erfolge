@@ -49,3 +49,19 @@ npm run test:e2e
 ```
 
 `npm run test:e2e:public` führt nur den anonymen Smoke-Test aus.
+
+## Isolierter Staging-Proxy
+
+`npm run test:e2e:staging-proxy` verwendet einen eigenen Server auf
+`127.0.0.1:4174`, blockiert Service Worker und ersetzt `config.js` nur im
+Browser. Auth- und REST-Aufrufe gehen über einen Playwright-Same-Origin-Proxy
+an das exakt validierte Staging-Ziel. Andere Origins und WebSockets werden
+blockiert; Upstream-Redirects werden nicht verfolgt. Der Server darf nicht
+bereits laufen. Es gelten dieselben Staging-Gates und Zugangsdaten wie oben;
+ohne diese werden die authentifizierten Workspace-Tests übersprungen.
+
+Diese Konfiguration enthält noch keinen mutierenden Universalimport-
+Acceptance-Test. Der vorhandene Trainer darf `competition_results` nicht
+löschen; vor einem solchen Test muss ein gezielter Bereinigungsweg für dessen
+synthetische Ergebnisse bereitgestellt und überprüft werden. Die gemeinsame
+STAGING-002-Fixture darf dafür nicht zurückgesetzt werden.
