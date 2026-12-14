@@ -93,6 +93,7 @@ async function assertNoHorizontalPageOverflow(page) {
 }
 
 test("PODIUM standalone download embeds branding and remains asset-independent", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 960, height: 1080 });
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
@@ -122,11 +123,33 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
         result_text: `1:0${placement},00`,
         status: "bestaetigt",
         source_data: { _import: { category: "Junioren B", result_status: "OK" } },
-        participants: [{
+        participants: placement === 1 ? [
+          {
+            athlete_profile_id: "standalone-profile-1a",
+            participant_role: "athlete",
+            position: 1,
+            profile: {
+              id: "standalone-profile-1a",
+              name: "Alexandria Strongfield",
+              bild_url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII="
+            }
+          },
+          {
+            athlete_profile_id: "standalone-profile-1b",
+            participant_role: "athlete",
+            position: 2,
+            profile: { id: "standalone-profile-1b", name: "Maximilian Independent" }
+          }
+        ] : [{
           athlete_profile_id: `standalone-profile-${placement}`,
           participant_role: "athlete",
           position: 1,
-          profile: { id: `standalone-profile-${placement}`, name: `Synthetisch ${placement}` }
+          profile: {
+            id: `standalone-profile-${placement}`,
+            name: placement === 2
+              ? "Katherine Champion With A Deliberately Long Name"
+              : "Christopher Marathon"
+          }
         }]
       }))
     };
@@ -150,10 +173,35 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     window.openPodiumOutput(competition.id);
   });
 
-  await page.locator("#podium-output-format").selectOption("screen-16x9");
-  await page.locator("#podium-output-media").selectOption("none");
-  await page.locator("#podium-output-motion").uncheck();
+  await page.locator("#podium-output-format").selectOption("screen-split");
   await page.getByRole("button", { name: "Vorschau", exact: true }).click();
+  const preview = page.getByTitle("Vorschau des Split-Screen-Podiums");
+  await expect(preview).toBeVisible();
+  const previewRatio = await preview.evaluate(frame =>
+    frame.getBoundingClientRect().width / frame.getBoundingClientRect().height
+  );
+  expect(previewRatio).toBeCloseTo(8 / 9, 2);
+  const previewLayout = await preview.evaluate(frame => {
+    const document = frame.contentDocument;
+    const screen = document.querySelector(".screen");
+    const rect = screen.getBoundingClientRect();
+    return {
+      split: screen.classList.contains("split-screen"),
+      viewport: [frame.contentWindow.innerWidth, frame.contentWindow.innerHeight],
+      stage: [rect.width, rect.height],
+      phases: [...document.querySelectorAll(".scene")].map(scene => [
+        scene.dataset.phase,
+        Number(scene.dataset.duration)
+      ])
+    };
+  });
+  expect(previewLayout.split).toBe(true);
+  expect(previewLayout.stage).toEqual(previewLayout.viewport);
+  expect(previewLayout.stage[0] / previewLayout.stage[1]).toBeCloseTo(8 / 9, 2);
+  expect(previewLayout.phases).toEqual([
+    ["intro", 2000], ["place-3", 3000], ["place-2", 3000],
+    ["place-1", 4000], ["podium", 6000]
+  ]);
   await expect(page.getByRole("button", { name: "Erstellen", exact: true })).toBeEnabled();
 
   const downloadPromise = page.waitForEvent("download");
@@ -171,7 +219,91 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
 
   const standaloneHtml = await readFile(downloadedFile, "utf8");
   expect(standaloneHtml).toMatch(/<img class="brand-logo" src="data:image\/png;base64,[A-Za-z0-9+/]+=*"/);
+  expect(standaloneHtml).toContain('class="screen split-screen motion-enabled"');
+  expect(standaloneHtml).toContain("width:100vw;height:100vh");
+  expect(standaloneHtml).toContain("Alexandria Strongfield");
+  expect(standaloneHtml).toContain("Katherine Champion With A Deliberately Long Name");
   expect(standaloneHtml).not.toMatch(/slzb-logo\.png|slzb-v3\//);
+
+  const sequenceHtml = standaloneHtml
+    .replace("intro.dataset.duration='2000'", "intro.dataset.duration='40'")
+    .replace("result.placement===1?4000:3000", "result.placement===1?40:40")
+    .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'");
+  const standalonePage = await page.context().newPage();
+  await standalonePage.setViewportSize({ width: 960, height: 1080 });
+  await standalonePage.addInitScript(() => {
+    window.__podiumPhases = [];
+    new MutationObserver(() => {
+      const active = document.querySelector(".scene.active")?.dataset.phase;
+      if (active && window.__podiumPhases.at(-1) !== active) window.__podiumPhases.push(active);
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+  });
+  await standalonePage.goto("/tests/e2e/blank.html");
+  await standalonePage.setContent(sequenceHtml);
+  await expect.poll(() => standalonePage.evaluate(() => window.__podiumPhases.length))
+    .toBeGreaterThanOrEqual(11);
+  expect(await standalonePage.evaluate(() => window.__podiumPhases.slice(0, 11))).toEqual([
+    "intro", "place-3", "place-2", "place-1", "podium",
+    "intro", "place-3", "place-2", "place-1", "podium", "intro"
+  ]);
+  const stage = await standalonePage.locator(".screen").evaluate(screen => {
+    const rect = screen.getBoundingClientRect();
+    return [rect.x, rect.y, rect.width, rect.height, screen.offsetWidth, screen.offsetHeight];
+  });
+  expect(stage).toEqual([0, 0, 960, 1080, 960, 1080]);
+  await expect(standalonePage.locator('.scene[data-phase="podium"] .podium-row')).toHaveCount(3);
+  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photos img')).toHaveCount(1);
+  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photo-fallback')).toHaveCount(1);
+  await expect(standalonePage.locator('.scene[data-phase="place-2"] .name')).toContainText(
+    "Katherine Champion With A Deliberately Long Name"
+  );
+  await standalonePage.setViewportSize({ width: 480, height: 540 });
+  const resizedSplitLayout = await standalonePage.locator(".screen").evaluate(screen => {
+    const rect = screen.getBoundingClientRect();
+    return [rect.x, rect.y, rect.width, rect.height];
+  });
+  expect(resizedSplitLayout).toEqual([0, 0, 480, 540]);
+  await expect(standalonePage.locator('.scene[data-phase="podium"]')).toHaveCount(1);
+  const sceneLayout = await standalonePage.locator(".screen").evaluate(screen => {
+    const scenes = [...screen.querySelectorAll(".scene")];
+    return scenes.map(scene => {
+      scenes.forEach(item => item.classList.remove("active"));
+      scene.classList.add("active");
+      const stage = screen.getBoundingClientRect();
+      const content = [scene, ...scene.querySelectorAll("*")];
+      const withinStage = content.every(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.width === 0 && rect.height === 0 ||
+          rect.left >= stage.left - 1 &&
+          rect.top >= stage.top - 1 &&
+          rect.right <= stage.right + 1 &&
+          rect.bottom <= stage.bottom + 1;
+      });
+      const textFits = [...scene.querySelectorAll(".name, .value, .badges")]
+        .every(node => node.scrollWidth <= node.clientWidth + 1);
+      return { phase: scene.dataset.phase, withinStage, textFits };
+    });
+  });
+  expect(sceneLayout.map(scene => scene.phase)).toEqual([
+    "intro", "place-3", "place-2", "place-1", "podium"
+  ]);
+  expect(sceneLayout.every(scene => scene.withinStage && scene.textFits)).toBe(true);
+  const reducedMotionPage = await page.context().newPage();
+  await reducedMotionPage.setViewportSize({ width: 960, height: 1080 });
+  await reducedMotionPage.emulateMedia({ reducedMotion: "reduce" });
+  await reducedMotionPage.goto("/tests/e2e/blank.html");
+  await reducedMotionPage.setContent(standaloneHtml);
+  await expect(reducedMotionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
+  await reducedMotionPage.waitForTimeout(100);
+  await expect(reducedMotionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
+  await expect(reducedMotionPage.locator(".brand-logo")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await reducedMotionPage.close();
+  await standalonePage.close();
   expect(standaloneHtml).toContain("linear-gradient(135deg,#003366,#15171b 64%,#24151a)");
   expect(standaloneHtml).not.toMatch(/\.stripe|class="stripe"/);
 });

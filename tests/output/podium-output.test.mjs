@@ -529,6 +529,50 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
 });
 
+test('split-screen broadcast is viewport responsive and uses the complete timed sequence', () => {
+  const teamResults = [
+    result('split-1', 1, '', {
+      names: ['Alexandria Strongfield', 'Maximilian Independent'],
+      photos: ['https://images.example/approved.jpg', null]
+    }),
+    result('split-2', 2, 'Katherine Champion With A Deliberately Long Name'),
+    result('split-3', 3, 'Christopher Marathon')
+  ];
+  const vm = createPodiumOutputViewModel(
+    definition('screen-split', teamResults),
+    teamResults,
+    competition,
+    { approvedProfileMediaById: { 'profile-1-1': 'https://images.example/approved.jpg' } }
+  );
+  const html = createPodiumScreenHtml(vm, 'data:image/png;base64,UE5H');
+
+  assert.match(html, /class="screen split-screen motion-enabled"/);
+  assert.match(html, /\.screen\.split-screen\{width:100vw;height:100vh/);
+  assert.match(html, /container-type:size/);
+  assert.match(html, /intro\.dataset\.phase='intro';intro\.dataset\.duration='2000'/);
+  assert.match(html, /result\.placement===1\?4000:3000/);
+  assert.match(html, /finish\.dataset\.duration='6000'/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+  assert.match(html, /setTimeout\(advance,duration\)/);
+  assert.match(html, /Alexandria Strongfield/);
+  assert.match(html, /Maximilian Independent/);
+  assert.match(html, /Katherine Champion With A Deliberately Long Name/);
+  assert.match(html, /photo-fallback/);
+  assert.match(html, /profileMedia/);
+  assert.match(html, /src="data:image\/png;base64,UE5H"/);
+  assert.doesNotMatch(html, /\.stripe|class="stripe"|slzb-logo\.png|slzb-v3\//);
+
+  const still = createPodiumOutputViewModel(
+    { ...definition('screen-split'), motion: { enabled: false } },
+    results,
+    competition
+  );
+  const staticHtml = createPodiumScreenHtml(still);
+  assert.match(staticHtml, /class="screen split-screen motion-off"/);
+  assert.doesNotMatch(staticHtml, /setTimeout\(advance,duration\)/);
+  assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
+});
+
 test('feed top logo grows by about 30 percent while the lower logo stays unchanged', async () => {
   const original = {
     ladeMontserrat: globalThis.ladeMontserrat,
