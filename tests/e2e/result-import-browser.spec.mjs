@@ -10,6 +10,9 @@ const root = path.resolve(
 async function openImportDialog(page) {
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({
+    content: 'const Auth = { id: () => window.syntheticUserId };'
+  });
+  await page.addScriptTag({
     path: path.join(
       root,
       "slzb-v3/features/events/result-import-universal.js"
@@ -23,7 +26,7 @@ async function openImportDialog(page) {
     };
     window.toast = () => {};
     window.schutzeModalVorAussenklick = () => {};
-    window.Auth = { id: () => "synthetic-browser-user" };
+    window.syntheticUserId = "synthetic-browser-user";
     window._competitionsVerwaltung = [
       { id: "SYNTHETIC", name: "Synthetic Competition" }
     ];
@@ -119,6 +122,40 @@ async function pasteTable(page, text) {
   await page.locator("#result-import-universal-paste").fill(text);
   await page.getByRole("button", { name: "Eingefügte Tabelle analysieren" }).click();
 }
+
+test("global const Auth allows an authenticated server preview without window.Auth", async ({ page }) => {
+  await openImportDialog(page);
+  expect(await page.evaluate(() => ({
+    userId: Auth.id(),
+    windowAuth: typeof window.Auth
+  }))).toEqual({ userId: "synthetic-browser-user", windowAuth: "undefined" });
+  await pasteTable(
+    page,
+    "Family\tResult Type\tDiscipline\tDate\tPlacement\n" +
+      "ranking\tsummary\tEvent One\t2026-12-05\t1"
+  );
+
+  await page.getByRole("button", { name: "Vorschau für 1 gültige Zeilen prüfen" }).click();
+  await expect(page.getByText(/Vorschau abgeschlossen/)).toBeVisible();
+  await expect(page.getByText(/Anmeldung erforderlich/)).toHaveCount(0);
+  expect(await page.evaluate(() => window.resultImportRpcCalls)).toMatchObject([
+    { p_dry_run: true, p_items: [{ row_number: 2 }] }
+  ]);
+});
+
+test("server preview blocks an unauthenticated user before the import RPC", async ({ page }) => {
+  await openImportDialog(page);
+  await page.evaluate(() => { window.syntheticUserId = null; });
+  await pasteTable(
+    page,
+    "Family\tResult Type\tDiscipline\tDate\tPlacement\n" +
+      "ranking\tsummary\tEvent One\t2026-12-05\t1"
+  );
+
+  await page.getByRole("button", { name: "Vorschau für 1 gültige Zeilen prüfen" }).click();
+  await expect(page.getByText("Anmeldung erforderlich. Bitte anmelden und erneut prüfen.")).toBeVisible();
+  expect(await page.evaluate(() => window.resultImportRpcCalls)).toEqual([]);
+});
 
 test("valid selected rows can be previewed while another row is invalid", async ({ page }) => {
   await openImportDialog(page);

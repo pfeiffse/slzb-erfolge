@@ -2563,7 +2563,7 @@ function resultImportUniversalRpcItems(result) {
 
 async function resultImportUniversalRpc(items, dryRun) {
   const state = resultImportUniversalState();
-  if (!window.Auth?.id?.()) {
+  if (!Auth.id()) {
     throw new Error('Anmeldung erforderlich. Bitte anmelden und erneut prüfen.');
   }
   const { data, error } = await Backend.client.rpc(
