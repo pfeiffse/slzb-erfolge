@@ -228,7 +228,8 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   const sequenceHtml = standaloneHtml
     .replace("intro.dataset.duration='2000'", "intro.dataset.duration='40'")
     .replace("result.placement===1?4000:3000", "result.placement===1?40:40")
-    .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'");
+    .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'")
+    .replace("const exitDuration=350", "const exitDuration=10");
   const standalonePage = await page.context().newPage();
   await standalonePage.setViewportSize({ width: 960, height: 1080 });
   await standalonePage.addInitScript(() => {
@@ -304,6 +305,98 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   await expect(reducedMotionPage.locator(".brand-logo")).toHaveAttribute("src", /^data:image\/png;base64,/);
   await reducedMotionPage.close();
   await standalonePage.close();
+
+  const motionPage = await page.context().newPage();
+  await motionPage.clock.install({ time: new Date("2025-12-31T23:59:59Z") });
+  await motionPage.clock.pauseAt(new Date("2026-01-01T00:00:00Z"));
+  await motionPage.goto("/tests/e2e/blank.html");
+  await motionPage.setContent(standaloneHtml);
+  const phase = () => motionPage.locator(".scene.active").getAttribute("data-phase");
+  expect(await phase()).toBe("intro");
+  await motionPage.clock.runFor(1650);
+  await expect(motionPage.locator('.scene[data-phase="intro"]')).toHaveClass(/exiting/);
+  await motionPage.clock.runFor(350);
+  expect(await phase()).toBe("place-3");
+  const motionStyle = async (selector, pseudo = null) => motionPage.locator(selector).evaluate(
+    (node, pseudoElement) => {
+      const style = getComputedStyle(node, pseudoElement);
+      return [style.animationName, style.animationDelay, style.animationDuration];
+    }, pseudo
+  );
+  expect(await motionStyle('.scene.active .winner', "::before")).toEqual(["accentIn", "0s", "0.35s"]);
+  expect(await motionStyle(".scene.active .rank")).toEqual(["rankIn", "0.15s", "0.4s"]);
+  expect(await motionStyle(".scene.active .name")).toEqual(["nameIn", "0.27s", "0.43s"]);
+  expect(await motionStyle(".scene.active .value")).toEqual(["detailIn", "0.4s", "0.4s"]);
+  expect(await motionStyle(".scene.active .photos")).toEqual(["photoIn", "0.3s", "0.5s"]);
+  const opacity = selector => motionPage.locator(selector).evaluate(node =>
+    Number(getComputedStyle(node).opacity)
+  );
+  const seek = (selector, time) => motionPage.locator(selector).evaluate((node, at) => {
+    for (const animation of node.getAnimations()) {
+      animation.pause();
+      animation.currentTime = at;
+    }
+  }, time);
+  for (const selector of [".rank", ".name", ".value", ".photos"]) {
+    await seek(`.scene.active ${selector}`, 100);
+  }
+  expect(await opacity(".scene.active .rank")).toBe(0);
+  expect(await opacity(".scene.active .name")).toBe(0);
+  expect(await opacity(".scene.active .value")).toBe(0);
+  expect(await opacity(".scene.active .photos")).toBe(0);
+  for (const selector of [".rank", ".name", ".value", ".photos"]) {
+    await seek(`.scene.active ${selector}`, 850);
+    expect(await opacity(`.scene.active ${selector}`)).toBeCloseTo(1);
+  }
+  await motionPage.clock.runFor(2650);
+  await expect(motionPage.locator('.scene[data-phase="place-3"]')).toHaveClass(/exiting/);
+  expect((await motionStyle(".scene.active .rank"))[0]).toBe("exitLeft");
+  await seek(".scene.active .name", 250);
+  expect(await opacity(".scene.active .name")).toBeLessThan(1);
+  await motionPage.clock.runFor(350);
+  expect(await phase()).toBe("place-2");
+  await motionPage.clock.runFor(3000);
+  expect(await phase()).toBe("place-1");
+  expect((await motionStyle(".scene.active .rank"))[0]).toBe("goldRankIn");
+  await motionPage.clock.runFor(4000);
+  expect(await phase()).toBe("podium");
+  for (const [place, delay] of [[3, "0.15s"], [2, "0.3s"], [1, "0.45s"]]) {
+    expect(await motionStyle(`.scene.active .podium-row[data-place="${place}"]`))
+      .toEqual(["nameIn", delay, "0.45s"]);
+  }
+  await motionPage.clock.runFor(5650);
+  await expect(motionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/exiting/);
+  await motionPage.clock.runFor(350);
+  expect(await phase()).toBe("intro");
+  await motionPage.emulateMedia({ reducedMotion: "reduce" });
+  await expect(motionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
+  expect((await motionStyle('.scene.active .podium-row[data-place="1"]'))[0]).toBe("none");
+  await motionPage.clock.fastForward(19000);
+  expect(await phase()).toBe("podium");
+  await motionPage.emulateMedia({ reducedMotion: "no-preference" });
+  await motionPage.clock.runFor(50);
+  await expect.poll(phase).toBe("intro");
+  await motionPage.close();
+
+  const staticHtml = await page.evaluate(html => {
+    const data = JSON.parse(new DOMParser().parseFromString(html, "text/html")
+      .querySelector("#podium-data").textContent);
+    data.motion.enabled = false;
+    return createPodiumScreenHtml(data);
+  }, standaloneHtml);
+  const staticPage = await page.context().newPage();
+  await staticPage.clock.install();
+  await staticPage.setContent(staticHtml);
+  await expect(staticPage.locator(".screen")).toHaveClass(/motion-off/);
+  await expect(staticPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
+  await expect(staticPage.locator(".scene.active .podium-row")).toHaveCount(3);
+  for (const row of await staticPage.locator(".scene.active .podium-row").all()) {
+    await expect(row).toBeVisible();
+    expect(await row.evaluate(node => getComputedStyle(node).animationName)).toBe("none");
+  }
+  await staticPage.clock.runFor(19000);
+  await expect(staticPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
+  await staticPage.close();
   expect(standaloneHtml).toContain("linear-gradient(135deg,#003366,#15171b 64%,#24151a)");
   expect(standaloneHtml).not.toMatch(/\.stripe|class="stripe"/);
 });

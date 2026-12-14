@@ -553,7 +553,18 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   assert.match(html, /result\.placement===1\?4000:3000/);
   assert.match(html, /finish\.dataset\.duration='6000'/);
   assert.match(html, /prefers-reduced-motion: reduce/);
-  assert.match(html, /setTimeout\(advance,duration\)/);
+  assert.match(html, /const exitDuration=350/);
+  assert.match(html, /classList\.add\('exiting'\)/);
+  assert.match(html, /animation:accentIn \.35s/);
+  assert.match(html, /animation:rankIn \.4s \.15s/);
+  assert.match(html, /animation:nameIn \.43s \.27s/);
+  assert.match(html, /animation:detailIn \.4s \.4s/);
+  assert.match(html, /animation:photoIn \.5s \.3s/);
+  assert.match(html, /animation-name:goldRankIn/);
+  assert.match(html, /podium-row\[data-place="3"\]\{animation-delay:\.15s\}/);
+  assert.match(html, /podium-row\[data-place="2"\]\{animation-delay:\.3s\}/);
+  assert.match(html, /podium-row\[data-place="1"\]\{animation-delay:\.45s\}/);
+  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+https?:/);
   assert.match(html, /Alexandria Strongfield/);
   assert.match(html, /Maximilian Independent/);
   assert.match(html, /Katherine Champion With A Deliberately Long Name/);
@@ -569,7 +580,7 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   );
   const staticHtml = createPodiumScreenHtml(still);
   assert.match(staticHtml, /class="screen split-screen motion-off"/);
-  assert.doesNotMatch(staticHtml, /setTimeout\(advance,duration\)/);
+  assert.doesNotMatch(staticHtml, /const exitDuration=350/);
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
 });
 

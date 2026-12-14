@@ -647,9 +647,41 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 .split-screen .winner[data-place="1"]{border-left-color:#E3B23C;background:linear-gradient(110deg,rgba(227,178,60,.2),rgba(255,255,255,.035))}
 .split-screen .winner>div:nth-child(2){flex:0 1 auto;width:100%}.split-screen .rank{font-size:clamp(42px,10cqh,108px);line-height:.95;letter-spacing:-.04em}.split-screen .winner[data-place="1"] .rank{color:#E3B23C}.split-screen .name{font-size:clamp(25px,5.8cqh,64px);line-height:1.04;overflow-wrap:anywhere;word-break:normal}.split-screen .value{font-size:clamp(22px,4cqh,44px);line-height:1.1;margin-top:1.8cqh;overflow-wrap:anywhere}.split-screen .badges{font-size:clamp(15px,2.2cqh,24px);line-height:1.2;margin-top:1.5cqh;overflow-wrap:anywhere}.split-screen .photos{gap:1.2cqh;margin-top:2cqh}.split-screen .photos img,.split-screen .photo-fallback{width:clamp(42px,8cqh,86px);height:clamp(42px,8cqh,86px);border:2px solid rgba(227,178,60,.8)}.split-screen .photo-fallback{display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#164b78,#252a32);color:#fff;font-size:clamp(13px,2.3cqh,24px);font-weight:850;letter-spacing:.04em}
 .split-screen .finish{justify-content:center;gap:1.5cqh}.split-screen .finish .eyebrow{margin-bottom:-.6cqh}.split-screen .finish .event{font-size:clamp(24px,4.2cqh,46px);margin:0 0 1cqh}.split-screen .participants{gap:1.35cqh;width:100%;max-width:none;min-height:0}.split-screen .podium-row{grid-template-columns:minmax(0,23cqw) minmax(0,1fr);grid-template-rows:auto auto;gap:.8cqh 2.8cqw;padding:1.7cqh 2.8cqw;border-left:5px solid rgba(226,0,26,.76);border-radius:8px 18px 18px 8px}.split-screen .podium-row:first-child{border-left-color:#E3B23C;background:rgba(227,178,60,.13)}.split-screen .podium-row .rank{grid-column:1;grid-row:1 / span 2;align-self:center;white-space:normal;font-size:clamp(19px,3.2cqh,34px);line-height:1.05;overflow-wrap:anywhere}.split-screen .podium-row .podium-details{grid-column:2;min-width:0}.split-screen .podium-row .name{font-size:clamp(19px,3.8cqh,40px);line-height:1.04;overflow-wrap:anywhere}.split-screen .podium-row .badges{font-size:clamp(12px,1.8cqh,19px);margin-top:.7cqh}.split-screen .podium-row .value{grid-column:2;text-align:left;font-size:clamp(16px,2.8cqh,29px);line-height:1.1;margin:0;overflow-wrap:anywhere}.split-screen .footer{bottom:2.4cqh;font-size:clamp(11px,1.5cqh,16px);left:6cqw;right:6cqw}
-.split-screen.motion-enabled .scene.active{animation:splitReveal .65s cubic-bezier(.2,.75,.25,1) both}.split-screen.motion-enabled .winner{animation:cardReveal .7s .08s cubic-bezier(.2,.75,.25,1) both}.progress-track{position:absolute;z-index:5;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.13)}.progress-fill{width:0;height:100%;background:#E3B23C}.split-screen.motion-off .progress-track{display:none}
-@keyframes splitReveal{from{opacity:0;transform:translateX(2.2cqw)}to{opacity:1;transform:translateX(0)}}@keyframes cardReveal{from{opacity:.7;transform:translateY(1.2cqh)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.split-screen.motion-enabled .scene.active,.split-screen.motion-enabled .winner{animation:none!important}}
+.split-screen.motion-enabled .winner{position:relative;border-left-color:transparent}
+.split-screen.motion-enabled .winner::before{content:"";position:absolute;left:-8px;top:0;bottom:0;width:8px;border-radius:12px 0 0 12px;background:#E2001A;transform-origin:top}
+.split-screen.motion-enabled .winner[data-place="1"]::before{background:#E3B23C}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner{animation:stageIn .35s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner::before{animation:accentIn .35s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .rank{animation:rankIn .4s .15s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner[data-place="1"] .rank{animation-name:goldRankIn}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .name{animation:nameIn .43s .27s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .value,.split-screen.motion-enabled .scene.active:not(.exiting) .winner .badges{animation:detailIn .4s .4s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .photos{animation:photoIn .5s .3s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting).intro .eyebrow,.split-screen.motion-enabled .scene.active:not(.exiting).finish .eyebrow{animation:rankIn .4s .05s both}
+.split-screen.motion-enabled .scene.active:not(.exiting).intro .event,.split-screen.motion-enabled .scene.active:not(.exiting).finish .event{animation:nameIn .45s .18s both}
+.split-screen.motion-enabled .scene.active:not(.exiting).intro .discipline{animation:detailIn .4s .35s both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .podium-row{animation:nameIn .45s both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .podium-row[data-place="3"]{animation-delay:.15s}
+.split-screen.motion-enabled .scene.active:not(.exiting) .podium-row[data-place="2"]{animation-delay:.3s}
+.split-screen.motion-enabled .scene.active:not(.exiting) .podium-row[data-place="1"]{animation-delay:.45s}
+.split-screen.motion-enabled .scene.exiting .winner{animation:stageOut .35s ease-in both}
+.split-screen.motion-enabled .scene.exiting .winner::before{animation:accentOut .3s .05s ease-in both}
+.split-screen.motion-enabled .scene.exiting .rank,.split-screen.motion-enabled .scene.exiting .eyebrow{animation:exitLeft .25s .1s ease-in both}
+.split-screen.motion-enabled .scene.exiting .name,.split-screen.motion-enabled .scene.exiting .event{animation:exitLeft .27s .04s ease-in both}
+.split-screen.motion-enabled .scene.exiting .value,.split-screen.motion-enabled .scene.exiting .badges,.split-screen.motion-enabled .scene.exiting .photos,.split-screen.motion-enabled .scene.exiting .discipline{animation:exitLeft .24s ease-in both}
+.split-screen.motion-enabled .scene.exiting .podium-row{animation:exitLeft .3s ease-in both}
+@keyframes stageIn{from{opacity:0;transform:translateY(1cqh)}to{opacity:1;transform:translateY(0)}}
+@keyframes accentIn{from{opacity:0;transform:scaleY(0)}to{opacity:1;transform:scaleY(1)}}
+@keyframes rankIn{from{opacity:0;transform:translateX(-2cqw)}to{opacity:1;transform:translateX(0)}}
+@keyframes goldRankIn{from{opacity:0;transform:translateX(-3cqw) scale(.98)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes nameIn{from{opacity:0;transform:translate(1.2cqw,1cqh)}to{opacity:1;transform:translate(0,0)}}
+@keyframes detailIn{from{opacity:0;transform:translateY(.8cqh)}to{opacity:1;transform:translateY(0)}}
+@keyframes photoIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@keyframes stageOut{to{opacity:0}}
+@keyframes accentOut{to{opacity:0;transform:scaleY(0)}}
+@keyframes exitLeft{to{opacity:0;transform:translateX(-1.5cqw)}}
+.progress-track{position:absolute;z-index:5;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.13)}.progress-fill{width:100%;height:100%;background:#E3B23C;transform:scaleX(0);transform-origin:left}.split-screen.motion-off .progress-track{display:none}
+@media(prefers-reduced-motion:reduce){.split-screen.motion-enabled .scene *,.split-screen.motion-enabled .scene *::before{animation:none!important}.split-screen.motion-enabled .progress-track{display:none}}
 </style>` : ''}</head>
 <body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}` : ''}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="podium-data">${embeddedData}</script>
@@ -685,7 +717,7 @@ finish.append(make('div','eyebrow','Podium'));
 finish.append(make('h2','event',data.competition.name));
 const list=make('div','participants','');
 for(const result of data.results){
- const row=make('div','podium-row','');row.append(make('div','rank','PLATZ '+result.placement));
+ const row=make('div','podium-row','');row.dataset.place=String(result.placement);row.append(make('div','rank','PLATZ '+result.placement));
  const details=make('div','podium-details','');
  const name=make('div','name',result.participants.map(person=>person.name).filter(Boolean).join(' · '));setNameSize(name,3.8);details.append(name);
  const badges=[result.achievement?.label||result.achievement?.type,result.medal&&result.medal!=='keine'?result.medal:null,result.sportingStatus&&!['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:null,result.publicationStatus&&result.publicationStatus!=='bestaetigt'?result.publicationStatus:null].filter(Boolean);
@@ -699,9 +731,16 @@ const scenes=[...root.querySelectorAll('.scene')];
 const screen=document.querySelector('.screen');
 const fitScreen=()=>{if(splitScreen){screen.style.transform='none';return}const scale=Math.min(innerWidth/1920,innerHeight/1080);screen.style.transform='translate(-50%, -50%) scale('+scale+')'};
 window.addEventListener('resize',fitScreen);fitScreen();
-const reducedMotion=splitScreen&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(!data.motion.enabled||reducedMotion){scenes.forEach(scene=>scene.classList.remove('active'));scenes[scenes.length-1].classList.add('active');}
-${motionEnabled ? `if(splitScreen&&!reducedMotion){let index=0;const progress=document.getElementById('progress-fill');const advance=()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active');const duration=Number(scenes[index].dataset.duration)||2000;if(progress){progress.style.transition='none';progress.style.width='0';void progress.offsetWidth;progress.style.transition='width '+duration+'ms linear';progress.style.width='100%'}setTimeout(advance,duration)};const firstDuration=Number(scenes[0].dataset.duration)||2000;if(progress){progress.style.transition='width '+firstDuration+'ms linear';requestAnimationFrame(()=>progress.style.width='100%')}setTimeout(advance,firstDuration);}else if(!splitScreen){let index=0;setInterval(()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active')},4500);}` : ''}
+const motionPreference=splitScreen?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+const showStatic=()=>{scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[scenes.length-1].classList.add('active')};
+if(!data.motion.enabled||(motionPreference&&motionPreference.matches))showStatic();
+${motionEnabled ? `if(splitScreen){
+ let index=0;let timer;let frame;const exitDuration=350;const progress=document.getElementById('progress-fill');
+ const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}
+  timer=setTimeout(()=>{scenes[index].classList.add('exiting');timer=setTimeout(()=>{scenes[index].classList.remove('active','exiting');index=(index+1)%scenes.length;scenes[index].classList.add('active');startScene()},Math.min(exitDuration,duration))},Math.max(0,duration-exitDuration))};
+ const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
+ motionPreference.addEventListener('change',updateMotion);if(!motionPreference.matches)startScene();
+}else{let index=0;setInterval(()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active')},4500);}` : ''}
 </script></body></html>`;
 }
 
