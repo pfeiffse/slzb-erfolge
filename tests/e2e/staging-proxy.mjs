@@ -2,12 +2,28 @@ import { assertStagingTarget } from "../../scripts/staging/target.mjs";
 import { assertSupabasePublicKey } from "../../scripts/staging/public-key.mjs";
 
 const prefix = "/__staging";
+const hopByHopHeaders = [
+  "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+  "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"
+];
 const excludedRequestHeaders = new Set([
-  "host", "origin", "referer", "cookie", "content-length"
+  ...hopByHopHeaders, "host", "origin", "referer", "cookie", "content-length"
 ]);
 const excludedResponseHeaders = new Set([
-  "content-length", "content-encoding", "transfer-encoding", "set-cookie"
+  ...hopByHopHeaders, "content-length", "content-encoding", "set-cookie"
 ]);
+
+function forwardHeaders(headers, excluded) {
+  const connectionHeaders = Object.entries(headers)
+    .filter(([name]) => name.toLowerCase() === "connection")
+    .flatMap(([, value]) => value.split(",").map(name => name.trim().toLowerCase()));
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) =>
+      !excluded.has(name.toLowerCase()) &&
+      !connectionHeaders.includes(name.toLowerCase())
+    )
+  );
+}
 
 export function stagingProxyTarget(requestUrl, localOrigin, gates) {
   const { url } = assertStagingTarget(gates.url, gates.ref);
@@ -66,20 +82,19 @@ export async function installStagingProxy(context, localOrigin, gates) {
       return;
     }
 
-    const headers = Object.fromEntries(
-      Object.entries(await request.allHeaders()).filter(
-        ([name]) => !excludedRequestHeaders.has(name.toLowerCase())
-      )
-    );
-    const response = await route.fetch({ url: target, headers, maxRedirects: 0 });
+    const headers = forwardHeaders(await request.allHeaders(), excludedRequestHeaders);
+    // Prevent route.fetch from adding cookies from the browser context.
+    headers.cookie = "";
+    let response;
+    try {
+      response = await route.fetch({ url: target, headers, maxRedirects: 0 });
+    } catch {
+      throw new Error("Staging proxy upstream request failed.");
+    }
     if (response.status() >= 300 && response.status() < 400) {
       throw new Error("Staging proxy refused an upstream redirect.");
     }
-    const responseHeaders = Object.fromEntries(
-      Object.entries(response.headers()).filter(
-        ([name]) => !excludedResponseHeaders.has(name.toLowerCase())
-      )
-    );
+    const responseHeaders = forwardHeaders(response.headers(), excludedResponseHeaders);
     await route.fulfill({
       status: response.status(),
       headers: responseHeaders,

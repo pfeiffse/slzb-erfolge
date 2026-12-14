@@ -26,7 +26,15 @@ function fakeRoute(url, status = 200) {
         origin: local,
         cookie: "local-cookie",
         authorization: "Bearer staging-token",
-        apikey: gates.anonKey
+        apikey: gates.anonKey,
+        "content-type": "application/json",
+        accept: "application/json",
+        prefer: "return=representation",
+        range: "0-9",
+        "x-client-info": "test-client/1",
+        connection: "keep-alive, x-hop",
+        "x-hop": "must-not-forward",
+        upgrade: "websocket"
       })
     }),
     async abort() { this.aborted = true; },
@@ -35,7 +43,13 @@ function fakeRoute(url, status = 200) {
       this.fetchOptions = options;
       return {
         status: () => status,
-        headers: () => ({ "content-type": "application/json", "set-cookie": "private=value" }),
+        headers: () => ({
+          "content-type": "application/json",
+          "content-range": "0-0/1",
+          connection: "x-hop",
+          "x-hop": "must-not-forward",
+          "set-cookie": "private=value"
+        }),
         body: async () => Buffer.from('{"ok":true}')
       };
     },
@@ -85,14 +99,45 @@ test("proxy injects local configuration, blocks other origins and forwards witho
   assert.equal(api.fetchOptions.url, `${APPROVED_STAGING_URL}/rest/v1/rpc/example`);
   assert.equal(api.fetchOptions.maxRedirects, 0);
   assert.equal(api.fetchOptions.headers.authorization, "Bearer staging-token");
-  assert.equal(api.fetchOptions.headers.cookie, undefined);
+  assert.equal(api.fetchOptions.headers.cookie, "");
   assert.equal(api.fetchOptions.headers.origin, undefined);
+  for (const [name, value] of Object.entries({
+    apikey: gates.anonKey,
+    "content-type": "application/json",
+    accept: "application/json",
+    prefer: "return=representation",
+    range: "0-9",
+    "x-client-info": "test-client/1"
+  })) assert.equal(api.fetchOptions.headers[name], value);
+  for (const name of ["connection", "x-hop", "upgrade"]) {
+    assert.equal(api.fetchOptions.headers[name], undefined);
+  }
   assert.equal(api.fulfilled.headers["set-cookie"], undefined);
+  assert.equal(api.fulfilled.headers.connection, undefined);
+  assert.equal(api.fulfilled.headers["x-hop"], undefined);
+  assert.equal(api.fulfilled.headers["content-range"], "0-0/1");
+  assert.equal(api.fulfilled.status, 200);
   assert.equal(api.fulfilled.body.toString(), '{"ok":true}');
+
+  const auth = fakeRoute(`${local}/__staging/auth/v1/token`);
+  await context.handler(auth);
+  assert.equal(auth.fetchOptions.headers.authorization, "Bearer staging-token");
+  assert.equal(auth.fetchOptions.headers.apikey, gates.anonKey);
+
+  const denied = fakeRoute(`${local}/__staging/rest/v1/rpc/example`, 401);
+  await context.handler(denied);
+  assert.equal(denied.fulfilled.status, 401);
+  assert.equal(denied.fulfilled.body.toString(), '{"ok":true}');
 
   const redirect = fakeRoute(`${local}/__staging/auth/v1/token`, 302);
   await assert.rejects(() => context.handler(redirect), /refused an upstream redirect/);
   assert.equal(redirect.fulfilled, undefined);
+
+  const failed = fakeRoute(`${local}/__staging/rest/v1/rpc/example`);
+  failed.fetch = async () => { throw new Error("secret upstream detail"); };
+  await assert.rejects(() => context.handler(failed), {
+    message: "Staging proxy upstream request failed."
+  });
 });
 
 test("proxy refuses unsafe configuration before installing routes", async () => {
