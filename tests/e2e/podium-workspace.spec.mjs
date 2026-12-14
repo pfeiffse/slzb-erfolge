@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -91,6 +91,90 @@ async function assertNoHorizontalPageOverflow(page) {
   }));
   expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(layout.clientWidth);
 }
+
+test("PODIUM standalone download embeds branding and remains asset-independent", async ({ page }, testInfo) => {
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
+  });
+  await page.goto("/tests/e2e/blank.html");
+  await page.setContent('<!doctype html><html lang="de"><head></head><body><main id="main-page"></main></body></html>');
+  for (const script of [
+    "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/output/podium-output.js"
+  ]) {
+    await page.addScriptTag({ path: path.join(root, script) });
+  }
+  await page.evaluate(() => {
+    const competition = {
+      id: "standalone-download-event",
+      name: "Synthetische Monitor-Veranstaltung",
+      location: "Berlin",
+      starts_on: "2026-12-10",
+      results: [1, 2, 3].map(placement => ({
+        id: `standalone-result-${placement}`,
+        competition_id: "standalone-download-event",
+        result_type: "individual",
+        event_date: "2026-12-10",
+        discipline: "500 m",
+        round: "Finale",
+        placement,
+        result_text: `1:0${placement},00`,
+        status: "bestaetigt",
+        source_data: { _import: { category: "Junioren B", result_status: "OK" } },
+        participants: [{
+          athlete_profile_id: `standalone-profile-${placement}`,
+          participant_role: "athlete",
+          position: 1,
+          profile: { id: `standalone-profile-${placement}`, name: `Synthetisch ${placement}` }
+        }]
+      }))
+    };
+    window._competitionsVerwaltung = [competition];
+    window.esc = value => String(value ?? "");
+    window.toast = () => {};
+    window.pruefeDatenschutzKanal = async names => ({
+      allowed: true,
+      decisions: names.map(name => ({
+        name,
+        nameBlocked: false,
+        photoBlocked: false
+      }))
+    });
+    window.ladeLogo = async () => {
+      const image = new Image();
+      image.src = new URL("/slzb-v3/slzb-logo.png", location.origin).href;
+      await image.decode();
+      return image;
+    };
+    window.openPodiumOutput(competition.id);
+  });
+
+  await page.locator("#podium-output-format").selectOption("screen-16x9");
+  await page.locator("#podium-output-media").selectOption("none");
+  await page.locator("#podium-output-motion").uncheck();
+  await page.getByRole("button", { name: "Vorschau", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Erstellen", exact: true })).toBeEnabled();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Erstellen", exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("slzb-podium-schulmonitor.html");
+  expect(await download.failure()).toBeNull();
+
+  const downloadDirectory = testInfo.outputPath("podium-standalone-download");
+  await mkdir(downloadDirectory, { recursive: true });
+  const downloadedFile = path.join(downloadDirectory, download.suggestedFilename());
+  await download.saveAs(downloadedFile);
+  const downloadedStats = await stat(downloadedFile);
+  expect(downloadedStats.size).toBeGreaterThan(0);
+
+  const standaloneHtml = await readFile(downloadedFile, "utf8");
+  expect(standaloneHtml).toMatch(/<img class="brand-logo" src="data:image\/png;base64,[A-Za-z0-9+/]+=*"/);
+  expect(standaloneHtml).not.toMatch(/slzb-logo\.png|slzb-v3\//);
+  expect(standaloneHtml).toContain("linear-gradient(135deg,#003366,#15171b 64%,#24151a)");
+  expect(standaloneHtml).not.toMatch(/\.stripe|class="stripe"/);
+});
 
 for (const [device, viewport] of [
   ["Desktop", { width: 1280, height: 800 }],

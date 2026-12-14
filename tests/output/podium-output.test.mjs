@@ -504,6 +504,7 @@ test('screen output uses view-model values, contains the five-stage order and ho
   );
   const html = createPodiumScreenHtml(moving, logoDataUrl);
   assert.match(html, /1920px/);
+  assert.match(html, /\.brand-logo\{display:none;height:70px;width:auto;object-fit:contain\}/);
   assert.match(html, /setInterval/);
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
@@ -526,6 +527,37 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
   assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
+});
+
+test('feed top logo grows by about 30 percent while the lower logo stays unchanged', async () => {
+  const original = {
+    ladeMontserrat: globalThis.ladeMontserrat,
+    ladeLogo: globalThis.ladeLogo,
+    ladeBild: globalThis.ladeBild,
+    drawLogo: globalThis.drawLogo,
+    _slzbLogo: globalThis._slzbLogo
+  };
+  const logoDraws = [];
+  Object.assign(globalThis, {
+    ladeMontserrat: async () => {},
+    ladeLogo: async () => {},
+    ladeBild: async () => null,
+    drawLogo: (ctx, x, y, height) => logoDraws.push({ x, y, height }),
+    _slzbLogo: { width: 240, height: 272 }
+  });
+  try {
+    const vm = createPodiumOutputViewModel(definition('feed-4x5'), results, competition);
+    await renderPodiumFeed(makeCanvas().canvas, vm);
+    assert.deepEqual(logoDraws, [
+      { x: 72, y: 50, height: 99 },
+      { x: 510, y: 1237, height: 48 }
+    ]);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
 });
 
 test('screen logo embeds the approved local image and falls back without a broken image', async () => {
