@@ -5,6 +5,31 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+test("full-screen motion respects reduced-motion changes", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
+  const html = await page.evaluate(() => window.createPodiumScreenHtml({
+    format: "screen-16x9",
+    motion: { enabled: true },
+    competition: { name: "Synthetic event" },
+    discipline: { name: "500 m" },
+    results: [1, 2, 3].map(placement => ({
+      placement,
+      participants: [{ name: `Athlete ${placement}` }],
+      resultText: `${placement}:00`
+    }))
+  }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setContent(html);
+  const activePhase = () => page.locator(".scene.active").getAttribute("data-phase");
+  await expect.poll(activePhase).toBe("podium");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(activePhase).toBe("intro");
+  await expect.poll(activePhase, { timeout: 3500 }).toBe("place-3");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(activePhase).toBe("podium");
+});
+
 async function assertScreenFits(frame) {
   await expect.poll(() => frame.evaluate(element =>
     Boolean(element.contentDocument.querySelector(".screen"))
@@ -620,14 +645,15 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     const logo = frame.contentDocument.querySelector(".brand-logo");
     return [logo.complete && logo.naturalWidth > 0, logo.src];
   })).toEqual([true, screenBranding.logoSrc]);
-  const sceneCount = await screenFrame.evaluate(frame =>
-    frame.contentDocument.querySelectorAll(".scene").length
+  const phases = await screenFrame.evaluate(frame =>
+    [...frame.contentDocument.querySelectorAll(".scene")].map(scene => [
+      scene.dataset.phase, Number(scene.dataset.duration)
+    ])
   );
-  expect(sceneCount).toBe(5);
-  const motionScript = await screenFrame.evaluate(frame =>
-    [...frame.contentDocument.scripts].map(script => script.textContent).join("\n")
-  );
-  expect(motionScript).toContain("},4500);");
+  expect(phases).toEqual([
+    ["intro", 2000], ["place-3", 3000], ["place-2", 3000],
+    ["place-1", 4000], ["podium", 6000]
+  ]);
   for (const selector of [
     ".scene.intro",
     '.scene:not(.intro):not(.finish):has(.winner[data-place="3"])',

@@ -700,7 +700,7 @@ intro.append(make('h1','event',data.competition.name));
 intro.append(make('div','discipline',[data.discipline.name,data.discipline.category,data.discipline.round,data.competition.location,data.competition.startsOn||data.competition.eventDate,data.competition.endsOn&&data.competition.endsOn!==data.competition.startsOn?data.competition.endsOn:null].filter(Boolean).join(' · ')));
 root.append(intro);
 for(const result of [...data.results].sort((a,b)=>b.placement-a.placement)){
- const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='place-'+result.placement;scene.dataset.duration=String(splitScreen?(result.placement===1?4000:3000):4500);
+ const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='place-'+result.placement;scene.dataset.duration=String(result.placement===1?4000:3000);
  const card=document.createElement('article');card.className='winner';card.dataset.place=String(result.placement);
  card.append(make('div','rank','PLATZ '+result.placement));
  const details=document.createElement('div');
@@ -731,16 +731,16 @@ const scenes=[...root.querySelectorAll('.scene')];
 const screen=document.querySelector('.screen');
 const fitScreen=()=>{if(splitScreen){screen.style.transform='none';return}const scale=Math.min(innerWidth/1920,innerHeight/1080);screen.style.transform='translate(-50%, -50%) scale('+scale+')'};
 window.addEventListener('resize',fitScreen);fitScreen();
-const motionPreference=splitScreen?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const showStatic=()=>{scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[scenes.length-1].classList.add('active')};
-if(!data.motion.enabled||(motionPreference&&motionPreference.matches))showStatic();
-${motionEnabled ? `if(splitScreen){
+if(!data.motion.enabled||motionPreference.matches)showStatic();
+${motionEnabled ? `{
  let index=0;let timer;let frame;const exitDuration=350;const progress=document.getElementById('progress-fill');
  const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}
   timer=setTimeout(()=>{scenes[index].classList.add('exiting');timer=setTimeout(()=>{scenes[index].classList.remove('active','exiting');index=(index+1)%scenes.length;scenes[index].classList.add('active');startScene()},Math.min(exitDuration,duration))},Math.max(0,duration-exitDuration))};
  const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
  motionPreference.addEventListener('change',updateMotion);if(!motionPreference.matches)startScene();
-}else{let index=0;setInterval(()=>{scenes[index].classList.remove('active');index=(index+1)%scenes.length;scenes[index].classList.add('active')},4500);}` : ''}
+}` : ''}
 </script></body></html>`;
 }
 

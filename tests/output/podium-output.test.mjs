@@ -505,7 +505,8 @@ test('screen output uses view-model values, contains the five-stage order and ho
   const html = createPodiumScreenHtml(moving, logoDataUrl);
   assert.match(html, /1920px/);
   assert.match(html, /\.brand-logo\{display:none;height:70px;width:auto;object-fit:contain\}/);
-  assert.match(html, /setInterval/);
+  assert.match(html, /const exitDuration=350/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
   assert.match(html, /linear-gradient\(135deg,#003366,#15171b 64%,#24151a\)/);
@@ -523,7 +524,7 @@ test('screen output uses view-model values, contains the five-stage order and ho
     competition
   );
   const staticHtml = createPodiumScreenHtml(still, logoDataUrl);
-  assert.doesNotMatch(staticHtml, /setInterval/);
+  assert.doesNotMatch(staticHtml, /const exitDuration=350/);
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
   assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
