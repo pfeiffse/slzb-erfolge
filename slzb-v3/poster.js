@@ -202,21 +202,109 @@ function zeichneErgebnisListe(ctx, ergRaw, x, y, maxW, maxH, fontSize) {
   return y;
 }
 
+function slzbWrapPosterText(ctx, text, maxWidth) {
+  const words = [];
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    if (ctx.measureText(word).width <= maxWidth) {
+      words.push(word);
+      continue;
+    }
+    let fragment = '';
+    for (const character of Array.from(word)) {
+      if (fragment && ctx.measureText(fragment + character).width > maxWidth) {
+        words.push(fragment);
+        fragment = character;
+      } else {
+        fragment += character;
+      }
+    }
+    if (fragment) words.push(fragment);
+  }
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function slzbPosterNameBlock(ctx, text, maxWidth, preferredSize, color, lineHeight) {
+  let fontSize = preferredSize;
+  let lines;
+  do {
+    ctx.font = `800 italic ${fontSize}px Montserrat, Arial, sans-serif`;
+    lines = slzbWrapPosterText(ctx, String(text || '').toUpperCase(), maxWidth);
+    if (lines.length <= 2 || fontSize <= 40) break;
+    fontSize -= 2;
+  } while (fontSize >= 40);
+  return { color, fontSize, lineHeight: Math.round(fontSize * lineHeight), lines };
+}
+
 function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   // opts: { subtitle, vorname, nachname, platz, medaille, zusatz, wettbewerb }
   const cardPad = Math.round(W*0.030);
   const cardX = Math.round(W*0.026);
   const cardW = W - 2*cardX;
+  const nameWidth = cardW - cardPad*2 - 20;
+  const accentNameColor = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
+  const fitNameBlocks = [];
+  if (opts.fitNames) {
+    const fullName = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
+    const isMultiple = fullName.includes(' & ') || fullName.includes(', ') ||
+      (opts.titel && (opts.titel.includes(' & ') || opts.titel.includes(', ')));
+    if (isMultiple) {
+      const names = (fullName || opts.titel || '')
+        .split(/\s*[&,]\s*/).map(name => name.trim()).filter(Boolean);
+      names.forEach((name, index) => {
+        const twoNames = names.length === 2;
+        const preferredSize = twoNames ? Math.round(H*0.075) : Math.max(
+          Math.round(H*0.032),
+          Math.min(Math.round(H*0.052), Math.floor((H*0.20)/(names.length*1.3)))
+        );
+        fitNameBlocks.push(slzbPosterNameBlock(
+          ctx,
+          name,
+          nameWidth,
+          preferredSize,
+          twoNames ? (index === 0 ? '#003366' : accentNameColor)
+            : (index % 2 === 0 ? '#003366' : accentNameColor),
+          twoNames ? 1.25 : 1.35
+        ));
+      });
+    } else {
+      if (opts.vorname) {
+        fitNameBlocks.push(slzbPosterNameBlock(
+          ctx, opts.vorname, nameWidth, Math.round(H*0.069), '#003366', 1
+        ));
+      }
+      if (opts.nachname) {
+        fitNameBlocks.push(slzbPosterNameBlock(
+          ctx, opts.nachname, nameWidth, Math.round(H*0.086), accentNameColor, 1
+        ));
+      }
+    }
+  }
   const _cardTopBase = Math.round(H*0.58); // Tiefer = mehr Bild sichtbar
   const FOOTER_H = Math.round(H*0.095); // Platz für Footer
 
   // ── Inhaltshöhe vorab berechnen (für dynamische Kartenhöhe) ──
-  let _contentH = Math.round(H*0.045); // oberer Innenabstand
+  let _contentH = Math.round(H*(opts.fitNames ? 0.03 : 0.045)); // oberer Innenabstand
   if (opts.subtitle) _contentH += Math.round(H*0.030);
   // Höhenberechnung für Namen (Einzel oder mehrere Athleten)
   const _vollNameH = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
   const _istMehrereH = _vollNameH.includes(' & ') || _vollNameH.includes(', ');
-  if (_istMehrereH) {
+  if (opts.fitNames) {
+    _contentH += fitNameBlocks.reduce((height, block) =>
+      height + block.lines.length * block.lineHeight, 0
+    ) + Math.max(0, fitNameBlocks.length - 1) * Math.round(H*0.006);
+  } else if (_istMehrereH) {
     const _namenH = _vollNameH.split(/\s*[&,]\s*/).filter(Boolean);
     const _istZweiH = _namenH.length === 2;
     if (_istZweiH) {
@@ -251,7 +339,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     _contentH += _ergAnz * Math.round(_ergSzEst * 1.45) + Math.round(H*0.01);
   }
   if (opts.ort) _contentH += Math.round(H*0.020);
-  _contentH += Math.round(H*0.030); // unterer Innenabstand
+  _contentH += Math.round(H*(opts.fitNames ? 0.02 : 0.03)); // unterer Innenabstand
 
   // Kartenhöhe: Inhalt + Mindesthöhe, aber nie über Footer
   const minCardH = Math.round(H*0.25);
@@ -280,7 +368,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   ctx.strokeStyle = 'rgba(0,51,102,0.20)'; ctx.lineWidth = 1.5;
   slzbRoundRect(ctx, cardX, cardTop_dyn, cardW, cardH, Math.round(W*0.017)); ctx.stroke();
 
-  let y = cardTop_dyn + Math.round(H*0.045);
+  let y = cardTop_dyn + Math.round(H*(opts.fitNames ? 0.03 : 0.045));
   const cx = W/2;
 
   // Subtitle (akzentfarbe, gesperrt)
@@ -302,7 +390,20 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const istMehrerePersonen = vollName.includes(' & ') || vollName.includes(', ') ||
     (opts.titel && (opts.titel.includes(' & ') || opts.titel.includes(', ')));
 
-  if (istMehrerePersonen) {
+  if (opts.fitNames) {
+    for (const [index, block] of fitNameBlocks.entries()) {
+      ctx.fillStyle = block.color;
+      ctx.font = `800 italic ${block.fontSize}px Montserrat, Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      block.lines.forEach(line => {
+        ctx.fillText(line, cx, y);
+        y += block.lineHeight;
+      });
+      if (index < fitNameBlocks.length - 1) y += Math.round(H*0.006);
+    }
+    y += Math.round(H*0.010);
+  } else if (istMehrerePersonen) {
     // Mehrere Athleten: abwechselnd dunkelblau und Akzentfarbe (wie Vorname/Nachname)
     const nameText = vollName || opts.titel || '';
     const namen = nameText.split(/\s*[&,]\s*/).map(n => n.trim()).filter(Boolean);

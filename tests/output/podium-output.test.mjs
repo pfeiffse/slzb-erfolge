@@ -160,6 +160,36 @@ test('A3 print uses escaped canonical details in a 2-1-3 podium without invented
   assert.doesNotMatch(html, /qr-code|<script[^>]+src=|slzb-logo\.png/i);
 });
 
+test('A3 podium uses full-bleed approved photography with an SLZB overlay fallback', () => {
+  const rows = [...results];
+  const vm = createPodiumOutputViewModel(
+    definition('print-a3-landscape', rows),
+    rows,
+    competition,
+    {
+      approvedEventMediaByResultId: {
+        'result-1': {
+          resultId: 'result-1',
+          mediaId: 'event-photo',
+          url: 'data:image/png;base64,UE5H'
+        }
+      }
+    }
+  );
+  const withPhoto = createPodiumPrintHtml(vm);
+  assert.match(withPhoto, /class="poster-backdrop" src="data:image\/png;base64,UE5H"/);
+  assert.match(withPhoto, /<header>/);
+  assert.match(withPhoto, /background:rgba\(0,51,102,\.72\)/);
+  assert.match(withPhoto, /rgba\(255,255,255,\.77\)/);
+  assert.match(withPhoto, /#SLZBerlin/);
+
+  const withoutPhoto = createPodiumPrintHtml(
+    createPodiumOutputViewModel(definition('print-a3-landscape'), results, competition)
+  );
+  assert.doesNotMatch(withoutPhoto, /class="poster-backdrop"/);
+  assert.match(withoutPhoto, /linear-gradient\(135deg,#bd0018 0%,#8d0018 42%,#003366 100%\)/);
+});
+
 test('new formats preserve ordered mixed-team members and only approved photos', () => {
   const rows = [
     result('mixed-1', 1, '', {

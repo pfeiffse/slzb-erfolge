@@ -130,20 +130,7 @@ async function zeichneA3Vollbild(canvasId, e) {
   const mColor = medailleColorDruck(medaille);
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
 
-  // Hintergrund
-  ctx.fillStyle='#1B1C1F'; ctx.fillRect(0,0,W,H);
-
-  // Vollbild-Foto
-  if (bild) {
-    ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
-    drawCover(ctx, bild, 0, 0, W, H); ctx.restore();
-    // Dunkles Overlay unten 40%
-    const fadeGrad = ctx.createLinearGradient(0, H*0.55, 0, H);
-    fadeGrad.addColorStop(0,'rgba(0,0,0,0)');
-    fadeGrad.addColorStop(0.4,'rgba(0,0,30,0.7)');
-    fadeGrad.addColorStop(1,'rgba(0,0,30,0.95)');
-    ctx.fillStyle=fadeGrad; ctx.fillRect(0, H*0.55, W, H*0.45);
-  }
+  zeichneSlzbHintergrund(ctx, W, H, bild, 'rot');
 
   // Zentraler A3-Header (konsistent mit allen anderen Varianten)
   const HEADER_H_V = zeichneA3Header(ctx, W, e, true); // transparent für Vollbild
@@ -154,64 +141,72 @@ async function zeichneA3Vollbild(canvasId, e) {
   const CARD_W = W - 100;
   const FOOTER_H_V = 80; // Groß genug damit Text über Druckerrand (40px) liegt
 
-  // Athletenname + Datum vorbereiten
+  // Athletenname, Ergebnis und Datum vorbereiten
   const _athV = (e.beteiligte||[]).map(b=>b.anzeigename||'').filter(n=>n&&n!=='–'&&n!=='Athlet'&&n.trim()!=='').join(', ');
   const _datumV = formatDatumZeitraum(e.datum, e.datumBis, true);
+  const TX = CARD_X + 30;
+  const TW = CARD_W - 60;
+  ctx.font = 'bold italic 56px Montserrat, Arial, sans-serif';
+  const titleLines = slzbWrapPosterText(ctx, titel.toUpperCase(), TW);
+  ctx.font = 'bold italic 30px Montserrat, Arial, sans-serif';
+  const athleteLines = _athV ? slzbWrapPosterText(ctx, _athV.toUpperCase(), TW) : [];
+  const resultText = e.ergebnisWert
+    ? `${e.ergebnisWert}${e.ergebnisEinheit ? ` ${e.ergebnisEinheit}` : ''}`
+    : String(e.ergebnisText || '');
+  ctx.font = '600 22px Montserrat, Arial, sans-serif';
+  const resultLines = resultText
+    ? resultText.split(/\s+\|\s+|\n/).filter(Boolean)
+      .flatMap(line => slzbWrapPosterText(ctx, line, TW))
+    : [];
+  const competitionLines = e.wettbewerbText
+    ? slzbWrapPosterText(ctx, String(e.wettbewerbText).toUpperCase(), TW)
+    : [];
 
   // Kartenhöhe dynamisch berechnen
-  const woerter = titel.toUpperCase().split(' ');
-  const mid = Math.ceil(woerter.length/2);
-  const tSz = 72;
-  let cardH = CARD_PAD; // oben
-  cardH += 20 + 8; // Sportart
-  cardH += tSz + 8; // Titel Z1
-  if (woerter.slice(mid).length) cardH += tSz + 8; // Titel Z2
-  if (platz) cardH += 66 + 12; // Oval
-  if (_athV) cardH += 34 + 6; // Athlet
-  if (_datumV) cardH += 22; // Datum
-  cardH += CARD_PAD; // unten
+  let cardH = CARD_PAD + 24 + 8 + competitionLines.length * 22;
+  cardH += titleLines.length * 66 + 8;
+  if (platz) cardH += 66 + 12;
+  if (athleteLines.length) cardH += athleteLines.length * 36 + 8;
+  if (resultLines.length) cardH += resultLines.length * 28 + 8;
+  if (_datumV) cardH += 22;
+  cardH += CARD_PAD;
   cardH = Math.min(cardH, H - 80 - FOOTER_H_V - 20);
 
   const CARD_Y = H - FOOTER_H_V - cardH - 10;
 
   // Glasmorphismus-Hintergrund
   ctx.save();
-  ctx.globalAlpha = 0.82;
-  ctx.fillStyle = '#0a0a1e';
+  ctx.globalAlpha = 0.84;
+  ctx.fillStyle = '#fff';
   slzbRoundRect(ctx, CARD_X, CARD_Y, CARD_W, cardH, 16); ctx.fill();
   ctx.globalAlpha = 1;
   // Linker Akzentstreifen
   ctx.fillStyle = '#E2001A';
   slzbRoundRect(ctx, CARD_X, CARD_Y, 5, cardH, [8,0,0,8]); ctx.fill();
   // Dünner weißer Rahmen
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = 'rgba(0,51,102,0.2)';
   ctx.lineWidth = 1;
   slzbRoundRect(ctx, CARD_X, CARD_Y, CARD_W, cardH, 16); ctx.stroke();
   ctx.restore();
 
   // Text in der Karte
   let y = CARD_Y + CARD_PAD;
-  const TX = CARD_X + 30;
-  const TW = CARD_W - 60;
 
   // Sportart
   ctx.fillStyle='#E2001A'; ctx.font='bold 16px Montserrat, Arial, sans-serif';
   ctx.textAlign='left'; ctx.textBaseline='top';
   ctx.fillText(sportart.toUpperCase(), TX, y); y+=20;
-  if (e.wettbewerbText) {
-    ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='12px Montserrat, Arial, sans-serif';
-    ctx.fillText(e.wettbewerbText.toUpperCase(), TX, y); y+=16;
+  if (competitionLines.length) {
+    ctx.fillStyle='rgba(0,51,102,0.65)'; ctx.font='12px Montserrat, Arial, sans-serif';
+    competitionLines.forEach(line => { ctx.fillText(line, TX, y); y+=15; });
   }
   y+=8;
 
   // Titel
-  ctx.font=`bold italic ${tSz}px Montserrat, Arial, sans-serif`;
-  ctx.fillStyle='#fff';
-  ctx.fillText(woerter.slice(0,mid).join(' '), TX, y, TW); y+=tSz+8;
-  if (woerter.slice(mid).length) {
-    ctx.fillStyle='#E2001A';
-    ctx.fillText(woerter.slice(mid).join(' '), TX, y, TW); y+=tSz+8;
-  }
+  ctx.font='bold italic 56px Montserrat, Arial, sans-serif';
+  ctx.fillStyle='#003366';
+  titleLines.forEach(line => { ctx.fillText(line, TX, y); y+=66; });
+  y+=8;
 
   // Platzierung
   if (platz) {
@@ -222,22 +217,28 @@ async function zeichneA3Vollbild(canvasId, e) {
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(String(platz), ovalX+ovalW/2, y+ovalH/2);
     const pt = platz===1?'1. PLATZ':platz===2?'2. PLATZ':platz===3?'3. PLATZ':`${platz}. PLATZ`;
-    ctx.fillStyle='#fff'; ctx.font='bold italic 26px Montserrat, Arial, sans-serif';
+    ctx.fillStyle='#003366'; ctx.font='bold italic 26px Montserrat, Arial, sans-serif';
     ctx.textAlign='left'; ctx.textBaseline='top';
     ctx.fillText(pt, ovalX+ovalW+14, y+10);
     y+=ovalH+12;
   }
 
   // Athletenname
-  if (_athV) {
-    ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.font='bold italic 26px Montserrat, Arial, sans-serif';
+  if (athleteLines.length) {
+    ctx.fillStyle='rgba(0,51,102,0.9)'; ctx.font='bold italic 30px Montserrat, Arial, sans-serif';
     ctx.textAlign='left'; ctx.textBaseline='top';
-    ctx.fillText(_athV.toUpperCase(), TX, y, TW); y+=34;
+    athleteLines.forEach(line => { ctx.fillText(line, TX, y); y+=36; });
+  }
+
+  if (resultLines.length) {
+    ctx.fillStyle='#243d56'; ctx.font='600 22px Montserrat, Arial, sans-serif';
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    resultLines.forEach(line => { ctx.fillText(line, TX, y); y+=28; });
   }
 
   // Datum
   if (_datumV) {
-    ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='13px Montserrat, Arial, sans-serif';
+    ctx.fillStyle='rgba(0,51,102,0.65)'; ctx.font='13px Montserrat, Arial, sans-serif';
     ctx.textAlign='left'; ctx.fillText(_datumV, TX, y);
   }
 

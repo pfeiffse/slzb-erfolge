@@ -460,8 +460,8 @@ test('A3 print embeds the existing SLZB header renderer output when available', 
       };
     }
   };
-  globalThis.zeichneA3Header = (context, width, event) => {
-    headerArgs = { context: Boolean(context), width, event };
+  globalThis.zeichneA3Header = (context, width, event, transparent) => {
+    headerArgs = { context: Boolean(context), width, event, transparent };
   };
   try {
     const story = createSportsStoryViewModel(
@@ -476,13 +476,45 @@ test('A3 print embeds the existing SLZB header renderer output when available', 
       datum: competition.starts_on,
       datumBis: competition.ends_on
     });
+    assert.equal(headerArgs.transparent, true);
     assert.match(html, /class="a3-header-art" src="data:image\/png;base64,HEADER"/);
+    assert.match(html, /class="header-event">Berliner Meisterschaft/);
+    assert.match(html, /single-result \.story-result\{height:100%;display:flex/);
+    assert.doesNotMatch(html, /grid-template-columns:55% 1fr/);
   } finally {
     if (originalDocument === undefined) delete globalThis.document;
     else globalThis.document = originalDocument;
     if (originalHeader === undefined) delete globalThis.zeichneA3Header;
     else globalThis.zeichneA3Header = originalHeader;
   }
+});
+
+test('A3 full-bleed pages retain approved photos, branding and result details across pagination', () => {
+  const rows = Array.from({ length: 7 }, (_, index) => result(`a3-page-${index + 1}`, {
+    profileId: `a3-profile-${index + 1}`,
+    name: `Alexandria Strongfield ${index + 1}`,
+    discipline: `${100 + index * 100} m`
+  }));
+  const story = createSportsStoryViewModel(
+    definition('selected-event-results', rows.map(row => row.id), {
+      format: 'print-a3-landscape'
+    }),
+    rows,
+    competition,
+    {
+      approvedProfileMediaById: {
+        'a3-profile-1': 'data:image/png;base64,UE5H'
+      }
+    }
+  );
+  const html = createSportsStoryPrintHtml(story);
+  assert.equal((html.match(/<main class="story-sheet/g) || []).length, 2);
+  assert.equal((html.match(/class="a3-header"/g) || []).length, 2);
+  assert.equal((html.match(/class="footer"/g) || []).length, 2);
+  assert.match(html, /class="sheet-photo" src="data:image\/png;base64,UE5H"/);
+  for (const row of rows) assert.ok(html.includes(row.participants[0].profile.name));
+  assert.match(html, /#SLZBerlin/);
+  assert.match(html, /rgba\(255,255,255,\.78\)/);
 });
 
 test('approved photos stay attached to profile IDs when different people share a name', async () => {

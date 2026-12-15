@@ -22,7 +22,7 @@ export default defineConfig({
     },
     {
       name: "podium-workspace",
-      testMatch: "**/podium-workspace.spec.mjs"
+      testMatch: ["**/podium-workspace.spec.mjs", "**/output-layout-polish.spec.mjs"]
     },
     {
       name: "staging-auth-setup",
