@@ -911,8 +911,8 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 @keyframes reelPhotoDrift{0%{opacity:0;transform:scale(1.04)}3%{opacity:1}to{transform:scale(1.12)}}
 @keyframes reelTextReveal{from{opacity:0;transform:translateY(1.2cqh)}to{opacity:1;transform:translateY(0)}}
 .broadcast-wipe{position:fixed;inset:-20%;z-index:10;pointer-events:none;background:linear-gradient(115deg,#03152d 0 39%,#78d5ff 39% 46%,#fff 46% 49%,#063a72 49%);transform:translateX(-145%) skewX(-14deg)}
-.motion-enabled .broadcast-wipe.cover{animation:podiumWipeCover .325s cubic-bezier(.65,0,.8,.2) forwards}
-.motion-enabled .broadcast-wipe.reveal{animation:podiumWipeReveal .325s cubic-bezier(.2,.8,.35,1) forwards}
+.motion-enabled .broadcast-wipe.cover{animation:podiumWipeCover .45s cubic-bezier(.65,0,.8,.2) forwards}
+.motion-enabled .broadcast-wipe.reveal{animation:podiumWipeReveal .45s cubic-bezier(.2,.8,.35,1) forwards}
 @keyframes podiumWipeCover{to{transform:translateX(0) skewX(-14deg)}}
 @keyframes podiumWipeReveal{to{transform:translateX(145%) skewX(-14deg)}}
 @media(prefers-reduced-motion:reduce){.screen *{animation:none!important;transition:none!important}}
@@ -978,7 +978,7 @@ if(!data.motion.enabled||motionPreference.matches)showStatic();
 ${motionEnabled ? `{
  let index=0;let timer;let frame;let transitionToken=0;let transitionHandler=null;const wipe=document.querySelector('.broadcast-wipe');const progress=document.getElementById('progress-fill');
  const cancelTransition=()=>{transitionToken++;if(transitionHandler){wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null}if(wipe)wipe.classList.remove('cover','reveal');scenes.forEach(scene=>scene.classList.remove('pending','exiting'))};
- const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}timer=setTimeout(beginTransition,Math.max(0,duration-650))};
+ const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}timer=setTimeout(beginTransition,Math.max(0,duration-900))};
  const beginTransition=()=>{if(!wipe){index=(index+1)%scenes.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[index].classList.add('active');startScene();return}const previous=scenes[index];const nextIndex=(index+1)%scenes.length;const next=scenes[nextIndex];next.classList.add('pending');const token=++transitionToken;transitionHandler=event=>{if(event.target!==wipe||token!==transitionToken)return;if(event.animationName==='podiumWipeCover'){previous.classList.remove('active','exiting');next.classList.remove('pending');next.classList.add('active');index=nextIndex;wipe.classList.remove('cover');wipe.classList.add('reveal')}else if(event.animationName==='podiumWipeReveal'){wipe.classList.remove('reveal');wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null;startScene()}};wipe.addEventListener('animationend',transitionHandler);wipe.classList.add('cover')};
  const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);cancelTransition();if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
  motionPreference.addEventListener('change',updateMotion);if(!motionPreference.matches)startScene();

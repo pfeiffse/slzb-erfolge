@@ -342,7 +342,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   _contentH += Math.round(H*(opts.fitNames ? 0.02 : 0.03)); // unterer Innenabstand
 
   // Kartenhöhe: Inhalt + Mindesthöhe, aber nie über Footer
-  const minCardH = Math.round(H*0.25);
+  const minCardH = Math.round(H*(opts.compactPhotoCard ? 0.15 : 0.25));
   // cardTop_dyn dynamisch nach oben verschieben wenn Inhalt groß
   const _benoetigtH = Math.max(minCardH, _contentH);
   const _maxCardTop = Math.round(H*0.58); // Standard

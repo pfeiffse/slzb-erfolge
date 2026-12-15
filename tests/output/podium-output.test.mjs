@@ -755,7 +755,7 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(html, /1920px/);
   assert.match(html, /\.brand-logo\{display:none;height:70px;width:auto;object-fit:contain\}/);
   assert.match(html, /class="broadcast-wipe"/);
-  assert.match(html, /animation:podiumWipeCover \.325s/);
+  assert.match(html, /animation:podiumWipeCover \.45s/);
   assert.match(html, /event\.animationName==='podiumWipeCover'/);
   assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /prefers-reduced-motion: reduce/);
@@ -807,7 +807,7 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   assert.match(html, /finish\.dataset\.duration='6000'/);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /class="broadcast-wipe"/);
-  assert.match(html, /animation:podiumWipeCover \.325s/);
+  assert.match(html, /animation:podiumWipeCover \.45s/);
   assert.match(html, /event\.animationName==='podiumWipeCover'/);
   assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /animation:accentIn \.35s/);
