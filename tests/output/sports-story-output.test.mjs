@@ -479,7 +479,9 @@ test('A3 print embeds the existing SLZB header renderer output when available', 
     assert.equal(headerArgs.transparent, true);
     assert.match(html, /class="a3-header-art" src="data:image\/png;base64,HEADER"/);
     assert.match(html, /class="header-event">Berliner Meisterschaft/);
-    assert.match(html, /single-result \.story-result\{height:100%;display:flex/);
+    assert.match(html, /single-result \.story-grid\{display:block;flex:0 0 auto/);
+    assert.match(html, /single-result \.story-result\{height:auto;min-height:0;display:flex/);
+    assert.match(html, /single-result \.result-photo,\.single-result \.photo-fallback\{width:13cqh;height:13cqh/);
     assert.doesNotMatch(html, /grid-template-columns:55% 1fr/);
   } finally {
     if (originalDocument === undefined) delete globalThis.document;

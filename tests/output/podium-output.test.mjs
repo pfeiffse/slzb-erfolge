@@ -754,7 +754,10 @@ test('screen output uses view-model values, contains the five-stage order and ho
   const html = createPodiumScreenHtml(moving, logoDataUrl);
   assert.match(html, /1920px/);
   assert.match(html, /\.brand-logo\{display:none;height:70px;width:auto;object-fit:contain\}/);
-  assert.match(html, /const exitDuration=350/);
+  assert.match(html, /class="broadcast-wipe"/);
+  assert.match(html, /animation:podiumWipeCover \.325s/);
+  assert.match(html, /event\.animationName==='podiumWipeCover'/);
+  assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
@@ -773,7 +776,7 @@ test('screen output uses view-model values, contains the five-stage order and ho
     competition
   );
   const staticHtml = createPodiumScreenHtml(still, logoDataUrl);
-  assert.doesNotMatch(staticHtml, /const exitDuration=350/);
+  assert.doesNotMatch(staticHtml, /let index=0;let timer/);
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
   assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
@@ -803,13 +806,15 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   assert.match(html, /result\.placement===1\?4000:3000/);
   assert.match(html, /finish\.dataset\.duration='6000'/);
   assert.match(html, /prefers-reduced-motion: reduce/);
-  assert.match(html, /const exitDuration=350/);
-  assert.match(html, /classList\.add\('exiting'\)/);
+  assert.match(html, /class="broadcast-wipe"/);
+  assert.match(html, /animation:podiumWipeCover \.325s/);
+  assert.match(html, /event\.animationName==='podiumWipeCover'/);
+  assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /animation:accentIn \.35s/);
-  assert.match(html, /animation:rankIn \.4s \.15s/);
-  assert.match(html, /animation:nameIn \.43s \.27s/);
-  assert.match(html, /animation:detailIn \.4s \.4s/);
-  assert.match(html, /animation:photoIn \.5s \.3s/);
+  assert.match(html, /animation:rankIn \.4s \.5s/);
+  assert.match(html, /animation:nameIn \.4s \.6s/);
+  assert.match(html, /animation:detailIn \.4s \.75s/);
+  assert.match(html, /animation:photoIn \.4s \.35s/);
   assert.match(html, /animation-name:goldRankIn/);
   assert.match(html, /podium-row\[data-place="3"\]\{animation-delay:\.15s\}/);
   assert.match(html, /podium-row\[data-place="2"\]\{animation-delay:\.3s\}/);
@@ -830,7 +835,7 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   );
   const staticHtml = createPodiumScreenHtml(still);
   assert.match(staticHtml, /class="screen split-screen motion-off"/);
-  assert.doesNotMatch(staticHtml, /const exitDuration=350/);
+  assert.doesNotMatch(staticHtml, /let index=0;let timer/);
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
 });
 

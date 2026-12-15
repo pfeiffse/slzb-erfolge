@@ -768,6 +768,7 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
     : '';
   const isReel = viewModel.format === 'reel-9x16';
   const isSplitScreen = viewModel.format === 'screen-split' || isReel;
+  const isBroadcastFormat = ['screen-split', 'screen-16x9', 'reel-9x16'].includes(viewModel.format);
   const motionEnabled = viewModel.motion.enabled;
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
@@ -788,13 +789,13 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 .split-screen.motion-enabled .winner{position:relative;border-left-color:transparent}
 .split-screen.motion-enabled .winner::before{content:"";position:absolute;left:-8px;top:0;bottom:0;width:8px;border-radius:12px 0 0 12px;background:#E2001A;transform-origin:top}
 .split-screen.motion-enabled .winner[data-place="1"]::before{background:#E3B23C}
-.split-screen.motion-enabled .scene.active:not(.exiting) .winner{animation:stageIn .35s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner{animation:stageIn .4s .4s cubic-bezier(.2,.75,.25,1) both}
 .split-screen.motion-enabled .scene.active:not(.exiting) .winner::before{animation:accentIn .35s cubic-bezier(.2,.75,.25,1) both}
-.split-screen.motion-enabled .scene.active:not(.exiting) .winner .rank{animation:rankIn .4s .15s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .rank{animation:rankIn .4s .5s cubic-bezier(.2,.75,.25,1) both}
 .split-screen.motion-enabled .scene.active:not(.exiting) .winner[data-place="1"] .rank{animation-name:goldRankIn}
-.split-screen.motion-enabled .scene.active:not(.exiting) .winner .name{animation:nameIn .43s .27s cubic-bezier(.2,.75,.25,1) both}
-.split-screen.motion-enabled .scene.active:not(.exiting) .winner .value,.split-screen.motion-enabled .scene.active:not(.exiting) .winner .badges{animation:detailIn .4s .4s cubic-bezier(.2,.75,.25,1) both}
-.split-screen.motion-enabled .scene.active:not(.exiting) .winner .photos{animation:photoIn .5s .3s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .name{animation:nameIn .4s .6s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .value,.split-screen.motion-enabled .scene.active:not(.exiting) .winner .badges{animation:detailIn .4s .75s cubic-bezier(.2,.75,.25,1) both}
+.split-screen.motion-enabled .scene.active:not(.exiting) .winner .photos{animation:photoIn .4s .35s cubic-bezier(.2,.75,.25,1) both}
 .split-screen.motion-enabled .scene.active:not(.exiting).intro .eyebrow,.split-screen.motion-enabled .scene.active:not(.exiting).finish .eyebrow{animation:rankIn .4s .05s both}
 .split-screen.motion-enabled .scene.active:not(.exiting).intro .event,.split-screen.motion-enabled .scene.active:not(.exiting).finish .event{animation:nameIn .45s .18s both}
 .split-screen.motion-enabled .scene.active:not(.exiting).intro .discipline{animation:detailIn .4s .35s both}
@@ -823,6 +824,7 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 </style>` : ''}<style>
 .screen{background:radial-gradient(ellipse at 76% 18%,#19466a 0,transparent 39%),linear-gradient(124deg,#06162b 5%,#072e53 48%,#29101d 100%)}
 .screen::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 58%,rgba(226,0,26,.17) 58%,rgba(226,0,26,.08) 71%,transparent 71%);pointer-events:none}
+.scene.pending{display:flex;visibility:hidden}
 .brand,.label,.footer{z-index:3}
 .scene[data-phase="intro"]::before{content:"PODIUM";position:absolute;z-index:0;right:-2%;top:3%;font-size:clamp(100px,18vw,340px);font-weight:900;letter-spacing:-.06em;color:rgba(255,255,255,.045);pointer-events:none}
 .scene[data-phase="intro"]>*{position:relative;z-index:1}
@@ -842,16 +844,20 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 .scene .event,.scene .value,.scene .badges{overflow-wrap:anywhere}
 .screen:not(.split-screen) .winner .rank{align-self:center}
 .screen:not(.split-screen) .winner[data-place="1"] .photos img{width:180px;height:180px}
-.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .rank{animation:broadcastReveal .45s .1s both}
-.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .name{animation:broadcastReveal .5s .25s both}
-.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .value,.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .scene-context{animation:broadcastReveal .45s .4s both}
+.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner{animation:podiumGlassIn .4s .4s both}
+.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .rank{animation:broadcastReveal .4s .5s both}
+.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .name{animation:broadcastReveal .4s .6s both}
+.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .winner .value,.screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .scene-context{animation:broadcastReveal .4s .75s both}
 .screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .podium-row{animation:broadcastReveal .45s both}
 .screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .podium-row[data-place="3"]{animation-delay:.15s}
 .screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .podium-row[data-place="2"]{animation-delay:.3s}
 .screen:not(.split-screen).motion-enabled .scene.active:not(.exiting) .podium-row[data-place="1"]{animation-delay:.45s}
+.screen.motion-enabled .scene.active:not(.exiting) .result-photo{animation:podiumPhotoIn .4s both}
 .screen.motion-enabled::before{animation:broadcastLight 12s ease-in-out infinite alternate}
 @keyframes broadcastReveal{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:translateX(0)}}
 @keyframes broadcastLight{from{opacity:.65}to{opacity:1}}
+@keyframes podiumGlassIn{from{opacity:0;transform:translateY(1cqh)}to{opacity:1;transform:translateY(0)}}
+@keyframes podiumPhotoIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.screen.motion-enabled::before,.screen.motion-enabled .scene *{animation:none!important}}
 .finish .podium-row{border:0;border-radius:0;border-bottom:2px solid rgba(255,255,255,.25);background:transparent}
 .finish .podium-row:first-child{border-bottom-color:#e3b23c;background:linear-gradient(90deg,rgba(227,178,60,.15),transparent)}
@@ -896,20 +902,22 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 .reel .scene .winner>div:nth-child(2){position:relative;z-index:1;margin:0 6cqw 9cqh;padding:2.5cqh 4cqw;border-left:8px solid #e2001a;border-radius:12px;background:rgba(255,255,255,.78)}
 .reel .scene .winner .rank,.reel .scene .winner .name,.reel .scene .winner .value,.reel .scene .winner .scene-context{color:#003366}
 .reel .footer{bottom:4cqh}
-.reel.motion-enabled .scene.active:not(.exiting) .winner{animation:reelCardIn .7s cubic-bezier(.2,.75,.25,1) both}
+.reel.motion-enabled .scene.active:not(.exiting) .winner{animation:reelCardIn .4s .4s cubic-bezier(.2,.75,.25,1) both}
 .reel.motion-enabled .scene.active:not(.exiting) .result-photo{animation:reelPhotoDrift 14s ease-in-out both}
-.reel.motion-enabled .scene.active:not(.exiting) .winner .rank{animation:reelTextReveal .5s .25s both}
-.reel.motion-enabled .scene.active:not(.exiting) .winner .name{animation:reelTextReveal .55s .42s both}
-.reel.motion-enabled .scene.active:not(.exiting) .winner .value,.reel.motion-enabled .scene.active:not(.exiting) .winner .badges,.reel.motion-enabled .scene.active:not(.exiting) .scene-context{animation:reelTextReveal .5s .62s both}
+.reel.motion-enabled .scene.active:not(.exiting) .winner .rank{animation:reelTextReveal .4s .5s both}
+.reel.motion-enabled .scene.active:not(.exiting) .winner .name{animation:reelTextReveal .4s .6s both}
+.reel.motion-enabled .scene.active:not(.exiting) .winner .value,.reel.motion-enabled .scene.active:not(.exiting) .winner .badges,.reel.motion-enabled .scene.active:not(.exiting) .scene-context{animation:reelTextReveal .4s .75s both}
 @keyframes reelCardIn{from{opacity:0;transform:translateY(4cqh) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes reelPhotoDrift{from{transform:scale(1.04)}to{transform:scale(1.12)}}
+@keyframes reelPhotoDrift{0%{opacity:0;transform:scale(1.04)}3%{opacity:1}to{transform:scale(1.12)}}
 @keyframes reelTextReveal{from{opacity:0;transform:translateY(1.2cqh)}to{opacity:1;transform:translateY(0)}}
 .broadcast-wipe{position:fixed;inset:-20%;z-index:10;pointer-events:none;background:linear-gradient(115deg,#03152d 0 39%,#78d5ff 39% 46%,#fff 46% 49%,#063a72 49%);transform:translateX(-145%) skewX(-14deg)}
-.reel.motion-enabled .broadcast-wipe.go{animation:podiumWipe 1s cubic-bezier(.76,0,.24,1) both}
-@keyframes podiumWipe{0%{transform:translateX(-145%) skewX(-14deg)}50%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(145%) skewX(-14deg)}}
+.motion-enabled .broadcast-wipe.cover{animation:podiumWipeCover .325s cubic-bezier(.65,0,.8,.2) forwards}
+.motion-enabled .broadcast-wipe.reveal{animation:podiumWipeReveal .325s cubic-bezier(.2,.8,.35,1) forwards}
+@keyframes podiumWipeCover{to{transform:translateX(0) skewX(-14deg)}}
+@keyframes podiumWipeReveal{to{transform:translateX(145%) skewX(-14deg)}}
 @media(prefers-reduced-motion:reduce){.screen *{animation:none!important;transition:none!important}}
 </style></head>
-<body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}${isReel ? ' reel' : ''}` : motionEnabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}${isReel ? '<div class="broadcast-wipe" aria-hidden="true"></div>' : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
+<body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}${isReel ? ' reel' : ''}` : motionEnabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}${isBroadcastFormat ? '<div class="broadcast-wipe" aria-hidden="true"></div>' : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="podium-data">${embeddedData}</script>
 <script>
 const data=JSON.parse(document.getElementById('podium-data').textContent);
@@ -968,11 +976,11 @@ const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const showStatic=()=>{scenes.forEach(scene=>scene.classList.remove('active','exiting'));if(isReel)finish.classList.add('active');else scenes[scenes.length-1].classList.add('active')};
 if(!data.motion.enabled||motionPreference.matches)showStatic();
 ${motionEnabled ? `{
- let index=0;let timer;let frame;const exitDuration=350;const progress=document.getElementById('progress-fill');
- const wipe=document.querySelector('.broadcast-wipe');
- const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}
-  timer=setTimeout(()=>{if(wipe)wipe.classList.add('go');scenes[index].classList.add('exiting');timer=setTimeout(()=>{scenes[index].classList.remove('active','exiting');index=(index+1)%scenes.length;scenes[index].classList.add('active');startScene()},Math.min(exitDuration,duration));if(wipe)setTimeout(()=>wipe.classList.remove('go'),1050)},Math.max(0,duration-exitDuration))};
- const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);if(wipe)wipe.classList.remove('go');if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
+ let index=0;let timer;let frame;let transitionToken=0;let transitionHandler=null;const wipe=document.querySelector('.broadcast-wipe');const progress=document.getElementById('progress-fill');
+ const cancelTransition=()=>{transitionToken++;if(transitionHandler){wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null}if(wipe)wipe.classList.remove('cover','reveal');scenes.forEach(scene=>scene.classList.remove('pending','exiting'))};
+ const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}timer=setTimeout(beginTransition,Math.max(0,duration-650))};
+ const beginTransition=()=>{if(!wipe){index=(index+1)%scenes.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[index].classList.add('active');startScene();return}const previous=scenes[index];const nextIndex=(index+1)%scenes.length;const next=scenes[nextIndex];next.classList.add('pending');const token=++transitionToken;transitionHandler=event=>{if(event.target!==wipe||token!==transitionToken)return;if(event.animationName==='podiumWipeCover'){previous.classList.remove('active','exiting');next.classList.remove('pending');next.classList.add('active');index=nextIndex;wipe.classList.remove('cover');wipe.classList.add('reveal')}else if(event.animationName==='podiumWipeReveal'){wipe.classList.remove('reveal');wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null;startScene()}};wipe.addEventListener('animationend',transitionHandler);wipe.classList.add('cover')};
+ const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);cancelTransition();if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
  motionPreference.addEventListener('change',updateMotion);if(!motionPreference.matches)startScene();
 }` : ''}
 </script></body></html>`;
