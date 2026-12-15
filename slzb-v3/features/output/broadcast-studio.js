@@ -1128,7 +1128,7 @@ function broadcastResultMediaSchliessen() {
     !openedFromResultsList &&
     document.getElementById('broadcast-result-modal')
   ) {
-    broadcastErgebnisVorschauAktualisieren();
+    broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren();
   }
 }
 
@@ -2303,7 +2303,7 @@ function broadcastAktuelleErgebnisseOeffnen(
           <select
             id="broadcast-result-select"
             class="form-control"
-            onchange="broadcastErgebnisVorschauAktualisieren()">
+            onchange="broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren()">
 
             ${results.map(
               (result, index) => `
@@ -2333,7 +2333,8 @@ function broadcastAktuelleErgebnisseOeffnen(
 
           <select
             id="broadcast-result-format"
-            class="form-control">
+            class="form-control"
+            onchange="broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren()">
             <option value="events">
               SLZB-Bildschirm
             </option>
@@ -2345,6 +2346,24 @@ function broadcastAktuelleErgebnisseOeffnen(
             </option>
           </select>
         </div>
+
+        <div class="form-group">
+          <label for="broadcast-result-photo">Freigegebenes Foto</label>
+          <select
+            id="broadcast-result-photo"
+            class="form-control"
+            onchange="broadcastErgebnisFotoAendern()"
+            disabled>
+            <option value="">Ohne Foto</option>
+          </select>
+          <div id="broadcast-result-photo-status" class="text-xs text-muted" hidden></div>
+          <div class="text-xs text-muted">
+            Es erscheinen nur nachweislich für diesen Kanal freigegebene Ergebnisfotos
+            und Einzel-Profilfotos. Team- und Staffelbilder werden nicht als Porträt angeboten.
+          </div>
+        </div>
+        <div id="broadcast-result-crop-controls"></div>
+
       </div>
 
       <div class="modal-footer">
@@ -2388,7 +2407,7 @@ function broadcastAktuelleErgebnisseOeffnen(
     overlay
   );
 
-  broadcastErgebnisVorschauAktualisieren();
+  broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren();
 }
 
 
@@ -2426,6 +2445,68 @@ function broadcastErgebnisAuswahl() {
   };
 }
 
+async function broadcastErgebnisFreigegebeneFotosLaden(selection, channel) {
+  if (
+    typeof podiumResultViewModel !== 'function' ||
+    typeof podiumApprovedOutputMedia !== 'function'
+  ) {
+    throw new Error('Die bestehende Foto- und Datenschutzprüfung ist nicht verfügbar.');
+  }
+  const { competition, result } = selection;
+  const resultId = String(result.id || '');
+  if (!resultId || !Array.isArray(competition.results)) return [];
+
+  const viewModel = podiumResultViewModel(result, competition);
+  const approved = await podiumApprovedOutputMedia(
+    { results: [viewModel], resultIds: [resultId] },
+    { media: { mode: 'auto' } },
+    channel,
+    competition
+  );
+  const candidates = [];
+  const eventMedia = approved.eventMediaByResultId?.[resultId];
+  if (eventMedia?.url && String(eventMedia.resultId || '') === resultId) {
+    const sourceRows = Array.isArray(result.media) && result.media.length
+      ? result.media
+      : Array.isArray(result.achievement_media) ? result.achievement_media : [];
+    const linked = sourceRows.find(item =>
+      item &&
+      String(item.result_id || '') === resultId &&
+      String(item.id || '') === String(eventMedia.mediaId || '') &&
+      item.storage_path &&
+      (item.media_type || 'image') === 'image'
+    );
+    if (linked) {
+      candidates.push({
+        key: `event-result:${linked.id}`,
+        source: 'event-result',
+        label: 'Freigegebenes Foto zu diesem Ergebnis',
+        url: eventMedia.url,
+        media: linked
+      });
+    }
+  }
+
+  if (
+    !viewModel.isTeam &&
+    viewModel.participants.length === 1 &&
+    viewModel.participants[0].profileId
+  ) {
+    const profileId = String(viewModel.participants[0].profileId);
+    const url = approved.profileMediaById?.[profileId];
+    if (url) {
+      candidates.push({
+        key: `profile:${profileId}`,
+        source: 'profile',
+        label: 'Freigegebenes Einzel-Profilfoto',
+        url,
+        profileId
+      });
+    }
+  }
+  return candidates;
+}
+
 
 function broadcastErgebnisVorschauAktualisieren() {
   const selection =
@@ -2453,19 +2534,10 @@ function broadcastErgebnisVorschauAktualisieren() {
       result
     );
 
-  const previewProfiles =
-    broadcastErgebnisTeilnehmerProfile(
-      result,
-      competition
-    );
-
-  const previewImage =
-    previewProfiles
-      .map(
-        broadcastProfilBildUrl
-      )
-      .find(Boolean) ||
-    '';
+  const modal = document.getElementById('broadcast-result-modal');
+  const previewImage = modal?._broadcastApprovedPhotos
+    ?.find(item => item.key === document.getElementById('broadcast-result-photo')?.value)
+    ?.url || '';
 
   const place = [
     result.medal,
@@ -2493,18 +2565,16 @@ function broadcastErgebnisVorschauAktualisieren() {
         color:#fff">
 
       ${previewImage
-        ?`<img
-            src="${esc(previewImage)}"
-            alt=""
+        ?`<div
+            id="broadcast-result-preview-image"
             style="
               position:absolute;
               inset:0;
               width:100%;
               height:100%;
-              object-fit:cover;
-              object-position:center 20%;
+              background-repeat:no-repeat;
               opacity:.52">
-          <div
+          </div><div
             style="
               position:absolute;
               inset:0;
@@ -2565,6 +2635,97 @@ function broadcastErgebnisVorschauAktualisieren() {
       </div>
     </div>
   `;
+  if (previewImage && typeof outputBildCropAnwenden === 'function') {
+    const photo = modal?._broadcastApprovedPhotos
+      ?.find(item => item.key === document.getElementById('broadcast-result-photo')?.value);
+    const crop = modal?._broadcastCropState?.get(photo?.key) || { x: 0.5, y: 0.22, zoom: 1 };
+    outputBildCropAnwenden(
+      target.querySelector('#broadcast-result-preview-image'),
+      previewImage,
+      crop
+    );
+  }
+}
+
+function broadcastErgebnisCropControlsAktualisieren() {
+  const modal = document.getElementById('broadcast-result-modal');
+  const target = document.getElementById('broadcast-result-crop-controls');
+  const photo = modal?._broadcastApprovedPhotos
+    ?.find(item => item.key === document.getElementById('broadcast-result-photo')?.value);
+  if (!modal || !target || !photo || typeof outputBildCropControls !== 'function') {
+    target?.replaceChildren();
+    return;
+  }
+  const selection = broadcastErgebnisAuswahl();
+  if (!selection) return;
+  if (!(modal._broadcastCropState instanceof Map)) modal._broadcastCropState = new Map();
+  const media = {
+    url: photo.url,
+    source: photo.source,
+    mediaId: photo.media?.id || '',
+    profileId: photo.profileId || ''
+  };
+  const result = {
+    id: String(selection.result.id),
+    participants: broadcastErgebnisTeilnehmerNamen(selection.result).map(name => ({ name })),
+    selectedMedia: media,
+    crop: modal._broadcastCropState.get(photo.key) || { x: 0.5, y: 0.22, zoom: 1 }
+  };
+  outputBildCropControls(target, [result], (changed, crop) => {
+    modal._broadcastCropState.set(photo.key, crop);
+    broadcastErgebnisVorschauAktualisieren();
+  });
+}
+
+async function broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren() {
+  const selection = broadcastErgebnisAuswahl();
+  const modal = document.getElementById('broadcast-result-modal');
+  const select = document.getElementById('broadcast-result-photo');
+  const status = document.getElementById('broadcast-result-photo-status');
+  const format = document.getElementById('broadcast-result-format')?.value || 'events';
+  if (!selection || !modal || !select) return;
+
+  const request = (modal._broadcastPhotoRequest || 0) + 1;
+  modal._broadcastPhotoRequest = request;
+  modal._broadcastPhotoSelection = null;
+  modal._broadcastApprovedPhotos = [];
+  select.replaceChildren(new Option('Ohne Foto', ''));
+  select.disabled = true;
+  if (status) {
+    status.hidden = true;
+    status.textContent = '';
+  }
+  broadcastErgebnisVorschauAktualisieren();
+  broadcastErgebnisCropControlsAktualisieren();
+
+  try {
+    const channel = format === 'events' ? 'events' : 'social';
+    const photos = await broadcastErgebnisFreigegebeneFotosLaden(selection, channel);
+    if (modal._broadcastPhotoRequest !== request || !modal.isConnected) return;
+    modal._broadcastApprovedPhotos = photos;
+    for (const photo of photos) {
+      select.add(new Option(photo.label, photo.key));
+    }
+    select.disabled = false;
+  } catch (error) {
+    if (modal._broadcastPhotoRequest !== request || !modal.isConnected) return;
+    select.disabled = false;
+    if (status) {
+      status.textContent = `Fotos konnten nicht sicher freigegeben werden: ${error.message}`;
+      status.hidden = false;
+    }
+  }
+  broadcastErgebnisVorschauAktualisieren();
+  broadcastErgebnisCropControlsAktualisieren();
+}
+
+function broadcastErgebnisFotoAendern() {
+  const modal = document.getElementById('broadcast-result-modal');
+  const select = document.getElementById('broadcast-result-photo');
+  if (!modal || !select) return;
+  modal._broadcastPhotoSelection = select.value || '';
+  broadcastErgebnisVorschauAktualisieren();
+  broadcastErgebnisCropControlsAktualisieren();
 }
 
 
@@ -2585,95 +2746,10 @@ async function broadcastErgebnisAusgabeStarten() {
     result
   } = selection;
 
-  /*
-   * Wettkampfmedien haben Vorrang vor Profilbildern.
-   * Beide Feldnamen werden unterstützt, damit ältere
-   * und neu geladene Ergebnisobjekte funktionieren.
-   */
-  const resultMediaSource =
-    Array.isArray(
-      result.achievement_media
-    ) &&
-    result.achievement_media.length
-      ? result.achievement_media
-      : Array.isArray(result.media)
-        ? result.media
-        : [];
-
-  const resultMedia =
-    resultMediaSource
-      .filter(item =>
-        item &&
-        item.storage_path
-      )
-      .map((item, index) => ({
-        id:
-          item.id || '',
-
-        storage_bucket:
-          item.storage_bucket ||
-          'achievement-media',
-
-        storage_path:
-          item.storage_path,
-
-        media_type:
-          item.media_type ||
-          'image',
-
-        caption:
-          item.caption || '',
-
-        alt_text:
-          item.alt_text || '',
-
-        sort_order:
-          Number.isFinite(
-            Number(item.sort_order)
-          )
-            ? Number(item.sort_order)
-            : index
-      }))
-      .sort((a, b) =>
-        Number(a.sort_order || 0) -
-        Number(b.sort_order || 0)
-      );
-
-  console.log(
-    '[Broadcast Result] Medien:',
-    resultMedia
-  );
-
   const names =
     broadcastErgebnisTeilnehmerNamen(
       result
     );
-
-  const participantProfiles =
-    broadcastErgebnisTeilnehmerProfile(
-      result,
-      competition
-    );
-
-  const participantImages =
-    participantProfiles
-      .map(profile => ({
-        id:
-          profile.id,
-        name:
-          profile.name,
-        bild_url:
-          broadcastProfilBildUrl(
-            profile
-          )
-      }))
-      .filter(item =>
-        Boolean(item.bild_url)
-      );
-
-  const primaryProfileImage =
-    participantImages[0]?.bild_url ||
-    '';
 
   const format =
     document.getElementById(
@@ -2685,6 +2761,46 @@ async function broadcastErgebnisAusgabeStarten() {
       ?'events'
       :'social';
 
+  const modal = document.getElementById('broadcast-result-modal');
+  const requestedPhotoKey = document.getElementById('broadcast-result-photo')?.value || '';
+  let approvedPhotos = [];
+  if (requestedPhotoKey) {
+    try {
+      approvedPhotos = await broadcastErgebnisFreigegebeneFotosLaden(
+        { competition, result },
+        channel
+      );
+    } catch (error) {
+      toast(`Freigegebene Fotos konnten nicht geprüft werden: ${error.message}`, 'danger');
+      return;
+    }
+  }
+  const selectedPhoto = requestedPhotoKey
+    ? approvedPhotos.find(photo => photo.key === requestedPhotoKey)
+    : null;
+  if (requestedPhotoKey && !selectedPhoto) {
+    toast('Die Foto-Freigabe ist nicht mehr nachweisbar. Bitte wähle das Foto erneut aus.', 'warning');
+    return;
+  }
+  if (modal) modal._broadcastSelectedCrop = modal._broadcastSelectedCrop || { x: 0.5, y: 0.5, zoom: 1 };
+  const resultMedia = selectedPhoto?.source === 'event-result'
+    ? [{
+        ...selectedPhoto.media,
+        storage_bucket: selectedPhoto.media.storage_bucket || 'achievement-media',
+        media_type: selectedPhoto.media.media_type || 'image'
+      }]
+    : [];
+  const participantImages = selectedPhoto?.source === 'profile'
+    ? [{
+        id: selectedPhoto.profileId,
+        bild_url: selectedPhoto.url
+      }]
+    : [];
+  const primaryProfileImage = participantImages[0]?.bild_url || '';
+  const selectedCrop = selectedPhoto
+    ? modal?._broadcastCropState?.get(selectedPhoto.key) || { x: 0.5, y: 0.22, zoom: 1 }
+    : null;
+
   if (
     names.length &&
     typeof zeigeDatenschutzAusgabeSperre ===
@@ -2695,9 +2811,7 @@ async function broadcastErgebnisAusgabeStarten() {
         names,
         channel,
         {
-          requiresPhoto:
-            resultMedia.length > 0 ||
-            participantImages.length > 0
+          requiresPhoto: Boolean(selectedPhoto)
         }
       );
 
@@ -2786,11 +2900,6 @@ async function broadcastErgebnisAusgabeStarten() {
           .join(' - '),
       achievement_participants:
         participants,
-      /*
-       * Ein direkt am Ergebnis hinterlegtes Wettkampfbild
-       * hat Vorrang. Fehlt es, verwendet der Player das
-       * erste freigegebene Profilbild.
-       */
       achievement_media:
         resultMedia,
 
@@ -2798,7 +2907,10 @@ async function broadcastErgebnisAusgabeStarten() {
         primaryProfileImage,
 
       participant_images:
-        participantImages
+        participantImages,
+
+      image_crop:
+        selectedCrop
     }
   };
 

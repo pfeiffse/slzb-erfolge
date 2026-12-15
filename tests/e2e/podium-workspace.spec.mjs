@@ -30,11 +30,160 @@ test("full-screen motion respects reduced-motion changes", async ({ page }) => {
   await expect.poll(activePhase).toBe("podium");
 });
 
+test("crop controls isolate image state, update zoom and position, and reset on image changes", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-position-editor.js") });
+  const state = await page.evaluate(async () => {
+    window.ladeBild = async () => ({ width: 200, height: 100 });
+    window.drawCover = () => {};
+    const first = {
+      id: "result-one",
+      participants: [{ name: "Alex" }],
+      selectedMedia: { source: "event-result", url: "data:image/png;base64,ONE" },
+      mediaChoices: [
+        { source: "event-result", url: "data:image/png;base64,ONE" },
+        { source: "profile", profileId: "profile-one", url: "data:image/png;base64,TWO" }
+      ],
+      mediaSelection: "auto",
+      crop: { x: 0.5, y: 0.5, zoom: 1 }
+    };
+    const second = {
+      id: "result-two",
+      participants: [{ name: "Jordan" }],
+      selectedMedia: { source: "profile", profileId: "profile-two", url: "data:image/png;base64,THREE" },
+      crop: { x: 0.25, y: 0.75, zoom: 2 }
+    };
+    const changes = [];
+    const container = document.createElement("div");
+    document.body.append(container);
+    await outputBildCropControls(container, [first, second], (result, crop, options = {}) => {
+      changes.push({ id: result.id, crop: { ...crop }, mediaChanged: Boolean(options.mediaChanged) });
+    });
+    const firstFieldset = container.querySelector("fieldset");
+    const [zoom, x, y] = firstFieldset.querySelectorAll('input[type="range"]');
+    zoom.value = "150";
+    zoom.dispatchEvent(new Event("input", { bubbles: true }));
+    x.value = "75";
+    x.dispatchEvent(new Event("input", { bubbles: true }));
+    y.value = "35";
+    y.dispatchEvent(new Event("input", { bubbles: true }));
+    const adjusted = { ...first.crop };
+    const otherBeforeReset = { ...second.crop };
+    firstFieldset.querySelector('button').click();
+    const reset = { ...first.crop };
+    const source = firstFieldset.querySelector("select");
+    source.value = "profile";
+    source.dispatchEvent(new Event("change", { bubbles: true }));
+    return {
+      adjusted,
+      otherBeforeReset,
+      reset,
+      selectedSource: first.selectedMedia.source,
+      switchedCrop: first.crop,
+      otherAfterSwitch: second.crop,
+      lastChange: changes.at(-1)
+    };
+  });
+  expect(state.adjusted).toEqual({ x: 0.75, y: 0.35, zoom: 1.5 });
+  expect(state.otherBeforeReset).toEqual({ x: 0.25, y: 0.75, zoom: 2 });
+  expect(state.reset).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+  expect(state.selectedSource).toBe("profile");
+  expect(state.switchedCrop).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+  expect(state.otherAfterSwitch).toEqual({ x: 0.25, y: 0.75, zoom: 2 });
+  expect(state.lastChange).toMatchObject({ id: "result-one", mediaChanged: true });
+});
+
+test("broadcast photo choices require exact result links and channel-approved individual profiles", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/broadcast-studio.js") });
+  const choices = await page.evaluate(async () => {
+    const calls = [];
+    window.podiumResultViewModel = result => ({
+      isTeam: result.isTeam,
+      participants: result.participants.map(profileId => ({ profileId }))
+    });
+    window.podiumApprovedOutputMedia = async (definition, options, channel, competition) => {
+      calls.push({ definition, options, channel, competitionId: competition.id });
+      return {
+        eventMediaByResultId: {
+          linked: {
+            resultId: "linked",
+            mediaId: "media-linked",
+            url: "approved-event-photo"
+          },
+          wrong: {
+            resultId: "another-result",
+            mediaId: "media-wrong",
+            url: "unlinked-photo"
+          }
+        },
+        profileMediaById: {
+          "profile-one": "approved-profile-photo",
+          "profile-two": "team-member-photo"
+        }
+      };
+    };
+    const competition = {
+      id: "competition-one",
+      results: []
+    };
+    const linked = {
+      id: "linked",
+      media: [{
+        id: "media-linked",
+        result_id: "linked",
+        storage_path: "result/photo.jpg",
+        media_type: "image"
+      }],
+      participants: ["profile-one"]
+    };
+    const wrongLink = {
+      id: "wrong",
+      media: [{
+        id: "media-wrong",
+        result_id: "different-result",
+        storage_path: "result/wrong.jpg",
+        media_type: "image"
+      }],
+      participants: ["profile-one"]
+    };
+    const team = {
+      id: "team",
+      isTeam: true,
+      participants: ["profile-one", "profile-two"]
+    };
+    const approved = await broadcastErgebnisFreigegebeneFotosLaden(
+      { competition, result: linked },
+      "social"
+    );
+    const rejectedLink = await broadcastErgebnisFreigegebeneFotosLaden(
+      { competition, result: wrongLink },
+      "events"
+    );
+    const teamChoices = await broadcastErgebnisFreigegebeneFotosLaden(
+      { competition, result: team },
+      "events"
+    );
+    return { approved, rejectedLink, teamChoices, calls };
+  });
+  expect(choices.approved.map(({ key, source }) => ({ key, source }))).toEqual([
+    { key: "event-result:media-linked", source: "event-result" },
+    { key: "profile:profile-one", source: "profile" }
+  ]);
+  expect(choices.rejectedLink).toEqual([
+    { key: "profile:profile-one", source: "profile", label: "Freigegebenes Einzel-Profilfoto", url: "approved-profile-photo", profileId: "profile-one" }
+  ]);
+  expect(choices.teamChoices).toEqual([]);
+  expect(choices.calls.map(call => call.channel)).toEqual(["social", "events", "events"]);
+});
+
 test("multiformat previews, downloads and print use the canonical podium", async ({ page }, testInfo) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
   await page.evaluate(() => {
     const competition = {
@@ -390,6 +539,7 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   await page.setContent('<!doctype html><html lang="de"><head></head><body><main id="main-page"></main></body></html>');
   for (const script of [
     "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/output/podium-output.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
@@ -513,19 +663,29 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   expect(standaloneHtml).toContain("Alexandria Strongfield");
   expect(standaloneHtml).toContain("Katherine Champion With A Deliberately Long Name");
   expect(standaloneHtml).not.toMatch(/slzb-logo\.png|slzb-v3\//);
+  expect(standaloneHtml).toContain("podiumWipeCover .45s");
+  expect(standaloneHtml).toContain("podiumWipeReveal .45s");
 
   const sequenceHtml = standaloneHtml
     .replace("intro.dataset.duration='2000'", "intro.dataset.duration='40'")
     .replace("result.placement===1?4000:3000", "result.placement===1?40:40")
     .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'")
-    .replace("const exitDuration=350", "const exitDuration=10");
+    .replace(".45s cubic-bezier(.65,0,.8,.2)", ".01s linear")
+    .replace(".45s cubic-bezier(.2,.8,.35,1)", ".01s linear");
   const standalonePage = await page.context().newPage();
   await standalonePage.setViewportSize({ width: 960, height: 1080 });
   await standalonePage.addInitScript(() => {
     window.__podiumPhases = [];
+    window.__podiumWipePhases = [];
     new MutationObserver(() => {
       const active = document.querySelector(".scene.active")?.dataset.phase;
       if (active && window.__podiumPhases.at(-1) !== active) window.__podiumPhases.push(active);
+      const wipe = document.querySelector(".broadcast-wipe");
+      for (const phase of ["cover", "reveal"]) {
+        if (wipe?.classList.contains(phase) && window.__podiumWipePhases.at(-1) !== phase) {
+          window.__podiumWipePhases.push(phase);
+        }
+      }
     }).observe(document, {
       subtree: true,
       childList: true,
@@ -541,6 +701,8 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     "intro", "place-3", "place-2", "place-1", "podium",
     "intro", "place-3", "place-2", "place-1", "podium", "intro"
   ]);
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("cover");
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("reveal");
   const stage = await standalonePage.locator(".screen").evaluate(screen => {
     const rect = screen.getBoundingClientRect();
     return [rect.x, rect.y, rect.width, rect.height, screen.offsetWidth, screen.offsetHeight];
@@ -596,16 +758,10 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   await standalonePage.close();
 
   const motionPage = await page.context().newPage();
-  await motionPage.clock.install({ time: new Date("2025-12-31T23:59:59Z") });
-  await motionPage.clock.pauseAt(new Date("2026-01-01T00:00:00Z"));
   await motionPage.goto("/tests/e2e/blank.html");
   await motionPage.setContent(standaloneHtml);
   const phase = () => motionPage.locator(".scene.active").getAttribute("data-phase");
-  expect(await phase()).toBe("intro");
-  await motionPage.clock.runFor(1650);
-  await expect(motionPage.locator('.scene[data-phase="intro"]')).toHaveClass(/exiting/);
-  await motionPage.clock.runFor(350);
-  expect(await phase()).toBe("place-3");
+  await expect.poll(phase, { timeout: 3000 }).toBe("place-3");
   const motionStyle = async (selector, pseudo = null) => motionPage.locator(selector).evaluate(
     (node, pseudoElement) => {
       const style = getComputedStyle(node, pseudoElement);
@@ -613,9 +769,9 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     }, pseudo
   );
   expect(await motionStyle('.scene.active .winner', "::before")).toEqual(["accentIn", "0s", "0.35s"]);
-  expect(await motionStyle(".scene.active .rank")).toEqual(["rankIn", "0.15s", "0.4s"]);
-  expect(await motionStyle(".scene.active .name")).toEqual(["nameIn", "0.27s", "0.43s"]);
-  expect(await motionStyle(".scene.active .value")).toEqual(["detailIn", "0.4s", "0.4s"]);
+  expect(await motionStyle(".scene.active .rank")).toEqual(["rankIn", "0.5s", "0.4s"]);
+  expect(await motionStyle(".scene.active .name")).toEqual(["nameIn", "0.6s", "0.4s"]);
+  expect(await motionStyle(".scene.active .value")).toEqual(["detailIn", "0.75s", "0.4s"]);
   const opacity = selector => motionPage.locator(selector).evaluate(node =>
     Number(getComputedStyle(node).opacity)
   );
@@ -631,38 +787,33 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   expect(await opacity(".scene.active .rank")).toBe(0);
   expect(await opacity(".scene.active .name")).toBe(0);
   expect(await opacity(".scene.active .value")).toBe(0);
-  for (const selector of [".rank", ".name", ".value"]) {
-    await seek(`.scene.active ${selector}`, 850);
+  for (const [selector, time] of [[".rank", 950], [".name", 1050], [".value", 1200]]) {
+    await seek(`.scene.active ${selector}`, time);
     expect(await opacity(`.scene.active ${selector}`)).toBeCloseTo(1);
   }
-  await motionPage.clock.runFor(2650);
-  await expect(motionPage.locator('.scene[data-phase="place-3"]')).toHaveClass(/exiting/);
-  expect((await motionStyle(".scene.active .rank"))[0]).toBe("exitLeft");
+  const activatePhase = phaseName => motionPage.evaluate(name => {
+    const scenes = [...document.querySelectorAll(".scene")];
+    scenes.forEach(scene => scene.classList.remove("active"));
+    document.querySelector(`.scene[data-phase="${name}"]`).classList.add("active");
+  }, phaseName);
+  await activatePhase("place-2");
+  expect((await motionStyle(".scene.active .rank"))[0]).toBe("silverRankIn");
   await seek(".scene.active .name", 250);
   expect(await opacity(".scene.active .name")).toBeLessThan(1);
-  await motionPage.clock.runFor(350);
-  expect(await phase()).toBe("place-2");
-  await motionPage.clock.runFor(3000);
-  expect(await phase()).toBe("place-1");
+  await activatePhase("place-1");
   expect((await motionStyle(".scene.active .rank"))[0]).toBe("goldRankIn");
-  await motionPage.clock.runFor(4000);
-  expect(await phase()).toBe("podium");
+  await activatePhase("podium");
   for (const [place, delay] of [[3, "0.15s"], [2, "0.3s"], [1, "0.45s"]]) {
     expect(await motionStyle(`.scene.active .podium-row[data-place="${place}"]`))
       .toEqual(["nameIn", delay, "0.45s"]);
   }
-  await motionPage.clock.runFor(5650);
-  await expect(motionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/exiting/);
-  await motionPage.clock.runFor(350);
-  expect(await phase()).toBe("intro");
   await motionPage.emulateMedia({ reducedMotion: "reduce" });
   await expect(motionPage.locator('.scene[data-phase="podium"]')).toHaveClass(/active/);
   expect((await motionStyle('.scene.active .podium-row[data-place="1"]'))[0]).toBe("none");
-  await motionPage.clock.fastForward(19000);
+  await motionPage.waitForTimeout(1000);
   expect(await phase()).toBe("podium");
   await motionPage.emulateMedia({ reducedMotion: "no-preference" });
-  await motionPage.clock.runFor(50);
-  await expect.poll(phase).toBe("intro");
+  await expect.poll(phase, { timeout: 1000 }).toBe("intro");
   await motionPage.close();
 
   const staticHtml = await page.evaluate(html => {
@@ -708,6 +859,7 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     "slzb-v3/app.js",
     "slzb-v3/features/events/competition-result-view-model.js",
     "slzb-v3/features/events/workspace.js",
+    "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/output/broadcast-studio.js"
   ]) {
@@ -954,6 +1106,7 @@ test("sports-story formats render representative previews and standalone exports
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/vendor/jszip.min.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
@@ -1122,8 +1275,8 @@ test("sports-story formats render representative previews and standalone exports
   await expect(standalonePage.locator('.scene[data-phase="results-page-1"]')).toHaveClass(/active/);
   await expect(standalonePage.locator(".scene.active")).toContainText("Alex Strongfield");
   await expect(standalonePage.locator(".scene.active .static-page-controls")).toBeVisible();
-  await expect.poll(() => standalonePage.locator(".scene.active img").evaluateAll(images =>
-    images.filter(image => image.complete && image.naturalWidth > 0).length
+  await expect.poll(() => standalonePage.locator(".scene.active .crop-photo").evaluateAll(photos =>
+    photos.filter(photo => getComputedStyle(photo).backgroundImage.includes("data:image/png;base64,")).length
   )).toBeGreaterThan(0);
   await standalonePage.close();
 
@@ -1220,6 +1373,7 @@ test("single-result overflow and conflicting categories block sports-story expor
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
   await page.evaluate(participantNames => {

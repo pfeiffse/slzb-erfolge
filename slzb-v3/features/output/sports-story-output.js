@@ -217,6 +217,10 @@ function createSportsStoryViewModel(definition, results, competition, options = 
     storyResult.selectedMedia = typeof podiumSelectOutputMedia === 'function'
       ? podiumSelectOutputMedia(storyResult, approvedEventMedia, approvedMedia)
       : null;
+    storyResult.mediaChoices = typeof podiumOutputMediaChoices === 'function'
+      ? podiumOutputMediaChoices(storyResult, approvedEventMedia, approvedMedia)
+      : storyResult.selectedMedia ? [storyResult.selectedMedia] : [];
+    storyResult.mediaSelection = 'auto';
     return storyResult;
   });
 
@@ -334,6 +338,13 @@ function sportsStoryContext(result, competition) {
   ].filter(Boolean).join(' · ');
 }
 
+function sportsStoryResultImage(result) {
+  if (result?.mediaSelection === 'none') return null;
+  return result?.selectedMedia?.url ||
+    (result?.isTeam ? null : result?.participants?.find(person => person.profileMedia)?.profileMedia) ||
+    null;
+}
+
 function sportsStoryEscapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -372,6 +383,7 @@ function createSportsStoryScreenHtml(viewModel, logoDataUrl = null) {
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SLZB · ${title}</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Montserrat,Arial,sans-serif}
+.crop-photo{background-repeat:no-repeat;overflow:hidden}
 .story-screen{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);container-type:size;width:1920px;height:1080px;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 82% 10%,rgba(0,83,151,.48),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
 .story-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 58%,rgba(226,0,26,.17) 58%,rgba(226,0,26,.08) 71%,transparent 71%);pointer-events:none}
 .brand{position:absolute;z-index:4;top:42px;left:100px;height:70px;display:flex;align-items:center}.brand-logo{height:70px;max-width:180px;object-fit:contain}.brand-text{font-size:30px;font-weight:900;letter-spacing:.08em}.story-label{position:absolute;z-index:4;right:100px;top:58px;color:#e3b23c;font-size:24px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
@@ -451,16 +463,18 @@ function createSportsStoryScreenHtml(viewModel, logoDataUrl = null) {
 ${isScreenSized ? `.story-screen.${formatClass}{width:100vw;height:100vh;padding:0;container-type:size}.format-screen-split .brand{top:3cqh;left:6cqw;height:6cqh}.format-screen-split .brand-logo{height:6cqh;max-height:64px}.format-screen-split .story-label{top:4cqh;right:6cqw;font-size:clamp(13px,2.2cqh,24px)}.format-screen-split .scene{inset:14cqh 6cqw 9cqh}.format-screen-split .event{font-size:clamp(34px,6cqh,68px)}.format-screen-split .subline{font-size:clamp(17px,3cqh,34px)}.format-screen-split .result-card{padding:4cqh 5cqw;border-left-width:1cqw}.format-screen-split .names{font-size:clamp(25px,5.5cqh,60px)}.format-screen-split .value{font-size:clamp(22px,3.8cqh,42px)}.format-screen-split .story-result{grid-template-columns:minmax(0,25cqw) 1fr;gap:2cqw;padding:1.4cqh 2.5cqw}.format-screen-split .story-result .names{font-size:clamp(18px,3.4cqh,36px)}.format-screen-split .story-result .value{font-size:clamp(16px,2.5cqh,27px)}.format-screen-split .footer{bottom:2.4cqh;font-size:clamp(11px,1.4cqh,16px)}.format-reel .brand{top:8cqh;left:8cqw}.format-reel .story-label{top:9cqh;right:8cqw}.format-reel .scene{inset:19cqh 8cqw 13cqh}.format-reel .event{font-size:clamp(34px,6cqh,76px)}.format-reel .result-card{padding:4cqh 5cqw}.format-reel .names{font-size:clamp(24px,4.5cqh,64px)}.format-reel .story-result{grid-template-columns:1fr;gap:1cqh;padding:1.5cqh 3cqw}.format-reel .story-result .names{font-size:clamp(17px,2.8cqh,40px)}.format-reel .story-result .value{font-size:clamp(16px,2.4cqh,32px)}.format-reel .footer{bottom:5cqh}` : ''}
 </style></head><body><main class="story-screen ${formatClass}${viewModel.motion.enabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="story-label">${title}</div><div id="story-scenes"></div><div class="broadcast-wipe" aria-hidden="true"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="sports-story-data">${embeddedData}</script><script>
+${window.podiumCropPhotoScript()}
 const data=JSON.parse(document.getElementById('sports-story-data').textContent);const root=document.getElementById('story-scenes');const safe=value=>String(value??'');const make=(tag,cls,text)=>{const node=document.createElement(tag);node.className=cls;node.textContent=safe(text);return node};const reel=${isReel};const split=${isSplit};const rootScreen=document.querySelector('.story-screen');const initials=name=>String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase('de');
 const members=(target,people,allowPhotos=true)=>{if(!allowPhotos)return;const box=make('div','members','');for(const person of people){if(person.profileMedia){const image=document.createElement('img');image.src=person.profileMedia;image.alt='';image.onerror=()=>image.replaceWith(make('span','member-fallback',initials(person.name)));box.append(image)}else box.append(make('span','member-fallback',initials(person.name)))}if(box.childElementCount)target.append(box)};
 const context=result=>[result.discipline,result.category,result.round,data.competition.location].filter(Boolean).join(' · ');const value=result=>String(result.resultText||'').trim()||(result.resultValue===null||result.resultValue===undefined?'':String(result.resultValue)+(result.resultUnit?' '+result.resultUnit:''));const place=result=>result.placement?String(result.placement)+'. Platz':'';const status=result=>result.sportingStatus&& !['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:'';
 const intro=document.createElement('section');intro.className='scene intro active';intro.dataset.phase='intro';intro.dataset.duration='1800';intro.append(make('div','eyebrow',data.storyLabel));intro.append(make('h1','event',data.competition.name));intro.append(make('div','subline',[data.competition.location,data.competition.startsOn].filter(Boolean).join(' · ')));root.append(intro);
 const teamDetails=result=>result.participants.map(person=>{const labels=[person.position?'Position '+person.position:'',person.role&&person.role!=='athlete'?person.role:'',person.isReserve?'Reserve':''].filter(Boolean);return labels.length?person.name+' ('+labels.join(' · ')+')':person.name}).join(' · ');
-const mediaUrl=result=>result.selectedMedia?.url||(!result.isTeam?result.participants.find(person=>person.profileMedia)?.profileMedia:null);
-const storyPhoto=(result,cls)=>{const url=mediaUrl(result);if(!url)return null;const image=document.createElement('img');image.className=cls;image.src=url;image.alt='';image.onerror=()=>image.remove();return image};
+const mediaUrl=result=>result.mediaSelection==='none'?null:(result.selectedMedia?.url||(!result.isTeam?result.participants.find(person=>person.profileMedia)?.profileMedia:null));
+const storyPhoto=(result,cls)=>{const url=mediaUrl(result);if(!url)return null;const crop=result.crop||{};const image=document.createElement('div');image.className=cls+' crop-photo';image.setAttribute('role','img');image.setAttribute('aria-label','Freigegebenes Ergebnisfoto');image.dataset.cropSrc=url;image.dataset.cropX=String(crop.x??.5);image.dataset.cropY=String(crop.y??.5);image.dataset.cropZoom=String(crop.zoom??1);return image};
 const makeCard=result=>{const card=make('article','result-card','');card.dataset.team=String(result.isTeam);card.dataset.place=String(result.placement||'SLZB');const image=storyPhoto(result,'result-photo');if(image)card.append(image);const details=make('div','result-details','');if(result.placement)details.append(make('div','placement',place(result)));details.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){details.append(make('div','badge','Team / Staffel'));details.append(make('div','context',teamDetails(result)));}const resultValue=value(result);if(resultValue)details.append(make('div','value',resultValue));const detailText=[context(result),status(result)].filter(Boolean).join(' · ');if(detailText)details.append(make('div','context',detailText));if(!image)members(details,result.participants,!result.isTeam);card.append(details);return card};
 const makeList=results=>{const list=make('div','story-list','');list.style.setProperty('--story-count',String(results.length));for(const result of results){const row=make('article','story-result','');row.dataset.team=String(result.isTeam);const image=storyPhoto(result,'story-photo');if(image)row.append(image);const rank=make('div','placement',result.placement?place(result):result.isTeam?'Team / Staffel':'Ergebnis');row.append(rank);const details=make('div','details','');details.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){details.append(make('div','badge','Team / Staffel'));details.append(make('div','member-details',teamDetails(result)))}const resultValue=value(result);if(resultValue)details.append(make('div','value',resultValue));const contextText=[context(result),status(result)].filter(Boolean).join(' · ');if(contextText)details.append(make('div','context',contextText));row.append(details);if(!image)members(row,result.participants,!result.isTeam);list.append(row)}return list};
 let selection;const resultPages=[];if(data.storyType==='single-result'){data.results.forEach((result,index)=>{const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='result-'+index;scene.dataset.duration='3600';scene.append(makeCard(result));root.append(scene)});selection=document.createElement('section');selection.className='scene selection';selection.dataset.phase='selection';selection.dataset.duration='5000';selection.append(make('div','eyebrow',data.storyLabel));selection.append(make('h2','event',data.competition.name));selection.append(makeList(data.results));root.append(selection)}else{for(const page of data.pages){const scene=document.createElement('section');scene.className='scene selection story-page';scene.dataset.phase='results-page-'+page.index;scene.dataset.page=String(page.index);scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900);scene.append(make('div','eyebrow',data.storyLabel));scene.append(make('h2','event story-page-title',data.competition.name));scene.append(make('div','story-page-counter',page.total>1?'Seite '+page.index+' von '+page.total:''));scene.append(makeList(page.results));if(page.total>1){const controls=make('div','static-page-controls','');const previous=make('button','','Zurück');previous.type='button';previous.dataset.pageAction='previous';const pageLabel=make('span','','Seite '+page.index+' von '+page.total);const next=make('button','','Weiter');next.type='button';next.dataset.pageAction='next';controls.append(previous,pageLabel,next);scene.append(controls)}root.append(scene);resultPages.push(scene)}selection=resultPages[0]};
+document.querySelectorAll('.crop-photo').forEach(applyPodiumPhotoCrop);
 if(reel){const outro=document.createElement('section');outro.className='scene outro';outro.dataset.phase='outro';outro.dataset.duration='1800';outro.append(make('div','eyebrow','Schul- und Leistungssportzentrum Berlin'));outro.append(make('h2','event','SLZB'));root.append(outro)}
 const scenes=[...root.querySelectorAll('.scene')];let staticPageIndex=0;const setStaticPage=index=>{staticPageIndex=(index+resultPages.length)%resultPages.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));if(resultPages.length){rootScreen.classList.add('static-paging');resultPages[staticPageIndex].classList.add('active')}else{rootScreen.classList.remove('static-paging');selection.classList.add('active')}};resultPages.forEach((scene,index)=>scene.addEventListener('click',event=>{const action=event.target.dataset.pageAction;if(action==='previous')setStaticPage(index-1);if(action==='next')setStaticPage(index+1)}));const staticScene=()=>{if(data.storyType==='single-result'){scenes.forEach(scene=>scene.classList.remove('active','exiting'));const resultScene=scenes.find(scene=>scene.dataset.phase==='result-0');if(resultScene)resultScene.classList.add('active');return}setStaticPage(0)};const preference=window.matchMedia('(prefers-reduced-motion: reduce)');if(!data.motion.enabled||preference.matches)staticScene();
 ${viewModel.motion.enabled ? `let index=0,timer,transitionToken=0,transitionHandler=null;const wipe=document.querySelector('.broadcast-wipe');const cancelTransition=()=>{transitionToken++;if(transitionHandler){wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null}wipe.classList.remove('cover','reveal');scenes.forEach(scene=>scene.classList.remove('pending','exiting'))};const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||1800;timer=setTimeout(beginTransition,Math.max(0,duration-900))};const beginTransition=()=>{const previous=scenes[index];const nextIndex=(index+1)%scenes.length;const next=scenes[nextIndex];next.classList.add('pending');const token=++transitionToken;transitionHandler=event=>{if(event.target!==wipe||token!==transitionToken)return;if(event.animationName==='storyWipeCover'){previous.classList.remove('active','exiting');next.classList.remove('pending');next.classList.add('active');index=nextIndex;wipe.classList.remove('cover');wipe.classList.add('reveal')}else if(event.animationName==='storyWipeReveal'){wipe.classList.remove('reveal');wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null;startScene()}};wipe.addEventListener('animationend',transitionHandler);wipe.classList.add('cover')};const update=()=>{clearTimeout(timer);cancelTransition();if(preference.matches){staticScene();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[0].classList.add('active');startScene()};preference.addEventListener('change',update);if(!preference.matches)startScene();` : ''}
@@ -502,8 +516,8 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
     viewModel.competition.location
   ].filter(Boolean).join(' · '));
   const header = sharedHeaderImage
-    ? `<header class="a3-header"><img class="a3-header-art" src="${sharedHeaderImage}" alt=""><span class="header-event">${escape(viewModel.competition.name)}</span></header>`
-    : `<header class="a3-header">${logo}<div class="header-copy"><div class="school">Schul- und Leistungssportzentrum Berlin</div><div class="kicker">${fallbackHeaderContext}</div><h1 class="event">${escape(viewModel.competition.name)}</h1></div><div class="hashtag">#SLZBerlin</div></header>`;
+    ? `<header class="a3-header"><img class="a3-header-art" src="${sharedHeaderImage}" alt=""><span class="header-scope">${escape(viewModel.storyLabel)}</span><span class="header-event">${escape(viewModel.competition.name)}</span></header>`
+    : `<header class="a3-header">${logo}<div class="header-copy"><div class="school">Schul- und Leistungssportzentrum Berlin</div><div class="kicker">${escape(viewModel.storyLabel)} · ${fallbackHeaderContext}</div><h1 class="event">${escape(viewModel.competition.name)}</h1></div><div class="hashtag">#SLZBerlin</div></header>`;
   const renderPage = page => {
     const rows = page.results.map(result => {
       const participants = result.participants.map(person => {
@@ -522,18 +536,16 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
           : ''
       ].filter(Boolean).map(fact => `<span class="fact">${escape(fact)}</span>`).join('');
       const context = sportsStoryContext(result, viewModel.competition);
-      const photo = result.selectedMedia?.url
-        ? `<img class="result-photo" src="${escape(result.selectedMedia.url)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="photo-fallback" hidden><strong>${escape(result.placement ? `${result.placement}.` : 'SLZB')}</strong><span>${escape(result.discipline || '')}</span></div>`
+      const resultImage = sportsStoryResultImage(result);
+      const photo = resultImage
+        ? `${window.podiumCropPhotoHtml(resultImage, result.crop, 'result-photo', 'Freigegebenes Ergebnisfoto', escape)}<div class="photo-fallback" hidden><strong>${escape(result.placement ? `${result.placement}.` : 'SLZB')}</strong><span>${escape(result.discipline || '')}</span></div>`
         : `<div class="photo-fallback"><strong>${escape(result.placement ? `${result.placement}.` : 'SLZB')}</strong><span>${escape(result.discipline || '')}</span></div>`;
       return `<article class="story-result${result.isTeam ? ' team' : ''}">${photo}<div class="people">${result.isTeam ? '<div class="team-label">Team / Staffel</div>' : ''}<div class="names">${participants}</div><div class="facts">${facts}</div><div class="context">${escape(context)}</div></div></article>`;
     }).join('');
     const pageInfo = page.total > 1 ? ` · Seite ${page.index} von ${page.total}` : '';
-    const backgroundUrl = page.results[0]?.selectedMedia?.url ||
-      (!page.results[0]?.isTeam
-        ? page.results[0]?.participants.find(person => person.profileMedia)?.profileMedia
-        : null);
+    const backgroundUrl = sportsStoryResultImage(page.results[0]);
     const background = backgroundUrl
-      ? `<img class="sheet-photo" src="${escape(backgroundUrl)}" alt="" onerror="this.remove()">`
+      ? window.podiumCropPhotoHtml(backgroundUrl, page.results[0].crop, 'sheet-photo', 'Freigegebenes Ergebnisfoto', escape)
       : '';
     return `<main class="story-sheet${page.results.length === 1 ? ' single-result' : ''}" data-page="${page.index}">${background}${header}<div class="story-grid" data-count="${page.results.length}">${rows}</div><footer class="footer"><span>Schul- und Leistungssportzentrum Berlin · #SLZBerlin${pageInfo}</span></footer></main>`;
   };
@@ -554,10 +566,11 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   html,body{margin:0;width:100%;min-height:100%;font-family:Montserrat,Arial,sans-serif;color:#102d4c;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .story-sheet{container-type:size;position:relative;isolation:isolate;width:100%;aspect-ratio:420/297;height:auto;display:flex;flex-direction:column;overflow:hidden;border:0;break-after:page;page-break-after:always;background:linear-gradient(135deg,#bd0018 0%,#8d0018 42%,#003366 100%)}
   .story-sheet::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,25,.03) 42%,rgba(0,0,25,.52) 100%)}
-  .sheet-photo{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
+  .sheet-photo{position:absolute;z-index:-2;inset:0;width:100%;height:100%}.crop-photo{background-repeat:no-repeat;overflow:hidden}
   .story-sheet:last-child{break-after:auto;page-break-after:auto}
   .a3-header{position:relative;z-index:1;height:auto;aspect-ratio:1587/160;flex:none;display:flex;align-items:center;gap:1.4cqw;padding:2cqh 4cqw 1cqh;background:rgba(0,51,102,.72);color:#fff}
   .a3-header-art{display:block;width:100%;height:100%;object-fit:fill}
+  .header-scope{position:absolute;z-index:2;top:1cqh;right:2cqw;padding:.45cqh 1cqw;background:rgba(0,51,102,.86);color:#fff;font-size:1.15cqh;font-weight:800;letter-spacing:.04em}
   .header-event{position:absolute;left:15cqw;right:13cqw;bottom:.4cqh;color:#fff;font-size:1.15cqh;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
   .logo{height:7cqh;width:auto;max-width:10cqw;object-fit:contain}.logo-text{font-size:3cqh;color:#fff}
   .header-copy{flex:1;min-width:0}.school{font-size:2.5cqh;font-weight:800;line-height:1.1}.kicker{color:#ff4055;letter-spacing:.08em;font-size:1.45cqh;font-weight:800;margin-top:.35cqh}.event{font-size:1.5cqh;line-height:1.05;font-weight:900;margin:.25cqh 0 0;overflow-wrap:anywhere}
@@ -567,7 +580,7 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   .story-grid[data-count="1"]{grid-template-columns:1fr}
   .story-result{display:flex;gap:1.3cqw;align-items:center;min-width:0;min-height:0;padding:1.2cqh;background:rgba(255,255,255,.22);border-top:.35cqh solid #003366;overflow:hidden}
   .story-result.team{border-top-color:#c9951d}
-  .result-photo,.photo-fallback{width:9cqh;height:9cqh;flex:none;object-fit:cover}
+  .result-photo,.photo-fallback{width:9cqh;height:9cqh;flex:none}
   .photo-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7cqh;background:linear-gradient(135deg,#e8eef4,#fff);color:#003366;font-size:1.5cqh;font-weight:800;text-align:center}
   .photo-fallback strong{font-size:3.8cqh;color:#e2001a;line-height:1}
   .photo-fallback[hidden]{display:none}
@@ -578,7 +591,7 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   .story-result .context{font-size:clamp(13px,1.4cqh,18px);margin-top:7px;color:#40546a}
   .single-result .story-grid{display:block;flex:0 0 auto;margin-top:auto;margin-bottom:1cqh;padding:0;background:transparent;border:0;box-shadow:none}
   .single-result .story-result{height:auto;min-height:0;display:flex;gap:1.4cqw;padding:1.1cqh 1.4cqw;background:rgba(255,255,255,.82);border-top:0;border-left:.45cqw solid #e2001a;border-radius:.7cqh}
-  .single-result .result-photo,.single-result .photo-fallback{width:13cqh;height:13cqh;flex:none;object-fit:cover}
+  .single-result .result-photo,.single-result .photo-fallback{width:13cqh;height:13cqh;flex:none}
   .single-result .photo-fallback{background:linear-gradient(135deg,#e2001a 0%,#a90020 46%,#003366 100%);color:#fff}
   .single-result .photo-fallback strong{font-size:3.8cqh;color:rgba(255,255,255,.94)}
   .single-result .photo-fallback span{font-size:1.5cqh;color:#fff}
@@ -588,7 +601,9 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   .footer{position:relative;z-index:1;height:7%;flex:none;display:flex;align-items:center;justify-content:center;gap:1.6cqw;padding:0 4cqw;border-top:3px solid #003366;background:#F0F0F0;font-size:1.15cqh;font-weight:700;color:#333;text-align:center}
   .footer strong{color:#003366}
   @media print{html,body{width:404mm;height:auto}.story-sheet{height:281mm;aspect-ratio:auto}}
-</style></head><body>${sheets}</body></html>`;
+</style></head><body>${sheets}<script>${window.podiumCropPhotoScript()}
+document.querySelectorAll('.crop-photo').forEach(applyPodiumPhotoCrop);
+</script></body></html>`;
 }
 
 function sportsStoryInitials(name) {
@@ -731,7 +746,10 @@ function sportsStoryRenderSlzbFeed(ctx, viewModel, images, width, height) {
         ctx.beginPath();
         ctx.rect(x + 18, y + 18, photoSize, photoSize);
         ctx.clip();
-        drawCover(ctx, images[index], x + 18, y + 18, photoSize, photoSize);
+        const crop = typeof outputBildCropNormalisieren === 'function'
+          ? outputBildCropNormalisieren(result.crop)
+          : result.crop || { x: 0.5, y: 0.5, zoom: 1 };
+        drawCover(ctx, images[index], x + 18, y + 18, photoSize, photoSize, crop.x, crop.y, crop.zoom);
         ctx.restore();
       }
 
@@ -997,6 +1015,11 @@ function sportsStoryApprovedMediaViewModel(base, definition, competition, format
     .then(async story => {
       const urls = new Map();
       for (const result of story.results) {
+        for (const choice of result.mediaChoices || []) {
+          if (choice.url && !urls.has(choice.url)) {
+            urls.set(choice.url, sportsStoryEmbedApprovedImage(choice.url));
+          }
+        }
         if (result.selectedMedia?.url && !urls.has(result.selectedMedia.url)) {
           urls.set(
             result.selectedMedia.url,
@@ -1022,22 +1045,18 @@ function sportsStoryApprovedMediaViewModel(base, definition, competition, format
               ? embeddedUrls.get(participant.profileMedia) || null
               : null
           }));
-          const selectedUrl = result.selectedMedia
-            ? embeddedUrls.get(result.selectedMedia.url) || null
-            : null;
-          const fallbackProfile = !result.isTeam
-            ? participants.find(participant => participant.profileMedia)
-            : null;
-          const selectedMedia = selectedUrl
-            ? { ...result.selectedMedia, url: selectedUrl }
-            : fallbackProfile
-              ? {
-                  profileId: fallbackProfile.profileId,
-                  source: 'profile',
-                  url: fallbackProfile.profileMedia
-                }
-              : null;
-          return { ...result, selectedMedia, participants };
+          const mediaChoices = (result.mediaChoices || [])
+            .map(choice => ({
+              ...choice,
+              url: embeddedUrls.get(choice.url) || null
+            }))
+            .filter(choice => choice.url);
+          const selectedMedia = mediaChoices.find(choice =>
+            choice.source === result.selectedMedia?.source &&
+            (choice.mediaId || choice.profileId || '') ===
+              (result.selectedMedia?.mediaId || result.selectedMedia?.profileId || '')
+          ) || mediaChoices[0] || null;
+          return { ...result, selectedMedia, mediaChoices, participants };
         })
       };
     });
@@ -1118,6 +1137,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       </label>
       <div id="sports-story-error" class="alert alert-danger" hidden style="margin-top:12px"></div>
       <div id="sports-story-preview" style="margin-top:16px"></div>
+      <div id="sports-story-crop-controls"></div>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-primary" id="sports-story-preview-button">Vorschau</button>
@@ -1140,6 +1160,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   const motionSelect = modal.querySelector('#sports-story-motion');
   const motionLabel = modal.querySelector('#sports-story-motion-label');
   const previewArea = modal.querySelector('#sports-story-preview');
+  const cropArea = modal.querySelector('#sports-story-crop-controls');
   const errorArea = modal.querySelector('#sports-story-error');
   const previewButton = modal.querySelector('#sports-story-preview-button');
   const createButton = modal.querySelector('#sports-story-create-button');
@@ -1148,6 +1169,60 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   let previewVersion = 0;
   let currentViewModel = null;
   let outputHtml = '';
+  const cropState = new Map();
+  const cropKey = result => {
+    const media = result.selectedMedia || {};
+    return `${result.id}|${media.source || ''}|${media.mediaId || media.profileId || media.url || ''}`;
+  };
+  const restoreCrops = story => {
+    for (const result of story.results) {
+      result.crop = outputBildCropNormalisieren(cropState.get(cropKey(result)));
+    }
+  };
+  const refreshCurrentPreview = async () => {
+    if (!currentViewModel) return;
+    const version = ++previewVersion;
+    const format = currentViewModel.format;
+    if (format === 'feed-4x5') {
+      const canvases = [...previewArea.querySelectorAll('canvas[aria-label^="Social Sports-Story-Vorschau"]')];
+      const pages = paginateStoryResults(currentViewModel, format);
+      if (canvases.length !== pages.length) return;
+      for (let index = 0; index < pages.length; index += 1) {
+        await renderSportsStoryFeed(
+          canvases[index],
+          sportsStoryPageViewModel(currentViewModel, pages[index])
+        );
+        if (version !== previewVersion) return;
+      }
+      return;
+    }
+    const logoDataUrl = typeof podiumLogoDataUrl === 'function'
+      ? await podiumLogoDataUrl()
+      : null;
+    if (version !== previewVersion) return;
+    outputHtml = format === 'print-a3-landscape'
+      ? createSportsStoryPrintHtml(currentViewModel, logoDataUrl)
+      : createSportsStoryScreenHtml(currentViewModel, logoDataUrl);
+    const frame = podiumOutputFrame(
+      outputHtml,
+      format === 'print-a3-landscape' ? 'Vorschau Sports Story A3 quer' : 'Sports Story Ausgabevorschau',
+      format
+    );
+    frame.addEventListener('load', () => {
+      if (version === previewVersion) {
+        createButton.disabled = sportsStoryFrameHasOverflow(frame, format);
+      }
+    }, { once: true });
+    previewArea.replaceChildren(frame);
+  };
+  const renderCropControls = async () => {
+    if (typeof outputBildCropControls !== 'function' || !currentViewModel) return;
+    await outputBildCropControls(cropArea, currentViewModel.results, (result, crop, options = {}) => {
+      if (options.mediaChanged) result.crop = outputBildCropNormalisieren();
+      cropState.set(cropKey(result), result.crop);
+      refreshCurrentPreview();
+    });
+  };
 
   const invalidatePreview = () => {
     previewVersion += 1;
@@ -1257,6 +1332,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         base, definition, competition, format
       );
       if (version !== previewVersion) return;
+      restoreCrops(currentViewModel);
       previewArea.replaceChildren();
       if (format === 'feed-4x5') {
         const pages = paginateStoryResults(currentViewModel, format);
@@ -1285,6 +1361,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         }
         createButton.textContent = pages.length > 1 ? 'Alle PNGs als ZIP herunterladen' : 'PNG herunterladen';
         createButton.disabled = false;
+        await renderCropControls();
       } else {
         const logoDataUrl = typeof podiumLogoDataUrl === 'function'
           ? await podiumLogoDataUrl()
@@ -1317,6 +1394,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             ? 'Drucken / PDF'
             : 'Standalone herunterladen';
           createButton.disabled = false;
+          renderCropControls();
         }, { once: true });
         previewArea.append(frame);
       }

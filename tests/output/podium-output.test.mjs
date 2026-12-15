@@ -6,6 +6,10 @@ const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
 require('./../../slzb-v3/features/events/competition-result-view-model.js');
 const {
+  outputBildCropGeometrie,
+  outputBildCropNormalisieren
+} = require('../../slzb-v3/features/media/image-crop.js');
+const {
   PODIUM_FORMATS,
   createPodiumOutputViewModel,
   createPodiumPrintHtml,
@@ -123,6 +127,54 @@ function makeCanvas() {
   };
 }
 
+test('shared crop math clamps zoom and offsets and preserves positioning for HTML and A3 output', () => {
+  assert.deepEqual(outputBildCropNormalisieren({
+    x: 1.5,
+    y: -0.2,
+    zoom: 4
+  }), { x: 1, y: 0, zoom: 3 });
+  assert.deepEqual(outputBildCropNormalisieren({}), {
+    x: 0.5,
+    y: 0.5,
+    zoom: 1
+  });
+
+  const geometry = outputBildCropGeometrie(
+    { width: 1600, height: 900 },
+    800,
+    800,
+    { x: 0.8, y: 0.2, zoom: 1.5 }
+  );
+  assert.equal(geometry.x, 0.8);
+  assert.equal(geometry.y, 0.2);
+  assert.ok(Math.abs(geometry.width - 1600 * (800 / 900) * 1.5) < 0.001);
+  assert.equal(geometry.height, 1200);
+
+  const viewModel = createPodiumOutputViewModel(
+    definition('screen-16x9'),
+    results,
+    competition,
+    {
+      approvedProfileMediaById: {
+        'profile-1': 'data:image/png;base64,UE5H'
+      }
+    }
+  );
+  viewModel.results[0].crop = { x: 0.8, y: 0.2, zoom: 1.5 };
+  const standalone = createPodiumScreenHtml(viewModel);
+  const embeddedData = standalone.match(
+    /<script type="application\/json" id="podium-data">([\s\S]*?)<\/script>/
+  )?.[1];
+  assert.ok(embeddedData);
+  assert.deepEqual(JSON.parse(embeddedData).results[0].crop, {
+    x: 0.8,
+    y: 0.2,
+    zoom: 1.5
+  });
+  const print = createPodiumPrintHtml({ ...viewModel, format: 'print-a3-landscape' });
+  assert.match(print, /data-crop-x="0\.8" data-crop-y="0\.2" data-crop-zoom="1\.5"/);
+});
+
 test('all output formats share the same canonical podium and declared dimensions', () => {
   const expected = {
     'screen-split': [960, 1080],
@@ -177,7 +229,8 @@ test('A3 podium uses full-bleed approved photography with an SLZB overlay fallba
     }
   );
   const withPhoto = createPodiumPrintHtml(vm);
-  assert.match(withPhoto, /class="poster-backdrop" src="data:image\/png;base64,UE5H"/);
+  assert.match(withPhoto, /class="poster-backdrop crop-photo"[^>]+data-crop-src="data:image\/png;base64,UE5H"/);
+  assert.match(withPhoto, /Ausgewählte Ergebnisse/);
   assert.match(withPhoto, /<header>/);
   assert.match(withPhoto, /background:rgba\(0,51,102,\.72\)/);
   assert.match(withPhoto, /rgba\(255,255,255,\.77\)/);

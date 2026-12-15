@@ -513,7 +513,7 @@ test('A3 full-bleed pages retain approved photos, branding and result details ac
   assert.equal((html.match(/<main class="story-sheet/g) || []).length, 2);
   assert.equal((html.match(/class="a3-header"/g) || []).length, 2);
   assert.equal((html.match(/class="footer"/g) || []).length, 2);
-  assert.match(html, /class="sheet-photo" src="data:image\/png;base64,UE5H"/);
+  assert.match(html, /class="sheet-photo crop-photo"[^>]+data-crop-src="data:image\/png;base64,UE5H"/);
   for (const row of rows) assert.ok(html.includes(row.participants[0].profile.name));
   assert.match(html, /#SLZBerlin/);
   assert.match(html, /rgba\(255,255,255,\.78\)/);

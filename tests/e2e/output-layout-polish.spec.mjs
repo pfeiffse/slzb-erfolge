@@ -10,6 +10,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await page.goto("/tests/e2e/blank.html");
   for (const script of [
     "slzb-v3/poster.js",
+    "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/events/competition-result-view-model.js",
     "slzb-v3/features/output/a3-print-renderer.js",
     "slzb-v3/features/output/a3-layout-renderers.js",
@@ -223,7 +224,8 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await expect(page.locator(".sheet-photo")).toHaveCount(0);
   await expect(page.locator(".a3-header")).toBeVisible();
   await expect(page.locator(".a3-header-art")).toHaveCount(1);
-  await expect(page.locator(".footer")).toContainText("Berliner Meisterschaft");
+  await expect(page.locator(".footer")).toContainText("Schul- und Leistungssportzentrum Berlin");
+  await expect(page.locator(".footer")).toContainText("#SLZBerlin");
   await page.screenshot({ path: testInfo.outputPath("a3-landscape-no-photo.png") });
 
   const multiResultHtml = await makeA3(rows.slice(0, 3), { "profile-1": assets.photo });
@@ -339,8 +341,8 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     await transitionPage.close();
   };
   const fastStoryHtml = html => html
-    .replace(/dataset\.duration='(?:1800|3600|5000)'/g, "dataset.duration='900'")
-    .replace("scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900)", "scene.dataset.duration='900'");
+    .replace(/dataset\.duration='(?:1800|3600|5000)'/g, "dataset.duration='1800'")
+    .replace("scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900)", "scene.dataset.duration='1800'");
   let reducedMotionHtml;
   for (const format of ["screen-split", "screen-16x9", "reel-9x16"]) {
     const story = await createViewModel(
@@ -375,10 +377,10 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   }
 
   const fastPodiumHtml = html => html
-    .replaceAll("dataset.duration='2000'", "dataset.duration='900'")
-    .replaceAll("scene.dataset.duration=String(result.placement===1?4000:3000)", "scene.dataset.duration='900'")
-    .replaceAll("finish.dataset.duration='6000'", "finish.dataset.duration='900'")
-    .replaceAll("finish.dataset.duration='4000'", "finish.dataset.duration='900'");
+    .replaceAll("dataset.duration='2000'", "dataset.duration='1800'")
+    .replaceAll("scene.dataset.duration=String(result.placement===1?4000:3000)", "scene.dataset.duration='1800'")
+    .replaceAll("finish.dataset.duration='6000'", "finish.dataset.duration='1800'")
+    .replaceAll("finish.dataset.duration='4000'", "finish.dataset.duration='1800'");
   const podiumRows = rows.slice(0, 3).map(row => ({ ...row, discipline: "100 m" }));
   const podiumModel = await page.evaluate(({ selectedRows, competition, photo }) =>
     window.createPodiumOutputViewModel({

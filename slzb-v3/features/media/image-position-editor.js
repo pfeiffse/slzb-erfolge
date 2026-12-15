@@ -196,3 +196,172 @@ function aktualisiereBildOffset() {
   // Live-Vorschau im Editor aktualisieren (leichtgewichtig, kein volles Poster)
   _bildVorschauAktualisieren();
 }
+
+async function outputBildCropAnwenden(element, url, crop = {}) {
+  if (!element || !url || typeof podiumCropBerechnen !== 'function') return;
+  const image = typeof ladeBild === 'function' ? await ladeBild(url) : null;
+  if (!image) return;
+  const position = outputBildCropNormalisieren(crop);
+  const update = () => {
+    if (!element.clientWidth || !element.clientHeight) return;
+    const geometry = podiumCropBerechnen(
+      image,
+      element.clientWidth,
+      element.clientHeight,
+      position
+    );
+    const safeUrl = String(url).replace(/["\\\n\r]/g, '\\$&');
+    element.style.backgroundImage = `url("${safeUrl}")`;
+    element.style.backgroundSize = `${geometry.width}px ${geometry.height}px`;
+    element.style.backgroundPosition = `${geometry.x * 100}% ${geometry.y * 100}%`;
+  };
+  update();
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(update).observe(element);
+  }
+}
+
+async function outputBildCropControls(container, results, onChange) {
+  if (!container) return;
+  container.replaceChildren();
+  const photoResults = (results || []).filter(result =>
+    result?.mediaChoices?.length || result?.selectedMedia?.url
+  );
+  if (!photoResults.length) return;
+
+  const section = document.createElement('section');
+  section.className = 'card';
+  section.style.cssText = 'margin-top:14px;padding:14px';
+  const title = document.createElement('h3');
+  title.textContent = 'Bildausschnitt anpassen';
+  section.append(title);
+
+  for (const result of photoResults) {
+    const fieldset = document.createElement('fieldset');
+    fieldset.style.cssText = 'border:1px solid #d5dbe2;border-radius:8px;margin:10px 0;padding:10px';
+    const legend = document.createElement('legend');
+    legend.textContent = result.participants?.map(person => person.name).filter(Boolean).join(', ') ||
+      `Ergebnis ${result.placement || ''}`.trim();
+    fieldset.append(legend);
+
+    if (result.mediaChoices?.length) {
+      const sourceLabel = document.createElement('label');
+      sourceLabel.style.cssText = 'display:block;margin:8px 0;font-weight:600';
+      sourceLabel.textContent = 'Fotoauswahl';
+      const sourceSelect = document.createElement('select');
+      sourceSelect.style.cssText = 'display:block;width:100%;margin-top:5px';
+      const automatic = document.createElement('option');
+      automatic.value = 'auto';
+      automatic.textContent = 'Automatisch ausgewähltes Foto';
+      sourceSelect.append(automatic);
+      for (const choice of result.mediaChoices) {
+        const option = document.createElement('option');
+        option.value = choice.source;
+        option.textContent = choice.source === 'event-result'
+          ? 'Freigegebenes Foto zu diesem Ergebnis'
+          : 'Freigegebenes Profilfoto';
+        sourceSelect.append(option);
+      }
+      const withoutPhoto = document.createElement('option');
+      withoutPhoto.value = 'none';
+      withoutPhoto.textContent = 'Ohne Foto';
+      sourceSelect.append(withoutPhoto);
+      sourceSelect.value = result.mediaSelection || 'auto';
+      sourceSelect.addEventListener('change', () => {
+        result.mediaSelection = sourceSelect.value;
+        result.selectedMedia = sourceSelect.value === 'auto'
+          ? result.mediaChoices[0] || null
+          : result.mediaChoices.find(choice => choice.source === sourceSelect.value) || null;
+        result.crop = outputBildCropNormalisieren();
+        onChange?.(result, result.crop, { mediaChanged: true });
+        outputBildCropControls(container, results, onChange);
+      });
+      sourceLabel.append(sourceSelect);
+      fieldset.append(sourceLabel);
+    }
+
+    if (!result.selectedMedia?.url) {
+      fieldset.append(document.createTextNode('Für dieses Ergebnis ist kein freigegebenes Foto ausgewählt.'));
+      section.append(fieldset);
+      continue;
+    }
+    const crop = outputBildCropNormalisieren(result.crop);
+    result.crop = crop;
+    const canvas = document.createElement('canvas');
+    canvas.width = 240;
+    canvas.height = 140;
+    canvas.style.cssText = 'display:block;width:min(100%,360px);height:auto;margin:0 auto 10px;background:#1b1c1f';
+    fieldset.append(canvas);
+
+    const draw = async () => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || typeof ladeBild !== 'function' || typeof drawCover !== 'function') return;
+      const image = await ladeBild(result.selectedMedia.url);
+      if (!image) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawCover(ctx, image, 0, 0, canvas.width, canvas.height, result.crop.x, result.crop.y, result.crop.zoom);
+    };
+    draw();
+
+    for (const [key, labelText, min, max, step] of [
+      ['zoom', 'Zoom', 30, 300, 5],
+      ['x', 'Horizontal', 0, 100, 1],
+      ['y', 'Vertikal', 0, 100, 1]
+    ]) {
+      const label = document.createElement('label');
+      label.style.cssText = 'display:block;margin:8px 0;font-weight:600';
+      const text = document.createElement('span');
+      text.textContent = `${labelText}: ${key === 'zoom' ? Math.round(crop.zoom * 100) : Math.round(crop[key] * 100)}%`;
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(Math.round((key === 'zoom' ? crop.zoom : crop[key]) * 100));
+      input.style.cssText = 'display:block;width:100%';
+      input.setAttribute('aria-label', `${labelText} für ${legend.textContent}`);
+      input.addEventListener('input', () => {
+        const value = Number(input.value) / 100;
+        result.crop = outputBildCropNormalisieren({
+          ...result.crop,
+          [key]: value
+        });
+        text.textContent = `${labelText}: ${key === 'zoom' ? Math.round(result.crop.zoom * 100) : Math.round(result.crop[key] * 100)}%`;
+        draw();
+        onChange?.(result, result.crop);
+      });
+      label.append(text, input);
+      fieldset.append(label);
+    }
+
+    const presets = document.createElement('div');
+    presets.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+    for (const [label, preset] of [
+      ['Zurücksetzen', { x: 0.5, y: 0.5, zoom: 1 }],
+      ['Gesicht oben', { x: 0.5, y: 0.2, zoom: 1 }],
+      ['Oberes Drittel', { x: 0.5, y: 0.35, zoom: 1 }],
+      ['Zoom Mitte', { x: 0.5, y: 0.5, zoom: 1.5 }],
+      ['Gesicht nah', { x: 0.5, y: 0.25, zoom: 1.75 }]
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-ghost btn-sm';
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        result.crop = outputBildCropNormalisieren(preset);
+        fieldset.querySelectorAll('input[type="range"]').forEach((input, index) => {
+          const key = ['zoom', 'x', 'y'][index];
+          input.value = String(Math.round((key === 'zoom' ? result.crop.zoom : result.crop[key]) * 100));
+          input.previousElementSibling.textContent =
+            `${['Zoom', 'Horizontal', 'Vertikal'][index]}: ${Math.round((key === 'zoom' ? result.crop.zoom : result.crop[key]) * 100)}%`;
+        });
+        draw();
+        onChange?.(result, result.crop);
+      });
+      presets.append(button);
+    }
+    fieldset.append(presets);
+    section.append(fieldset);
+  }
+  container.append(section);
+}
