@@ -953,6 +953,7 @@ test("sports-story formats render representative previews and standalone exports
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/vendor/jszip.min.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
   await page.evaluate(() => {
     const participants = (ids, names, roles = []) => ids.map((id, index) => ({
@@ -960,7 +961,13 @@ test("sports-story formats render representative previews and standalone exports
       participant_role: roles[index] || "athlete",
       position: index + 1,
       is_reserve: roles[index] === "Reserve",
-      profile: { id, name: names[index], bild_url: null }
+      profile: {
+        id,
+        name: names[index],
+        bild_url: id === "p1"
+          ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+          : null
+      }
     }));
     const rows = [
       {
@@ -996,6 +1003,21 @@ test("sports-story formats render representative previews and standalone exports
         )
       }
     ];
+    for (let index = 5; index <= 10; index += 1) {
+      rows.push({
+        id: `story-r${index}`,
+        competition_id: "story-event",
+        athlete_profile_id: "p1",
+        result_type: "individual",
+        discipline: `${100 + index} m`,
+        round: "Finale",
+        placement: index,
+        result_text: `${12 + index},00 s`,
+        status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: participants(["p1"], ["Alex Strongfield"])
+      });
+    }
     const competition = {
       id: "story-event",
       name: "Berliner Nachwuchsmeisterschaften",
@@ -1021,7 +1043,11 @@ test("sports-story formats render representative previews and standalone exports
   const result = id => page.locator(`#sports-story-results input[value="${id}"]`);
   const preview = async (formatValue, motionOff = false) => {
     await format.selectOption(formatValue);
-    if (motionOff) await page.locator("#sports-story-motion").uncheck();
+    const motion = page.locator("#sports-story-motion");
+    if (await motion.isVisible()) {
+      if (motionOff) await motion.uncheck();
+      else await motion.check();
+    }
     await page.locator("#sports-story-preview-button").click();
     await expect(page.locator("#sports-story-create-button")).toBeEnabled();
   };
@@ -1041,7 +1067,7 @@ test("sports-story formats render representative previews and standalone exports
   await type.selectOption("single-result");
   await result("story-r1").check();
   await preview("feed-4x5");
-  await page.getByLabel("Social Sports-Story-Vorschau").screenshot({
+  await page.getByLabel("Social Sports-Story-Vorschau").first().screenshot({
     path: testInfo.outputPath("single-social.png")
   });
 
@@ -1049,12 +1075,34 @@ test("sports-story formats render representative previews and standalone exports
   await page.locator("#sports-story-profile").selectOption("p1");
   await result("story-r1").check();
   await result("story-r2").check();
-  await preview("reel-9x16", true);
+  for (const id of ["story-r5", "story-r6", "story-r7", "story-r8"]) {
+    await result(id).check();
+  }
+  await preview("reel-9x16", false);
   const reel = await screenshotFrame("Vorschau Sports Story Reel / Story", "athlete-reel.png");
-  const reelText = await reel.evaluate(frame => frame.contentDocument.body.innerText.toLocaleLowerCase("de"));
+  const reelText = await reel.evaluate(frame => frame.contentDocument.body.textContent.toLocaleLowerCase("de"));
   expect(reelText).toContain("ausgewählte ergebnisse");
   expect(reelText).toContain("12,34 s");
-  expect(reelText).toContain("25,67 s");
+  expect(reelText).toContain("17,00 s");
+  const reelPages = await reel.evaluate(frame => [...frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-']")]
+    .map(scene => ({
+      page: scene.dataset.page,
+      count: scene.querySelectorAll(".story-result").length,
+      duration: Number(scene.dataset.duration)
+    })));
+  expect(reelPages).toEqual([
+    { page: "1", count: 3, duration: 5400 },
+    { page: "2", count: 3, duration: 5400 }
+  ]);
+  expect(await reel.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase='outro']").length
+  )).toBe(1);
+  await expect.poll(() => reel.evaluate(frame =>
+    frame.contentDocument.querySelector(".scene.active")?.dataset.phase
+  )).toBe("results-page-1");
+  await expect.poll(() => reel.evaluate(frame =>
+    frame.contentDocument.querySelector(".scene.active")?.dataset.phase
+  ), { timeout: 9000 }).toBe("results-page-2");
   const reelDownload = page.waitForEvent("download");
   await page.locator("#sports-story-create-button").click();
   const standaloneReel = await reelDownload;
@@ -1063,12 +1111,17 @@ test("sports-story formats render representative previews and standalone exports
   );
   const standaloneHtml = await readFile(await standaloneReel.path(), "utf8");
   expect(standaloneHtml).not.toMatch(/https?:\/\/|slzb-v3\//);
+  expect(standaloneHtml).toContain("data:image/png;base64,");
   const standalonePage = await page.context().newPage();
   await standalonePage.route("**/*", route => route.abort());
   await standalonePage.emulateMedia({ reducedMotion: "reduce" });
   await standalonePage.setContent(standaloneHtml);
-  await expect(standalonePage.locator('.scene[data-phase="selection"]')).toHaveClass(/active/);
+  await expect(standalonePage.locator('.scene[data-phase="results-page-1"]')).toHaveClass(/active/);
   await expect(standalonePage.locator(".scene.active")).toContainText("Alex Strongfield");
+  await expect(standalonePage.locator(".scene.active .static-page-controls")).toBeVisible();
+  await expect.poll(() => standalonePage.locator(".scene.active img").evaluateAll(images =>
+    images.filter(image => image.complete && image.naturalWidth > 0).length
+  )).toBeGreaterThan(0);
   await standalonePage.close();
 
   await preview("print-a3-landscape");
@@ -1077,24 +1130,82 @@ test("sports-story formats render representative previews and standalone exports
     .toLocaleLowerCase("de")).toContain("ausgewählte ergebnisse");
 
   await type.selectOption("selected-event-results");
-  await result("story-r1").check();
-  await result("story-r3").check();
-  await result("story-r4").check();
+  for (let index = 1; index <= 10; index += 1) {
+    await result(`story-r${index}`).check();
+  }
+  await preview("screen-split", true);
+  const splitPages = page.getByTitle("Vorschau Sports Story Monitor Split");
+  await expect(splitPages).toBeVisible();
+  expect(await splitPages.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-']").length
+  )).toBe(5);
+  expect(await splitPages.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-'] .story-result").length
+  )).toBe(10);
+  await splitPages.evaluate(frame =>
+    frame.contentDocument.querySelector(".scene.active [data-page-action='next']").click()
+  );
+  expect(await splitPages.evaluate(frame =>
+    frame.contentDocument.querySelector(".scene.active").dataset.page
+  )).toBe("2");
+
   await preview("screen-16x9", true);
   const full = await screenshotFrame("Vorschau Sports Story Monitor Full", "event-full.png");
-  const fullText = await full.evaluate(frame => frame.contentDocument.body.innerText.toLocaleLowerCase("de"));
+  const fullText = await full.evaluate(frame => frame.contentDocument.body.textContent.toLocaleLowerCase("de"));
   expect(fullText).toContain("ausgewählte slzb-ergebnisse");
   expect(fullText).toContain("team / staffel");
+  expect(await full.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-']").length
+  )).toBe(5);
+  expect(await full.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-'] .story-result").length
+  )).toBe(10);
+  expect(await full.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".scene[data-phase^='results-page-'] .member-fallback").length
+  )).toBeGreaterThan(0);
+  expect(await full.evaluate(frame =>
+    frame.contentDocument.querySelectorAll(".story-result[data-team='true'] img").length
+  )).toBe(0);
 
   await preview("feed-4x5");
-  await page.getByLabel("Social Sports-Story-Vorschau").screenshot({
+  await expect(page.locator("#sports-story-preview canvas")).toHaveCount(4);
+  await page.getByLabel("Social Sports-Story-Vorschau").first().screenshot({
     path: testInfo.outputPath("event-social.png")
   });
   const download = page.waitForEvent("download");
   await page.locator("#sports-story-create-button").click();
   const standalone = await download;
-  expect(standalone.suggestedFilename()).toBe(
-    "slzb-sports-story-selected-event-results.png"
-  );
+  expect(standalone.suggestedFilename()).toBe("slzb-sports-story-selected-event-results.zip");
+  const archiveBytes = await readFile(await standalone.path());
+  const archiveEntries = await page.evaluate(async bytes => {
+    const archive = await window.JSZip.loadAsync(new Uint8Array(bytes));
+    const names = Object.keys(archive.files).sort();
+    const signatures = await Promise.all(names.map(async name =>
+      (await archive.file(name).async("base64")).slice(0, 12)
+    ));
+    return { names, signatures };
+  }, [...archiveBytes]);
+  expect(archiveEntries.names).toEqual([
+    "slzb-ergebnisse-01.png",
+    "slzb-ergebnisse-02.png",
+    "slzb-ergebnisse-03.png",
+    "slzb-ergebnisse-04.png"
+  ]);
+  expect(archiveEntries.signatures).toEqual(Array(4).fill("iVBORw0KGgoA"));
+
+  await preview("print-a3-landscape");
+  const multiPagePrint = page.getByTitle("Vorschau Sports Story A3 quer");
+  await expect(multiPagePrint).toBeVisible();
+  await expect(page.locator("#sports-story-create-button")).toBeEnabled();
+  const printPages = await multiPagePrint.evaluate(frame => ({
+    sheets: frame.contentDocument.querySelectorAll(".story-sheet").length,
+    results: frame.contentDocument.querySelectorAll(".story-sheet .story-result").length,
+    footers: [...frame.contentDocument.querySelectorAll(".story-sheet .footer")]
+      .map(footer => footer.textContent)
+  }));
+  expect(printPages.sheets).toBe(2);
+  expect(printPages.results).toBe(10);
+  expect(printPages.footers[0]).toContain("Seite 1 von 2");
+  expect(printPages.footers[1]).toContain("Seite 2 von 2");
   expect(errors).toEqual([]);
 });

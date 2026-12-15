@@ -12,6 +12,7 @@ const {
   createSportsStoryViewModel,
   createSportsStoryScreenHtml,
   createSportsStoryPrintHtml,
+  paginateStoryResults,
   sportsStoryApprovedMediaViewModel
 } = require('../../slzb-v3/features/output/sports-story-output.js');
 
@@ -300,30 +301,109 @@ test('only explicitly approved profile media enters the story model', async () =
   }
 });
 
-test('too many selected results block the format without dropping any facts', () => {
-  const rows = Array.from({ length: 4 }, (_, index) =>
+test('approved photos stay attached to profile IDs when different people share a name', async () => {
+  const original = globalThis.podiumApprovedProfileMedia;
+  globalThis.podiumApprovedProfileMedia = async () => ({
+    p1: 'data:image/png;base64,UE5H',
+    p2: 'data:image/png;base64,UE5HMg=='
+  });
+  const rows = [
+    result('same-name-1', { profileId: 'p1', name: 'Alex Same' }),
+    result('same-name-2', {
+      profileId: 'p2',
+      name: 'Alex Same',
+      discipline: '200 m'
+    })
+  ];
+  const event = { ...competition, results: rows };
+  const config = definition('selected-event-results', rows.map(row => row.id), {
+    format: 'screen-16x9'
+  });
+  try {
+    const story = await sportsStoryApprovedMediaViewModel(
+      createSportsStoryViewModel(config, rows, event),
+      config,
+      event,
+      config.format
+    );
+    assert.deepEqual(story.results.map(item => item.participants[0].profileMedia), [
+      'data:image/png;base64,UE5H',
+      'data:image/png;base64,UE5HMg=='
+    ]);
+  } finally {
+    if (original === undefined) delete globalThis.podiumApprovedProfileMedia;
+    else globalThis.podiumApprovedProfileMedia = original;
+  }
+});
+
+test('pagination is deterministic and preserves every result exactly once and in order', () => {
+  for (const count of [1, 3, 4, 6, 10]) {
+    const results = Array.from({ length: count }, (_, index) => ({
+      id: `page-${count}-${index + 1}`,
+      ordinal: index + 1
+    }));
+    for (const [format, dimensions] of Object.entries(SPORTS_STORY_FORMATS)) {
+      const story = {
+        format,
+        resultIds: results.map(item => item.id),
+        results
+      };
+      const pages = paginateStoryResults(story);
+      const flattened = pages.flatMap(page => page.results.map(item => item.id));
+      assert.deepEqual(flattened, story.resultIds, `${format}: ${count} results`);
+      assert.equal(new Set(flattened).size, count);
+      assert.ok(pages.every(page =>
+        page.results.length > 0 && page.results.length <= dimensions.capacity
+      ));
+      assert.deepEqual(pages.map(page => [page.index, page.total]), pages.map((_, index) => [
+        index + 1,
+        Math.ceil(count / dimensions.capacity)
+      ]));
+    }
+  }
+});
+
+test('pagination rejects empty, duplicate or inconsistent result IDs and leaves single stories intact', () => {
+  assert.throws(() => paginateStoryResults({ format: 'feed-4x5', results: [] }), /Ergebnisse benötigt/);
+  assert.throws(() => paginateStoryResults({
+    format: 'feed-4x5',
+    results: [{ id: 'same' }, { id: 'same' }]
+  }), /fehlende oder doppelte Ergebnis-IDs/);
+  assert.throws(() => paginateStoryResults({
+    format: 'feed-4x5',
+    resultIds: ['other'],
+    results: [{ id: 'result' }]
+  }), /stimmen nicht/);
+
+  const single = createSportsStoryViewModel(
+    definition('single-result', ['r1'], { format: 'feed-4x5' }),
+    eventResults,
+    competition
+  );
+  assert.deepEqual(paginateStoryResults(single).map(page => page.resultIds), [['r1']]);
+});
+
+test('more than three selected results are accepted and A3 output creates complete pages', () => {
+  const rows = Array.from({ length: 10 }, (_, index) =>
     result(`overflow-${index}`, {
-      profileId: `p${index}`,
+      profileId: 'p1',
       name: `Athlete ${index}`,
       discipline: `${100 + index} m`
     })
   );
-  assert.throws(
-    () => createSportsStoryViewModel(
-      definition('selected-event-results', rows.map(row => row.id), { format: 'feed-4x5' }),
-      rows,
-      competition
-    ),
-    /höchstens 3 Ergebnisse vollständig/
-  );
-  const allowed = createSportsStoryViewModel(
-    definition('selected-event-results', rows.slice(0, 4).map(row => row.id), {
-      format: 'screen-16x9'
+  const story = createSportsStoryViewModel(
+    definition('athlete-selected-results', rows.map(row => row.id), {
+      profileId: 'p1',
+      format: 'print-a3-landscape'
     }),
     rows,
     competition
   );
-  assert.equal(allowed.results.length, 4);
+  assert.equal(story.results.length, 10);
+  const html = createSportsStoryPrintHtml(story);
+  assert.equal((html.match(/class="story-sheet"/g) || []).length, 2);
+  assert.equal((html.match(/Seite [12] von 2/g) || []).length, 2);
+  for (const row of rows) assert.ok(html.includes(`Athlete ${rows.indexOf(row)}`));
 });
 
 test('sports stories share all five PODIUM format dimensions and reduced-motion behavior', () => {
