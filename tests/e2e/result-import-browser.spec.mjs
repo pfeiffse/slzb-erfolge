@@ -100,7 +100,7 @@ async function openImportDialog(page) {
               items: args.p_items.map(item => ({
                 row_number: item.row_number,
                 source_external_id: item.source_external_id,
-                result_id: `synthetic-${item.row_number}`,
+                result_id: `00000000-0000-4000-8000-${String(item.row_number).padStart(12, "0")}`,
                 status: args.p_dry_run ? "new" : "inserted",
                 message: "synthetic preview"
               }))
@@ -155,6 +155,140 @@ test("server preview blocks an unauthenticated user before the import RPC", asyn
   await page.getByRole("button", { name: "Vorschau für 1 gültige Zeilen prüfen" }).click();
   await expect(page.getByText("Anmeldung erforderlich. Bitte anmelden und erneut prüfen.")).toBeVisible();
   expect(await page.evaluate(() => window.resultImportRpcCalls)).toEqual([]);
+});
+
+test("photo action appears only after a saved result returns a canonical result ID", async ({ page }) => {
+  await openImportDialog(page);
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    window.mediaActions = [];
+    window.broadcastResultMediaOeffnenFuerResult = resultId => {
+      window.mediaActions.push(resultId);
+    };
+  });
+  await pasteTable(
+    page,
+    "Family\tResult Type\tDiscipline\tDate\tPlacement\n" +
+      "ranking\tsummary\tSynthetic Event\t2026-12-05\t1"
+  );
+
+  await page.getByRole("button", { name: "Vorschau für 1 gültige Zeilen prüfen" }).click();
+  await expect(page.getByText(/Vorschau abgeschlossen/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "📷 Foto hinzufügen" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "1 bestätigte Ergebnisse importieren" }).click();
+  const photoAction = page.getByRole("button", { name: "📷 Foto hinzufügen" });
+  await expect(photoAction).toBeVisible();
+  await photoAction.click();
+  expect(await page.evaluate(() => window.mediaActions)).toEqual([
+    "00000000-0000-4000-8000-000000000002"
+  ]);
+});
+
+test("profile gallery follows only stable profile/result links and deduplicates storage references", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({
+    path: path.join(root, "slzb-v3/features/athletes/profiles.js")
+  });
+  const gallery = await page.evaluate(async () => {
+    const profileId = "00000000-0000-4000-8000-000000000001";
+    const resultOne = "00000000-0000-4000-8000-000000000101";
+    const resultTwo = "00000000-0000-4000-8000-000000000102";
+    const filters = [];
+    const individual = {
+      id: resultOne,
+      competition_id: "synthetic-event",
+      event_date: "2026-12-05",
+      discipline: "100 m",
+      result_type: "individual",
+      competitions: { name: "Synthetic Meet" }
+    };
+    const team = {
+      id: resultTwo,
+      competition_id: "synthetic-event",
+      event_date: "2026-12-06",
+      discipline: "4 × 100 m",
+      result_type: "relay",
+      competitions: { name: "Synthetic Relay Meet" }
+    };
+    const media = [
+      { id: "media-one", result_id: resultOne, storage_bucket: "achievement-media", storage_path: "synthetic/one.webp", media_type: "image", caption: "Individual action" },
+      { id: "media-one-duplicate", result_id: resultOne, storage_bucket: "achievement-media", storage_path: "synthetic/one.webp", media_type: "image", caption: "Duplicate reference" },
+      { id: "media-team", result_id: resultTwo, storage_bucket: "achievement-media", storage_path: "synthetic/team.webp", media_type: "image", caption: "Relay action" }
+    ];
+    const rowsFor = table => ({
+      select() { return this; },
+      eq(column, value) {
+        filters.push({ table, column, value });
+        this.filters.push({ column, value });
+        return this;
+      },
+      in(column, value) { this.filters.push({ column, value }); return this; },
+      order() { return this; },
+      then(resolve, reject) {
+        let data = [];
+        const byColumn = column => this.filters.find(filter => filter.column === column);
+        if (table === "competition_results") {
+          const ids = byColumn("id")?.value;
+          data = ids
+            ? [individual, team].filter(item => ids.includes(item.id))
+            : [individual];
+        } else if (table === "competition_result_participants") {
+          data = byColumn("athlete_profile_id")
+            ? [{ result_id: resultTwo }]
+            : [
+                { result_id: resultTwo, athlete_profile_id: profileId },
+                { result_id: resultTwo, athlete_profile_id: "00000000-0000-4000-8000-000000000002" }
+              ];
+        } else if (table === "competition_result_media") {
+          const ids = byColumn("result_id")?.value || [];
+          data = media.filter(item => ids.includes(item.result_id));
+        }
+        return Promise.resolve({ data, error: null }).then(resolve, reject);
+      }
+    });
+    window.esc = value => {
+      const element = document.createElement("span");
+      element.textContent = String(value ?? "");
+      return element.innerHTML;
+    };
+    window.Backend = {
+      client: {
+        from(table) {
+          return Object.assign(rowsFor(table), { filters: [] });
+        },
+        storage: {
+          from(bucket) {
+            return {
+              async createSignedUrl(path) {
+                return { data: { signedUrl: `signed://${bucket}/${path}` }, error: null };
+              }
+            };
+          }
+        }
+      }
+    };
+    const container = document.createElement("div");
+    container.id = "synthetic-profile-gallery";
+    container.dataset.profileImage = "";
+    document.body.append(container);
+    await window.ladeUndZeigeProfilMedien(profileId, container.id);
+    return {
+      html: container.innerHTML,
+      filters
+    };
+  });
+
+  expect(gallery.filters).toEqual([
+    { table: "competition_results", column: "athlete_profile_id", value: "00000000-0000-4000-8000-000000000001" },
+    { table: "competition_result_participants", column: "athlete_profile_id", value: "00000000-0000-4000-8000-000000000001" },
+    { table: "competition_result_media", column: "media_type", value: "image" }
+  ]);
+  expect(gallery.html).toContain("<img ");
+  expect((gallery.html.match(/<img /g) || []).length).toBe(2);
+  expect(gallery.html).toContain("Synthetic Meet");
+  expect(gallery.html).toContain("Team-/Staffelfoto");
+  expect(gallery.html).toContain("Fotograf/Urheber: nicht im Ergebnismedien-Schema erfasst");
 });
 
 test("valid selected rows can be previewed while another row is invalid", async ({ page }) => {

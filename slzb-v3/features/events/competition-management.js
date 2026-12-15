@@ -823,6 +823,10 @@ function competitionResultCard(result) {
 
   const meta =
     competitionResultMeta(result);
+  const mediaCount =
+    Array.isArray(result.media)
+      ? result.media.length
+      : 0;
 
   return `
     <div
@@ -863,6 +867,19 @@ function competitionResultCard(result) {
               style="margin-top:5px">
               ${esc(participantNames)}
             </div>
+          `
+          : ''
+        }
+
+        ${result.id && typeof broadcastResultMediaOeffnenFuerResult === 'function'
+          ? `
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              style="margin-top:8px"
+              onclick="event.stopPropagation();broadcastResultMediaOeffnenFuerResult('${esc(result.id)}')">
+              📷 Foto hinzufügen${mediaCount ? ` · ${mediaCount} vorhanden` : ''}
+            </button>
           `
           : ''
         }

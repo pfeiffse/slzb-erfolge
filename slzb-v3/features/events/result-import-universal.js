@@ -1932,10 +1932,23 @@ function resultImportUniversalRowHtml(prepared, index) {
             </ul>
           ` : ''}
           ${serverStatus?.message ? `<div class="text-sm" style="color:${color}">${esc(serverStatus.message)}</div>` : ''}
+          ${previewState === 'inserted' &&
+            resultImportUniversalCanonicalResultId(serverStatus?.resultId) &&
+            typeof broadcastResultMediaOeffnenFuerResult === 'function'
+              ? `<button type="button" class="btn btn-outline btn-sm" style="margin-top:8px"
+                  onclick="broadcastResultMediaOeffnenFuerResult('${esc(serverStatus.resultId)}')">
+                  📷 Foto hinzufügen
+                </button>`
+              : ''}
         </div>
       </div>
     </article>
   `;
+}
+
+function resultImportUniversalCanonicalResultId(value) {
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+    .test(String(value || ''));
 }
 
 function resultImportUniversalRender() {
@@ -2681,6 +2694,7 @@ async function resultImportUniversalCommit() {
   if (typeof ladeCompetitionVerwaltung === 'function') {
     try {
       await ladeCompetitionVerwaltung();
+      resultImportUniversalRender();
     } catch (error) {
       console.error('[Ergebnisse nach Import neu laden]', error);
       resultImportUniversalStatus(

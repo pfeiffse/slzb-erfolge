@@ -354,6 +354,162 @@ async function ladeUndZeigeZentraleProfilErgebnisse(profilId, containerId) {
   `;
 }
 
+async function ladeZentraleProfilMedien(profilId) {
+  const [direct, participationLinks] = await Promise.all([
+    Backend.client
+      .from('competition_results')
+      .select('id,competition_id,event_date,discipline,result_type,competition_name,competitions(name)')
+      .eq('athlete_profile_id', profilId),
+    Backend.client
+      .from('competition_result_participants')
+      .select('result_id')
+      .eq('athlete_profile_id', profilId)
+  ]);
+
+  if (direct.error) {
+    throw new Error(`Einzelergebnisse konnten nicht geladen werden: ${direct.error.message}`);
+  }
+  if (participationLinks.error) {
+    throw new Error(`Ergebnisbeteiligungen konnten nicht geladen werden: ${participationLinks.error.message}`);
+  }
+
+  const resultIds = [...new Set([
+    ...(direct.data || []).map(result => result.id),
+    ...(participationLinks.data || []).map(link => link.result_id)
+  ].filter(Boolean).map(String))];
+
+  if (!resultIds.length) {
+    return { results: [], participants: [], media: [] };
+  }
+
+  const [resultsQuery, participantsQuery, mediaQuery] = await Promise.all([
+    Backend.client
+      .from('competition_results')
+      .select('id,competition_id,event_date,discipline,result_type,competition_name,competitions(name)')
+      .in('id', resultIds),
+    Backend.client
+      .from('competition_result_participants')
+      .select('result_id,athlete_profile_id')
+      .in('result_id', resultIds),
+    Backend.client
+      .from('competition_result_media')
+      .select('id,result_id,storage_bucket,storage_path,media_type,caption,alt_text,created_at')
+      .in('result_id', resultIds)
+      .eq('media_type', 'image')
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+  ]);
+
+  for (const [label, result] of [
+    ['Ergebnisse', resultsQuery],
+    ['Ergebnisbeteiligungen', participantsQuery],
+    ['Ergebnismedien', mediaQuery]
+  ]) {
+    if (result.error) {
+      throw new Error(`${label} konnten nicht geladen werden: ${result.error.message}`);
+    }
+  }
+
+  return {
+    results: resultsQuery.data || [],
+    participants: participantsQuery.data || [],
+    media: mediaQuery.data || []
+  };
+}
+
+async function ladeUndZeigeProfilMedien(profilId, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  container.innerHTML =
+    '<div class="text-sm text-muted" style="padding:12px">Fotos & Medien werden geladen …</div>';
+
+  try {
+    const { results, participants, media } =
+      await ladeZentraleProfilMedien(profilId);
+    const resultsById = new Map(results.map(result => [String(result.id), result]));
+    const participantCountByResult = new Map();
+    for (const participant of participants) {
+      const id = String(participant.result_id || '');
+      participantCountByResult.set(id, (participantCountByResult.get(id) || 0) + 1);
+    }
+
+    const seenPaths = new Set();
+    const resultImages = [];
+    for (const item of media) {
+      const bucket = item.storage_bucket || 'achievement-media';
+      const path = String(item.storage_path || '');
+      const result = resultsById.get(String(item.result_id || ''));
+      if (!path || !result) continue;
+
+      const dedupeKey = `${bucket}:${path}`;
+      if (seenPaths.has(dedupeKey)) continue;
+      seenPaths.add(dedupeKey);
+
+      const storage = Backend.client.storage?.from(bucket);
+      if (typeof storage?.createSignedUrl !== 'function') {
+        throw new Error('Geschützte Bildvorschauen sind in dieser Anwendungsversion nicht verfügbar.');
+      }
+      const { data, error } = await storage.createSignedUrl(path, 300);
+      if (error) {
+        throw new Error(`Bildvorschau konnte nicht geladen werden: ${error.message}`);
+      }
+
+      const team = ['team', 'relay', 'mixed', 'match'].includes(
+        String(result.result_type || '').toLowerCase()
+      ) || (participantCountByResult.get(String(result.id)) || 0) > 1;
+      resultImages.push({
+        ...item,
+        url: data?.signedUrl || '',
+        result,
+        team
+      });
+    }
+
+    const profileImage = container.dataset.profileImage || '';
+    const standardImage = profileImage
+      ? `<article class="card" style="padding:10px">
+          <img src="${esc(profileImage)}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px">
+          <div class="text-sm" style="margin-top:7px"><strong>Standard-Profilfoto</strong></div>
+          <div class="text-xs text-muted">Bestehendes Profilbild. Veröffentlichung separat prüfen.</div>
+        </article>`
+      : '';
+
+    const resultImagesHtml = resultImages.map(item => {
+      const result = item.result;
+      const eventName =
+        result.competitions?.name ||
+        result.competition_name ||
+        'Veranstaltung nicht hinterlegt';
+      const date = result.event_date
+        ? new Date(`${result.event_date}T00:00:00`).toLocaleDateString('de-DE')
+        : 'Datum nicht hinterlegt';
+      const discipline = result.discipline || 'Ergebnisbezug nicht hinterlegt';
+      const relationship = item.team ? 'Team-/Staffelfoto' : 'Einzelergebnisfoto';
+
+      return `<article class="card" style="padding:10px">
+        ${item.url
+          ? `<img src="${esc(item.url)}" alt="${esc(item.alt_text || '')}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px">`
+          : '<div class="text-sm text-muted">Geschützte Vorschau nicht verfügbar.</div>'}
+        <div class="text-sm" style="margin-top:7px"><strong>${esc(relationship)}</strong></div>
+        <div class="text-xs text-muted">${esc(eventName)} · ${esc(date)}</div>
+        <div class="text-xs text-muted">${esc(discipline)}</div>
+        <div class="text-xs text-muted">${esc(item.caption || 'Keine Bildunterschrift')}</div>
+        <div class="text-xs text-muted">Fotograf/Urheber: nicht im Ergebnismedien-Schema erfasst</div>
+        <div class="text-xs text-muted">Ausgabefreigabe: nicht im Ergebnismedien-Schema erfasst</div>
+      </article>`;
+    }).join('');
+
+    container.innerHTML = standardImage || resultImagesHtml
+      ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">${standardImage}${resultImagesHtml}</div>`
+      : '<div class="text-sm text-muted" style="padding:12px">Noch keine eindeutig zugeordneten Medien vorhanden.</div>';
+  } catch (error) {
+    console.error('[Profil-Medien]', error);
+    container.innerHTML =
+      `<div class="alert alert-danger">${esc(error.message || 'Profilmedien konnten nicht geladen werden.')}</div>`;
+  }
+}
+
 
 async function ladeErfolgeDesProfils(profilId, profilName) {
   try {
@@ -461,6 +617,16 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
       </div>
       <div id="ap-erfolge-liste" style="padding:8px 16px;font-size:.82rem;color:var(--slzb-text-muted)">
         ← Klicke "Laden" um Erfolge anzuzeigen
+      </div>
+    </div>` : ''}
+    ${profil?.id ? `
+    <div class="card mb-3" style="margin:0 0 12px">
+      <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
+        <h3 style="font-size:.88rem;margin:0">Fotos & Medien</h3>
+        <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeProfilMedien('${profil.id}','ap-profil-medien')">Laden</button>
+      </div>
+      <div id="ap-profil-medien" data-profile-image="${esc(profil.bild_url || '')}" style="padding:8px 16px">
+        <div class="text-sm text-muted">Medien werden nur aus eindeutigen Profil- und Ergebnisbeteiligungen geladen.</div>
       </div>
     </div>` : ''}
     <div class="modal-footer">

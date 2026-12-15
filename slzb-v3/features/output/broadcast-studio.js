@@ -1058,6 +1058,19 @@ async function broadcastResultMediaNeuLaden(
 
 
 function broadcastResultMediaAuswahl() {
+  const override =
+    window._broadcastResultMediaSelectionOverride;
+
+  if (
+    override?.result?.id &&
+    override?.competition?.id &&
+    String(override.result.competition_id || '') ===
+      String(override.competition.id) &&
+    broadcastResultMediaCanonicalId(override.result.id)
+  ) {
+    return override;
+  }
+
   const selection =
     broadcastErgebnisAuswahl();
 
@@ -1066,6 +1079,57 @@ function broadcastResultMediaAuswahl() {
   }
 
   return selection;
+}
+
+function broadcastResultMediaCanonicalId(value) {
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+    .test(String(value || ''));
+}
+
+function broadcastResultMediaDateiZulaessig(file) {
+  return ['image/jpeg', 'image/png', 'image/webp'].includes(file?.type) &&
+    Number(file?.size) <= 12 * 1024 * 1024;
+}
+
+function broadcastResultMediaOeffnenFuerResult(resultId) {
+  if (!broadcastResultMediaCanonicalId(resultId)) {
+    toast('Für den Foto-Upload wird eine gespeicherte Ergebnis-ID benötigt.', 'warning');
+    return;
+  }
+
+  const matches = [];
+  for (const competition of window._competitionsVerwaltung || []) {
+    for (const result of competition.results || []) {
+      if (
+        String(result.id) === String(resultId) &&
+        String(result.competition_id || '') === String(competition.id)
+      ) {
+        matches.push({ competition, result });
+      }
+    }
+  }
+
+  if (matches.length !== 1) {
+    toast('Das gespeicherte Ergebnis konnte nicht eindeutig geladen werden.', 'danger');
+    return;
+  }
+
+  window._broadcastResultMediaSelectionOverride = matches[0];
+  broadcastResultMediaOeffnen();
+}
+
+function broadcastResultMediaSchliessen() {
+  const openedFromResultsList =
+    Boolean(window._broadcastResultMediaSelectionOverride);
+  document.getElementById('broadcast-result-media-modal')?.remove();
+  window._broadcastResultMediaSelectionOverride = null;
+
+  if (
+    !openedFromResultsList &&
+    document.getElementById('broadcast-result-modal')
+  ) {
+    broadcastErgebnisVorschauAktualisieren();
+  }
 }
 
 
@@ -1137,13 +1201,7 @@ function broadcastResultMediaOeffnen() {
         <button
           type="button"
           class="btn btn-ghost"
-          onclick="
-            document
-              .getElementById(
-                'broadcast-result-media-modal'
-              )
-              ?.remove()
-          ">
+          onclick="broadcastResultMediaSchliessen()">
           Schließen
         </button>
       </div>
@@ -1176,9 +1234,58 @@ function broadcastResultMediaOeffnen() {
             accept="image/jpeg,image/png,image/webp"
             multiple
             onchange="
-              broadcastResultMediaHochladen(this)
+              broadcastResultMediaDateivorschau(this)
             "
             style="display:none">
+        </div>
+
+        <div
+          id="broadcast-result-media-upload-preview"
+          class="card"
+          hidden
+          style="padding:10px;margin-bottom:12px">
+          <img
+            id="broadcast-result-media-upload-preview-image"
+            alt=""
+            style="display:block;max-height:180px;max-width:100%;margin:0 auto;border-radius:6px">
+          <div
+            id="broadcast-result-media-upload-preview-name"
+            class="text-xs text-muted"
+            style="margin-top:6px;text-align:center">
+          </div>
+        </div>
+
+        <div class="form-row cols-2" style="margin-bottom:12px">
+          <label class="text-sm">
+            Bildunterschrift (optional)
+            <textarea
+              id="broadcast-result-media-upload-caption"
+              rows="2"
+              style="display:block;width:100%;margin-top:5px"
+              placeholder="Kurze Bildunterschrift"></textarea>
+          </label>
+          <label class="text-sm">
+            Alternativtext
+            <input
+              id="broadcast-result-media-upload-alt"
+              type="text"
+              style="display:block;width:100%;margin-top:5px"
+              placeholder="Bildinhalt beschreiben">
+          </label>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          style="margin-bottom:12px"
+          onclick="broadcastResultMediaHochladen(document.getElementById('broadcast-result-media-files'))">
+          Hochladen
+        </button>
+
+        <div class="alert alert-warning" style="margin-bottom:12px">
+          Fotograf/Urheber und Bildquelle können mit dem vorhandenen
+          Ergebnismedien-Schema nicht dauerhaft erfasst werden.
+          Dieses Foto erhält durch den Upload keine Ausgabefreigabe.
         </div>
 
         <div
@@ -1201,14 +1308,7 @@ function broadcastResultMediaOeffnen() {
         <button
           type="button"
           class="btn btn-primary"
-          onclick="
-            document
-              .getElementById(
-                'broadcast-result-media-modal'
-              )
-              ?.remove();
-            broadcastErgebnisVorschauAktualisieren();
-          ">
+          onclick="broadcastResultMediaSchliessen()">
           Fertig
         </button>
       </div>
@@ -1221,7 +1321,6 @@ function broadcastResultMediaOeffnen() {
 
   broadcastResultMediaRendern();
 }
-
 
 function broadcastResultMediaStatus(
   text,
@@ -1447,6 +1546,33 @@ async function broadcastResultMediaRendern() {
   }
 }
 
+function broadcastResultMediaDateivorschau(input) {
+  const file = input?.files?.[0];
+  const preview = document.getElementById('broadcast-result-media-upload-preview');
+  const image = document.getElementById('broadcast-result-media-upload-preview-image');
+  const name = document.getElementById('broadcast-result-media-upload-preview-name');
+  if (!file || !preview || !image || !name) {
+    if (preview) preview.hidden = true;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (input.files?.[0] !== file || !preview.isConnected) return;
+    if (typeof reader.result !== 'string') {
+      broadcastResultMediaStatus('Die Bildvorschau konnte nicht gelesen werden.', 'danger');
+      return;
+    }
+    image.src = reader.result;
+    image.alt = '';
+    name.textContent = file.name;
+    preview.hidden = false;
+  };
+  reader.onerror = () => {
+    broadcastResultMediaStatus('Die Bildvorschau konnte nicht gelesen werden.', 'danger');
+  };
+  reader.readAsDataURL(file);
+}
 
 async function broadcastResultMediaHochladen(
   input
@@ -1469,19 +1595,8 @@ async function broadcastResultMediaHochladen(
     return;
   }
 
-  const allowedTypes =
-    new Set([
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ]);
-
   const validFiles =
-    files.filter(file =>
-      allowedTypes.has(file.type) &&
-      file.size <=
-        12 * 1024 * 1024
-    );
+    files.filter(broadcastResultMediaDateiZulaessig);
 
   if (!validFiles.length) {
     broadcastResultMediaStatus(
@@ -1490,6 +1605,11 @@ async function broadcastResultMediaHochladen(
     );
     return;
   }
+
+  const caption =
+    document.getElementById('broadcast-result-media-upload-caption')?.value?.trim() || null;
+  const altText =
+    document.getElementById('broadcast-result-media-upload-alt')?.value?.trim() || null;
 
   broadcastResultMediaStatus(
     'Bilder werden hochgeladen ...',
@@ -1513,90 +1633,15 @@ async function broadcastResultMediaHochladen(
       const file =
         validFiles[index];
 
-      const safeName =
-        broadcastResultMediaDateiname(
-          file.name
-        );
-
-      const storagePath =
-        'competition-results/' +
-        selection.result.id +
-        '/' +
-        Date.now() +
-        '-' +
-        index +
-        '-' +
-        safeName;
-
       try {
-        const {
-          error: uploadError
-        } =
-          await Backend.client.storage
-            .from(
-              'achievement-media'
-            )
-            .upload(
-              storagePath,
-              file,
-              {
-                cacheControl:
-                  '3600',
-                upsert:
-                  false,
-                contentType:
-                  file.type
-              }
-            );
-
-        if (uploadError) {
-          throw new Error(
-            uploadError.message
-          );
-        }
-
-        const {
-          error: insertError
-        } =
-          await Backend.client
-            .from(
-              'competition_result_media'
-            )
-            .insert([{
-              result_id:
-                selection.result.id,
-
-              storage_bucket:
-                'achievement-media',
-
-              storage_path:
-                storagePath,
-
-              media_type:
-                'image',
-
-              sort_order:
-                existing.length +
-                index,
-
-              created_by:
-                Auth.id()
-            }]);
-
-        if (insertError) {
-          await Backend.client.storage
-            .from(
-              'achievement-media'
-            )
-            .remove([
-              storagePath
-            ]);
-
-          throw new Error(
-            insertError.message
-          );
-        }
-
+        await broadcastResultMediaPersistOne(
+          selection.result.id,
+          file,
+          existing.length + index,
+          index,
+          caption,
+          altText
+        );
         uploaded++;
 
       } catch (error) {
@@ -1647,6 +1692,92 @@ async function broadcastResultMediaHochladen(
       'danger'
     );
   }
+}
+
+async function broadcastResultMediaPersistOne(
+  resultId,
+  file,
+  sortOrder,
+  index = 0,
+  caption = null,
+  altText = null
+) {
+  if (!broadcastResultMediaCanonicalId(resultId)) {
+    throw new Error('Für den Foto-Upload wird eine gespeicherte Ergebnis-ID benötigt.');
+  }
+
+  const storagePath =
+    'competition-results/' +
+    resultId +
+    '/' +
+    Date.now() +
+    '-' +
+    index +
+    '-' +
+    broadcastResultMediaDateiname(file?.name);
+
+  const { data: uploadData, error: uploadError } =
+    await Backend.client.storage
+      .from('achievement-media')
+      .upload(storagePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type
+      });
+
+  if (uploadError) {
+    throw new Error(uploadError.message);
+  }
+
+  const storedPath = uploadData?.path || storagePath;
+  const { error: insertError } = await Backend.client
+    .from('competition_result_media')
+    .insert([{
+      result_id: resultId,
+      storage_bucket: 'achievement-media',
+      storage_path: storedPath,
+      media_type: 'image',
+      caption: caption || null,
+      alt_text: altText || null,
+      sort_order: sortOrder,
+      created_by: Auth.id()
+    }]);
+
+  if (insertError) {
+    let cleanupError = null;
+    try {
+      const cleanupResult = await Backend.client.storage
+        .from('achievement-media')
+        .remove([storedPath]);
+      cleanupError = cleanupResult?.error || null;
+    } catch (error) {
+      cleanupError = error;
+    }
+    if (cleanupError) {
+      throw new Error(
+        `Metadaten konnten nicht gespeichert werden (${insertError.message}); ` +
+          `Storage-Aufräumen fehlgeschlagen (${cleanupError.message || 'unbekannter Fehler'}) ` +
+          `für ${storedPath}.`
+      );
+    }
+    throw new Error(`Metadaten konnten nicht gespeichert werden: ${insertError.message}`);
+  }
+
+  return {
+    result_id: resultId,
+    storage_bucket: 'achievement-media',
+    storage_path: storedPath,
+    media_type: 'image',
+    sort_order: sortOrder
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    broadcastResultMediaCanonicalId,
+    broadcastResultMediaDateiZulaessig,
+    broadcastResultMediaPersistOne
+  };
 }
 
 
