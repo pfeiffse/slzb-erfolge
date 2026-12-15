@@ -73,6 +73,7 @@ function sportsStoryResultSignature(row, result) {
   return JSON.stringify({
     competitionId: result.competition?.id || row?.competition_id || null,
     discipline: result.discipline || '',
+    category: result.category || '',
     round: result.round || '',
     resultType: result.resultType || row?.result_type || '',
     resultText: result.value?.text || '',
@@ -280,12 +281,13 @@ function sportsStoryFrameHasOverflow(frame, format) {
       .some(node => node.scrollHeight > node.clientHeight + 1 ||
         node.scrollWidth > node.clientWidth + 1);
   }
-  const pages = [...document.querySelectorAll('.story-page')];
-  return pages.some(scene => {
+  const scenes = [...document.querySelectorAll('.scene')];
+  return scenes.some(scene => {
     const previousDisplay = scene.style.display;
     scene.style.display = 'flex';
     const overflows = [
       scene.querySelector('.story-list'),
+      scene.querySelector('.result-card'),
       ...scene.querySelectorAll('.story-result')
     ].filter(Boolean).some(node =>
       node.scrollHeight > node.clientHeight + 1 ||
@@ -406,7 +408,7 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
           person.isReserve ? 'Reserve' : ''
         ].filter(Boolean);
         return `<span class="person">${escape(person.name)}${details.length ? ` · ${escape(details.join(' · '))}` : ''}</span>`;
-      }).join('');
+      }).join(' · ');
       const facts = [
         result.placement ? `${result.placement}. Platz` : '',
         sportsStoryResultText(result),
@@ -1032,18 +1034,15 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         const frame = podiumOutputFrame(outputHtml, frameTitle, format);
         frame.addEventListener('load', () => {
           if (version !== previewVersion) return;
-          if (format === 'print-a3-landscape' ||
-              currentViewModel.storyType !== 'single-result') {
-            const overflowing = sportsStoryFrameHasOverflow(frame, format);
-            if (overflowing) {
-              currentViewModel = null;
-              createButton.disabled = true;
-              errorArea.textContent = format === 'print-a3-landscape'
-                ? 'Die Angaben passen nicht vollständig ins A3-Layout. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.'
-                : 'Die Angaben passen nicht vollständig in die Szenen. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.';
-              errorArea.hidden = false;
-              return;
-            }
+          const overflowing = sportsStoryFrameHasOverflow(frame, format);
+          if (overflowing) {
+            currentViewModel = null;
+            createButton.disabled = true;
+            errorArea.textContent = format === 'print-a3-landscape'
+              ? 'Die Angaben passen nicht vollständig ins A3-Layout. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.'
+              : 'Die Angaben passen nicht vollständig in die Szenen. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.';
+            errorArea.hidden = false;
+            return;
           }
           createButton.textContent = format === 'print-a3-landscape'
             ? 'Drucken / PDF'

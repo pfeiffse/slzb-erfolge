@@ -1209,3 +1209,132 @@ test("sports-story formats render representative previews and standalone exports
   expect(printPages.footers[1]).toContain("Seite 2 von 2");
   expect(errors).toEqual([]);
 });
+
+test("single-result overflow and conflicting categories block sports-story exports", async ({ page }) => {
+  const names = Array.from({ length: 24 }, (_, index) =>
+    `Relay Participant ${index + 1} With A Name That Must Remain Fully Visible`
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
+  await page.evaluate(participantNames => {
+    const participants = participantNames.map((name, index) => ({
+      athlete_profile_id: `relay-profile-${index + 1}`,
+      participant_role: "Läufer",
+      position: index + 1,
+      profile: { id: `relay-profile-${index + 1}`, name }
+    }));
+    window._competitionsVerwaltung = [{
+      id: "overflow-event",
+      name: "Synthetic Relay Championship",
+      location: "Berlin",
+      results: [{
+        id: "large-relay",
+        competition_id: "overflow-event",
+        result_type: "relay",
+        discipline: "4 × 100 m",
+        round: "Finale",
+        placement: 1,
+        result_text: "49,20 s",
+        status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants
+      }]
+    }];
+    window.toast = () => {};
+    window.pruefeDatenschutzKanal = async athleteNames => ({
+      allowed: true,
+      decisions: athleteNames.map(name => ({
+        name, nameBlocked: false, photoBlocked: false
+      }))
+    });
+    window.ladeLogo = async () => null;
+    window.openSportsStoryOutput("overflow-event", "single-result");
+  }, names);
+
+  await page.locator('#sports-story-results input[value="large-relay"]').check();
+  await page.locator("#sports-story-format").selectOption("screen-16x9");
+  const motion = page.locator("#sports-story-motion");
+  const create = page.locator("#sports-story-create-button");
+  const error = page.locator("#sports-story-error");
+  const previewButton = page.locator("#sports-story-preview-button");
+  const frame = page.getByTitle("Vorschau Sports Story Monitor Full");
+  for (const motionEnabled of [true, false]) {
+    if (motionEnabled) await motion.check();
+    else await motion.uncheck();
+    await previewButton.click();
+    await expect(error).toBeVisible();
+    await expect(error).toContainText("passen nicht vollständig in die Szenen");
+    await expect(create).toBeDisabled();
+    await expect(frame).toBeVisible();
+    const output = await frame.evaluate((element, expectedNames) => {
+      const document = element.contentDocument;
+      const card = document.querySelector(".result-card");
+      const renderedNames = card.querySelector(".names").textContent;
+      const overflowNodes = [...document.querySelectorAll(".scene")].flatMap(scene => {
+        const previousDisplay = scene.style.display;
+        scene.style.display = "flex";
+        const nodes = [
+          scene.querySelector(".story-list"),
+          scene.querySelector(".result-card"),
+          ...scene.querySelectorAll(".story-result")
+        ].filter(Boolean);
+        const measurements = nodes.map(node => ({
+          className: node.className,
+          scrollHeight: node.scrollHeight,
+          clientHeight: node.clientHeight,
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth
+        }));
+        scene.style.display = previousDisplay;
+        return measurements;
+      });
+      return {
+        complete: expectedNames.every(name => renderedNames.includes(name)),
+        overflowNodes
+      };
+    }, names);
+    expect(output.complete).toBe(true);
+    expect(output.overflowNodes.some(node =>
+      node.scrollHeight > node.clientHeight + 1 ||
+      node.scrollWidth > node.clientWidth + 1
+    ), JSON.stringify(output.overflowNodes)).toBe(true);
+  }
+
+  await page.locator("[data-story-close]").click();
+  await page.evaluate(() => {
+    const competition = window._competitionsVerwaltung[0];
+    const base = {
+      id: "conflicting-category-result",
+      competition_id: competition.id,
+      athlete_profile_id: "conflict-profile",
+      result_type: "individual",
+      discipline: "100 m",
+      round: "Finale",
+      placement: 1,
+      result_text: "12,34 s",
+      status: "bestaetigt",
+      participants: [{
+        athlete_profile_id: "conflict-profile",
+        participant_role: "athlete",
+        position: 1,
+        profile: { id: "conflict-profile", name: "Alex Strongfield" }
+      }]
+    };
+    competition.results = ["U18", "U20"].map(category => ({
+      ...base,
+      source_data: { _import: { category, result_status: "OK" } }
+    }));
+    window.openSportsStoryOutput(competition.id, "single-result");
+  });
+  await page.locator('#sports-story-results input[value="conflicting-category-result"]').first().check();
+  await page.locator("#sports-story-format").selectOption("screen-16x9");
+  await previewButton.click();
+  await expect(error).toBeVisible();
+  await expect(error).toContainText(
+    "Die kanonischen Daten zur Ergebnis-ID conflicting-category-result sind widersprüchlich."
+  );
+  await expect(create).toBeDisabled();
+});

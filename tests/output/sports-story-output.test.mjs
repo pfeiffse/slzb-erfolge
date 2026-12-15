@@ -130,6 +130,29 @@ test('result IDs deduplicate repeated direct and participant paths without mergi
   );
   assert.deepEqual(model.resultIds, ['same-result', 'other-result']);
 
+  const identicalDuplicate = createSportsStoryViewModel(
+    definition('single-result', ['same-result']),
+    [duplicate, { ...duplicate }],
+    competition
+  );
+  assert.deepEqual(identicalDuplicate.resultIds, ['same-result']);
+  assert.equal(identicalDuplicate.results.length, 1);
+
+  const conflictingCategory = result('same-result', {
+    profileId: 'p1',
+    directProfileId: 'p1',
+    name: 'Alex Strongfield',
+    category: 'U20'
+  });
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('single-result', ['same-result']),
+      [duplicate, conflictingCategory],
+      competition
+    ),
+    /Ergebnis-ID same-result sind widersprüchlich/
+  );
+
   assert.throws(
     () => createSportsStoryViewModel(
       definition('athlete-selected-results', ['same-result', 'other-result'], { profileId: 'p1' }),
@@ -239,6 +262,50 @@ test('team and relay members preserve order, roles, positions and reserve marker
   assert.match(html, /Startläufer/);
   assert.match(html, /Position 2 · Schlussläufer · Reserve/);
   assert.match(html, /Team \/ Staffel/);
+});
+
+test('A3 team members keep canonical order, separators and complete long names', () => {
+  const names = [
+    'Katherine Champion With A Deliberately Long Relay Name',
+    'Alexandria Strongfield With Another Long Relay Name',
+    'Maximilian Independent With One More Long Relay Name'
+  ];
+  const relay = result('a3-relay', {
+    resultType: 'relay',
+    participants: [
+      {
+        athlete_profile_id: 'p3',
+        participant_role: 'Schlussläufer',
+        position: 3,
+        profile: { id: 'p3', name: names[2] }
+      },
+      {
+        athlete_profile_id: 'p1',
+        participant_role: 'Startläufer',
+        position: 1,
+        profile: { id: 'p1', name: names[0] }
+      },
+      {
+        athlete_profile_id: 'p2',
+        participant_role: 'Läufer',
+        position: 2,
+        profile: { id: 'p2', name: names[1] }
+      }
+    ]
+  });
+  const story = createSportsStoryViewModel(
+    definition('single-result', ['a3-relay'], { format: 'print-a3-landscape' }),
+    [relay],
+    competition
+  );
+  const orderedNames = [names[0], names[1], names[2]];
+  assert.deepEqual(story.results[0].participants.map(person => person.name), orderedNames);
+
+  const html = createSportsStoryPrintHtml(story);
+  const namesMarkup = html.match(/<div class="names">([\s\S]*?)<\/div>/)?.[1];
+  assert.equal(namesMarkup, story.results[0].participants
+    .map(person => `<span class="person">${person.name} · Position ${person.position} · ${person.role}</span>`)
+    .join(' · '));
 });
 
 test('DNS, DNF and DSQ never render as a place or medal', () => {
