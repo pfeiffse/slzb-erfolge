@@ -1,0 +1,977 @@
+// ============================================================
+// SLZB-Erfolge - Ausgewählte Sports Stories
+// ============================================================
+
+const SPORTS_STORY_CAPACITIES = {
+  'feed-4x5': 3,
+  'screen-16x9': 5,
+  'screen-split': 3,
+  'reel-9x16': 5,
+  'print-a3-landscape': 6
+};
+const SPORTS_STORY_FORMATS = Object.fromEntries(
+  Object.entries(SPORTS_STORY_CAPACITIES).map(([format, capacity]) => {
+    const dimensions = typeof window !== 'undefined'
+      ? window.PODIUM_FORMATS?.[format]
+      : null;
+    if (!dimensions) {
+      throw new Error('Die gemeinsamen OUTPUT-004-Formate sind nicht verfügbar.');
+    }
+    return [format, { ...dimensions, capacity }];
+  })
+);
+
+const SPORTS_STORY_LABELS = {
+  'single-result': 'Ergebnis',
+  'athlete-selected-results': 'Ausgewählte Ergebnisse',
+  'selected-event-results': 'Ausgewählte SLZB-Ergebnisse'
+};
+
+const SPORTS_STORY_BLOCKED_STATUSES = new Set([
+  'DNS',
+  'DNF',
+  'DSQ',
+  'WDR',
+  'ABORTED'
+]);
+
+function sportsStoryStatusBlocks(value) {
+  const status = String(value || '').trim().toUpperCase();
+  return [...SPORTS_STORY_BLOCKED_STATUSES].some(code =>
+    new RegExp(`^${code}(?:$|[\\s:/(])`).test(status)
+  );
+}
+
+function sportsStorySourceStatus(row, result) {
+  const importedStatus =
+    row?.source_data?._import?.result_status ||
+    row?.source_status ||
+    result?.sportingStatus ||
+    '';
+  return String(importedStatus || '').trim();
+}
+
+function sportsStoryResultViewModel(row, competition) {
+  if (row?.viewModel?.id) return row.viewModel;
+  if (typeof competitionResultToViewModel !== 'function') {
+    throw new Error('Das kanonische Ergebnis-View-Model ist nicht verfügbar.');
+  }
+  return competitionResultToViewModel(row, competition);
+}
+
+function sportsStoryParticipantIds(row, result) {
+  const ids = new Set();
+  const directId = row?.athlete_profile_id || result?.participants?.[0]?.profileId;
+  if (directId) ids.add(String(directId));
+  for (const participant of result?.participants || []) {
+    if (participant.profileId) ids.add(String(participant.profileId));
+  }
+  return ids;
+}
+
+function sportsStoryResultSignature(row, result) {
+  return JSON.stringify({
+    competitionId: result.competition?.id || row?.competition_id || null,
+    discipline: result.discipline || '',
+    round: result.round || '',
+    resultType: result.resultType || row?.result_type || '',
+    resultText: result.value?.text || '',
+    resultValue: result.value?.number ?? null,
+    resultUnit: result.value?.unit || '',
+    placement: result.placement ?? null,
+    medal: result.medal || null,
+    publicationStatus: result.publicationStatus || '',
+    directProfileId: row?.athlete_profile_id || null,
+    status: sportsStorySourceStatus(row, result),
+    participants: (result.participants || []).map(participant => [
+      participant.profileId || null,
+      participant.name || '',
+      participant.role || '',
+      participant.position ?? null,
+      Boolean(participant.isReserve)
+    ])
+  });
+}
+
+function sportsStorySelectedResults(resultIds, results, competition) {
+  if (!Array.isArray(resultIds) || !resultIds.length) {
+    throw new Error('Bitte mindestens ein Ergebnis auswählen.');
+  }
+  if (!competition?.id) {
+    throw new Error('Der Veranstaltungskontext benötigt eine stabile Veranstaltungs-ID.');
+  }
+
+  const rowsById = new Map();
+  const signaturesById = new Map();
+  for (const row of results || []) {
+    const rawId = row?.id || row?.viewModel?.id;
+    if (!rawId) continue;
+    const id = String(rawId);
+    const result = sportsStoryResultViewModel(row, competition);
+    const signature = sportsStoryResultSignature(row, result);
+    if (signaturesById.has(id) && signaturesById.get(id) !== signature) {
+      throw new Error(`Die kanonischen Daten zur Ergebnis-ID ${id} sind widersprüchlich.`);
+    }
+    if (!rowsById.has(id)) rowsById.set(id, { row, result });
+    signaturesById.set(id, signature);
+  }
+
+  const uniqueIds = [...new Set(resultIds.map(String))];
+  const selected = uniqueIds.map(id => rowsById.get(id));
+  if (selected.some(item => !item)) {
+    throw new Error('Mindestens ein ausgewähltes Ergebnis ist nicht mehr verfügbar.');
+  }
+  for (const { row, result } of selected) {
+    const eventId = String(row.competition_id || row.viewModel?.competition?.id || '');
+    if (!eventId || eventId !== String(competition.id) ||
+        String(result.competition?.id || '') !== String(competition.id)) {
+      throw new Error('Alle ausgewählten Ergebnisse müssen zur gewählten Veranstaltung gehören.');
+    }
+    if (!(result.participants || []).length ||
+        result.participants.some(person => !String(person.name || '').trim())) {
+      throw new Error(`Für Ergebnis ${result.id} fehlt eine darstellbare Beteiligung.`);
+    }
+  }
+  return selected;
+}
+
+function createSportsStoryViewModel(definition, results, competition, options = {}) {
+  const storyType = definition?.storyType;
+  if (!SPORTS_STORY_LABELS[storyType]) {
+    throw new Error('Der gewählte Storytyp wird nicht unterstützt.');
+  }
+  if (!SPORTS_STORY_FORMATS[definition?.format]) {
+    throw new Error('Das gewählte Ausgabeformat wird nicht unterstützt.');
+  }
+  if (definition.theme && definition.theme !== 'slzb-default') {
+    throw new Error('Das gewählte Design wird nicht unterstützt.');
+  }
+  if (!['auto', 'none'].includes(definition.media?.mode || 'auto')) {
+    throw new Error('Der gewählte Fotomodus wird nicht unterstützt.');
+  }
+  if (definition.motion?.enabled !== undefined &&
+      typeof definition.motion.enabled !== 'boolean') {
+    throw new Error('Die Bewegungseinstellung muss ein Ja/Nein-Wert sein.');
+  }
+
+  const selected = sportsStorySelectedResults(definition.resultIds, results, competition);
+  if (storyType === 'single-result' && selected.length !== 1) {
+    throw new Error('Ein Einzelergebnis benötigt genau ein ausgewähltes Ergebnis.');
+  }
+  if (storyType === 'athlete-selected-results') {
+    const profileId = String(definition.profileId || '');
+    if (!profileId) {
+      throw new Error('Für ausgewählte Athleten-Ergebnisse wird eine Profil-ID benötigt.');
+    }
+    if (selected.length < 2) {
+      throw new Error('Für „Ausgewählte Ergebnisse“ müssen mindestens zwei Ergebnisse ausgewählt sein.');
+    }
+    if (selected.some(({ row, result }) =>
+      !sportsStoryParticipantIds(row, result).has(profileId)
+    )) {
+      throw new Error('Alle ausgewählten Ergebnisse müssen dieselbe identifizierte Person enthalten.');
+    }
+  }
+  if (storyType === 'selected-event-results' && selected.length < 2) {
+    throw new Error('Für ausgewählte Event-Ergebnisse müssen mindestens zwei Ergebnisse ausgewählt sein.');
+  }
+  const format = SPORTS_STORY_FORMATS[definition.format];
+  if (selected.length > format.capacity) {
+    throw new Error(
+      `Dieses Format zeigt höchstens ${format.capacity} Ergebnisse vollständig. ` +
+      'Bitte die redaktionelle Auswahl verkleinern oder ein geeigneteres Format wählen.'
+    );
+  }
+
+  const approvedMedia = options.approvedProfileMediaById || {};
+  const storyResults = selected.map(({ row, result }) => {
+    const sportingStatus = sportsStorySourceStatus(row, result);
+    const blockedStatus = sportsStoryStatusBlocks(sportingStatus);
+    const participants = (result.participants || []).map(person => ({
+      profileId: person.profileId || null,
+      name: person.name,
+      role: person.role || null,
+      position: person.position ?? null,
+      isReserve: Boolean(person.isReserve),
+      profileMedia:
+        definition.media?.mode !== 'none' && person.profileId
+          ? approvedMedia[String(person.profileId)] || null
+          : null
+    }));
+    const resultText = String(result.value?.text || '');
+    const resultValue = result.value?.number ?? null;
+    const resultUnit = result.value?.unit || '';
+    const resultType = String(result.resultType || row.result_type || 'individual');
+
+    return {
+      id: String(result.id),
+      resultType,
+      isTeam: ['team', 'relay', 'mixed', 'match'].includes(resultType.toLowerCase()) ||
+        participants.length > 1,
+      discipline: result.discipline || '',
+      category: result.category || '',
+      round: result.round || '',
+      placement: blockedStatus ? null : result.placement,
+      medal: blockedStatus ? null : result.medal || null,
+      resultText,
+      resultValue,
+      resultUnit,
+      sportingStatus,
+      publicationStatus: result.publicationStatus || '',
+      participants
+    };
+  });
+
+  return {
+    family: 'sports-story',
+    storyType,
+    storyLabel: SPORTS_STORY_LABELS[storyType],
+    resultIds: storyResults.map(result => result.id),
+    profileId: storyType === 'athlete-selected-results'
+      ? String(definition.profileId)
+      : null,
+    format: definition.format,
+    theme: definition.theme || 'slzb-default',
+    motion: { enabled: Boolean(definition.motion?.enabled) },
+    competition: {
+      id: String(competition.id),
+      name: String(competition.name || ''),
+      location: String(competition.location || ''),
+      startsOn: competition.starts_on || null,
+      endsOn: competition.ends_on || null
+    },
+    results: storyResults
+  };
+}
+
+function sportsStoryResultText(result) {
+  if (String(result.resultText || '').trim()) return result.resultText;
+  if (result.resultValue === null || result.resultValue === undefined) return '';
+  return `${result.resultValue}${result.resultUnit ? ` ${result.resultUnit}` : ''}`;
+}
+
+function sportsStoryParticipantNames(result) {
+  return result.participants.map(person => person.name).filter(Boolean).join(' · ');
+}
+
+function sportsStoryTeamDetails(result) {
+  if (!result.isTeam) return '';
+  return result.participants.map(person => {
+    const details = [
+      person.position ? `Position ${person.position}` : '',
+      person.role && person.role !== 'athlete' ? person.role : '',
+      person.isReserve ? 'Reserve' : ''
+    ].filter(Boolean);
+    return details.length ? `${person.name} (${details.join(' · ')})` : person.name;
+  }).join(' · ');
+}
+
+function sportsStoryContext(result, competition) {
+  return [
+    result.discipline,
+    result.category,
+    result.round,
+    competition.location
+  ].filter(Boolean).join(' · ');
+}
+
+function sportsStoryEscapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+function sportsStoryEmbeddedData(viewModel) {
+  return JSON.stringify(viewModel)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function createSportsStoryScreenHtml(viewModel, logoDataUrl = null) {
+  const embeddedData = sportsStoryEmbeddedData(viewModel);
+  const embeddedLogo = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl || '')
+    ? `<img class="brand-logo" src="${logoDataUrl}" alt="SLZB">`
+    : '';
+  const isSplit = viewModel.format === 'screen-split';
+  const isReel = viewModel.format === 'reel-9x16';
+  const isScreenSized = isSplit || isReel;
+  const title = sportsStoryEscapeHtml(viewModel.storyLabel);
+  const formatClass = isSplit ? 'format-screen-split'
+    : isReel ? 'format-reel' : 'format-screen-full';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SLZB · ${title}</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Montserrat,Arial,sans-serif}
+.story-screen{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);container-type:size;width:1920px;height:1080px;overflow:hidden;padding:70px 100px;background:radial-gradient(ellipse at 82% 10%,rgba(0,83,151,.48),transparent 40%),linear-gradient(135deg,#003366,#15171b 64%,#24151a)}
+.story-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 58%,rgba(226,0,26,.17) 58%,rgba(226,0,26,.08) 71%,transparent 71%);pointer-events:none}
+.brand{position:absolute;z-index:4;top:42px;left:100px;height:70px;display:flex;align-items:center}.brand-logo{height:70px;max-width:180px;object-fit:contain}.brand-text{font-size:30px;font-weight:900;letter-spacing:.08em}.story-label{position:absolute;z-index:4;right:100px;top:58px;color:#e3b23c;font-size:24px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+.scene{position:absolute;inset:145px 100px 75px;display:none;align-items:center;justify-content:center}.scene.active{display:flex}.intro,.selection,.outro{flex-direction:column;align-items:flex-start;text-align:left}.eyebrow{color:#e3b23c;font-size:26px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}.event{font-size:76px;line-height:1.04;font-weight:900;margin:26px 0 16px;overflow-wrap:anywhere}.subline{font-size:30px;line-height:1.25;color:#d9e0e7;overflow-wrap:anywhere}.result-card{width:100%;max-height:100%;padding:48px 56px;border-left:9px solid #e2001a;background:linear-gradient(110deg,rgba(255,255,255,.11),rgba(255,255,255,.025));overflow-wrap:anywhere}.result-card[data-team="true"]{border-left-color:#e3b23c}.placement{color:#e3b23c;font-size:clamp(24px,4cqw,56px);font-weight:900;letter-spacing:.06em}.names{font-size:clamp(30px,5cqw,76px);line-height:1.06;font-weight:900;margin:20px 0;overflow-wrap:anywhere}.value{font-size:clamp(24px,3cqw,46px);font-weight:750;color:#f3d37e;margin-top:16px;overflow-wrap:anywhere}.context{font-size:clamp(16px,1.8cqw,27px);line-height:1.3;color:#c5d1dc;margin-top:16px;overflow-wrap:anywhere}.badge{display:inline-block;margin:14px 10px 0 0;padding:6px 12px;border:1px solid rgba(255,255,255,.32);border-radius:999px;font-size:18px;color:#e9edf1}.members{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.members img,.member-fallback{width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid rgba(227,178,60,.85)}.member-fallback{display:grid;place-items:center;background:#164b78;font-size:20px;font-weight:800}.story-list{display:grid;gap:14px;width:100%;min-height:0}.story-result{display:grid;grid-template-columns:minmax(170px,24%) 1fr;gap:18px;padding:20px 26px;border-bottom:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.055);min-width:0}.story-result[data-team="true"]{border-left:6px solid #e3b23c}.story-result .placement{font-size:clamp(19px,2.1cqw,34px)}.story-result .names{font-size:clamp(20px,2.6cqw,42px);margin:0}.story-result .member-details{font-size:clamp(12px,1.2cqw,19px);color:#d9e0e7;margin-top:6px;overflow-wrap:anywhere}.story-result .value{font-size:clamp(18px,2cqw,32px);margin-top:8px}.story-result .context{font-size:clamp(14px,1.45cqw,23px);margin-top:7px}.story-result .members{margin-top:8px}.story-result .members img,.story-result .member-fallback{width:38px;height:38px;font-size:14px}.footer{position:absolute;left:0;right:0;bottom:28px;text-align:center;color:rgba(255,255,255,.72);font-size:17px}
+.motion-enabled .scene.active:not(.exiting) .result-card,.motion-enabled .scene.active:not(.exiting) .story-result{animation:storyIn .42s both}.motion-enabled .scene.exiting .result-card,.motion-enabled .scene.exiting .story-result{animation:storyOut .25s both}@keyframes storyIn{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}@keyframes storyOut{to{opacity:0;transform:translateX(-20px)}}@media(prefers-reduced-motion:reduce){.story-screen *{animation:none!important;transition:none!important}}
+.story-screen.format-screen-split,.story-screen.format-reel{left:0;top:0;transform:none}
+.story-screen.format-screen-split .event{font-size:clamp(30px,4.2cqh,46px)}
+.story-screen.format-reel .event{font-size:clamp(32px,4.5cqh,50px)}
+${isScreenSized ? `.story-screen.${formatClass}{width:100vw;height:100vh;padding:0;container-type:size}.format-screen-split .brand{top:3cqh;left:6cqw;height:6cqh}.format-screen-split .brand-logo{height:6cqh;max-height:64px}.format-screen-split .story-label{top:4cqh;right:6cqw;font-size:clamp(13px,2.2cqh,24px)}.format-screen-split .scene{inset:14cqh 6cqw 9cqh}.format-screen-split .event{font-size:clamp(34px,6cqh,68px)}.format-screen-split .subline{font-size:clamp(17px,3cqh,34px)}.format-screen-split .result-card{padding:4cqh 5cqw;border-left-width:1cqw}.format-screen-split .names{font-size:clamp(25px,5.5cqh,60px)}.format-screen-split .value{font-size:clamp(22px,3.8cqh,42px)}.format-screen-split .story-result{grid-template-columns:minmax(0,25cqw) 1fr;gap:2cqw;padding:1.4cqh 2.5cqw}.format-screen-split .story-result .names{font-size:clamp(18px,3.4cqh,36px)}.format-screen-split .story-result .value{font-size:clamp(16px,2.5cqh,27px)}.format-screen-split .footer{bottom:2.4cqh;font-size:clamp(11px,1.4cqh,16px)}.format-reel .brand{top:8cqh;left:8cqw}.format-reel .story-label{top:9cqh;right:8cqw}.format-reel .scene{inset:19cqh 8cqw 13cqh}.format-reel .event{font-size:clamp(34px,6cqh,76px)}.format-reel .result-card{padding:4cqh 5cqw}.format-reel .names{font-size:clamp(24px,4.5cqh,64px)}.format-reel .story-result{grid-template-columns:1fr;gap:1cqh;padding:1.5cqh 3cqw}.format-reel .story-result .names{font-size:clamp(17px,2.8cqh,40px)}.format-reel .story-result .value{font-size:clamp(16px,2.4cqh,32px)}.format-reel .footer{bottom:5cqh}` : ''}
+</style></head><body><main class="story-screen ${formatClass}${viewModel.motion.enabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="story-label">${title}</div><div id="story-scenes"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
+<script type="application/json" id="sports-story-data">${embeddedData}</script><script>
+const data=JSON.parse(document.getElementById('sports-story-data').textContent);const root=document.getElementById('story-scenes');const safe=value=>String(value??'');const make=(tag,cls,text)=>{const node=document.createElement(tag);node.className=cls;node.textContent=safe(text);return node};const reel=${isReel};const split=${isSplit};const rootScreen=document.querySelector('.story-screen');const initials=name=>String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase('de');
+const members=(target,people)=>{const box=make('div','members','');for(const person of people){if(person.profileMedia){const image=document.createElement('img');image.src=person.profileMedia;image.alt='';image.onerror=()=>image.replaceWith(make('span','member-fallback',initials(person.name)));box.append(image)}else box.append(make('span','member-fallback',initials(person.name)))}if(box.childElementCount)target.append(box)};
+const context=result=>[result.discipline,result.category,result.round,data.competition.location].filter(Boolean).join(' · ');const value=result=>String(result.resultText||'').trim()||(result.resultValue===null||result.resultValue===undefined?'':String(result.resultValue)+(result.resultUnit?' '+result.resultUnit:''));const place=result=>result.placement?String(result.placement)+'. Platz':'';const status=result=>result.sportingStatus&& !['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:'';
+const intro=document.createElement('section');intro.className='scene intro active';intro.dataset.phase='intro';intro.dataset.duration='1800';intro.append(make('div','eyebrow',data.storyLabel));intro.append(make('h1','event',data.competition.name));intro.append(make('div','subline',[data.competition.location,data.competition.startsOn].filter(Boolean).join(' · ')));root.append(intro);
+const teamDetails=result=>result.participants.map(person=>{const labels=[person.position?'Position '+person.position:'',person.role&&person.role!=='athlete'?person.role:'',person.isReserve?'Reserve':''].filter(Boolean);return labels.length?person.name+' ('+labels.join(' · ')+')':person.name}).join(' · ');
+const makeCard=result=>{const card=make('article','result-card','');card.dataset.team=String(result.isTeam);if(result.placement)card.append(make('div','placement',place(result)));card.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){card.append(make('div','badge','Team / Staffel'));card.append(make('div','context',teamDetails(result)));}const resultValue=value(result);if(resultValue)card.append(make('div','value',resultValue));const details=[context(result),status(result)].filter(Boolean).join(' · ');if(details)card.append(make('div','context',details));members(card,result.participants);return card};
+data.results.forEach((result,index)=>{const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='result-'+index;scene.dataset.duration='3600';scene.append(makeCard(result));root.append(scene)});
+const selection=document.createElement('section');selection.className='scene selection';selection.dataset.phase='selection';selection.dataset.duration='5000';selection.append(make('div','eyebrow',data.storyLabel));selection.append(make('h2','event',data.competition.name));const list=make('div','story-list','');for(const result of data.results){const row=make('article','story-result','');row.dataset.team=String(result.isTeam);const rank=make('div','placement',result.placement?place(result):result.isTeam?'Team / Staffel':'Ergebnis');row.append(rank);const details=make('div','details','');details.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){details.append(make('div','badge','Team / Staffel'));details.append(make('div','member-details',teamDetails(result)))}const resultValue=value(result);if(resultValue)details.append(make('div','value',resultValue));const contextText=[context(result),status(result)].filter(Boolean).join(' · ');if(contextText)details.append(make('div','context',contextText));row.append(details);members(row,result.participants);list.append(row)}selection.append(list);root.append(selection);
+if(reel){const outro=document.createElement('section');outro.className='scene outro';outro.dataset.phase='outro';outro.dataset.duration='1800';outro.append(make('div','eyebrow','Schul- und Leistungssportzentrum Berlin'));outro.append(make('h2','event','SLZB'));root.append(outro)}
+const scenes=[...root.querySelectorAll('.scene')];const staticScene=()=>{scenes.forEach(scene=>scene.classList.remove('active','exiting'));selection.classList.add('active')};const preference=window.matchMedia('(prefers-reduced-motion: reduce)');if(!data.motion.enabled||preference.matches)staticScene();
+${viewModel.motion.enabled ? `let index=0,timer;const next=()=>{const duration=Number(scenes[index].dataset.duration)||1800;timer=setTimeout(()=>{scenes[index].classList.add('exiting');timer=setTimeout(()=>{scenes[index].classList.remove('active','exiting');index=(index+1)%scenes.length;scenes[index].classList.add('active');next()},240)},duration-240)};const update=()=>{clearTimeout(timer);if(preference.matches){staticScene();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[0].classList.add('active');next()};preference.addEventListener('change',update);if(!preference.matches)next();` : ''}
+const fit=()=>{if(split||reel){rootScreen.style.transform='none';return}const scale=Math.min(innerWidth/1920,innerHeight/1080);rootScreen.style.transform='translate(-50%,-50%) scale('+scale+')'};window.addEventListener('resize',fit);fit();
+</script></body></html>`;
+}
+
+function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
+  const escape = sportsStoryEscapeHtml;
+  const logo = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl || '')
+    ? `<img class="logo" src="${logoDataUrl}" alt="SLZB">`
+    : '<strong class="logo-text">SLZB</strong>';
+  const rows = viewModel.results.map(result => {
+    const participants = result.participants.map(person => {
+      const details = [
+        person.position ? `Position ${person.position}` : '',
+        person.role && person.role !== 'athlete' ? person.role : '',
+        person.isReserve ? 'Reserve' : ''
+      ].filter(Boolean);
+      return `<span class="person">${escape(person.name)}${details.length ? ` · ${escape(details.join(' · '))}` : ''}</span>`;
+    }).join('');
+    const facts = [
+      result.placement ? `${result.placement}. Platz` : '',
+      sportsStoryResultText(result),
+      result.sportingStatus && !['OK', 'VALID', 'RESULT'].includes(result.sportingStatus.toUpperCase())
+        ? result.sportingStatus
+        : ''
+    ].filter(Boolean).map(fact => `<span class="fact">${escape(fact)}</span>`).join('');
+    const context = sportsStoryContext(result, viewModel.competition);
+    const image = result.participants.find(person => person.profileMedia)?.profileMedia;
+    const photo = image
+      ? `<img class="portrait" src="${escape(image)}" alt="" onerror="this.remove()">`
+      : '';
+    return `<article class="story-result${result.isTeam ? ' team' : ''}">${photo}<div class="people">${result.isTeam ? '<div class="team-label">Team / Staffel</div>' : ''}<div class="names">${participants}</div><div class="facts">${facts}</div><div class="context">${escape(context)}</div></div></article>`;
+  }).join('');
+  const title = escape(viewModel.storyLabel);
+  const eventName = escape(viewModel.competition.name);
+  const context = escape([
+    viewModel.competition.location,
+    viewModel.competition.startsOn,
+    viewModel.competition.endsOn &&
+      viewModel.competition.endsOn !== viewModel.competition.startsOn
+      ? viewModel.competition.endsOn
+      : null
+  ].filter(Boolean).join(' · '));
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · A3</title><style>
+@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif;color:#102d4c;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.story-sheet{container-type:size;width:100%;height:100%;padding:4cqh 4cqw 3cqh;display:flex;flex-direction:column;overflow:visible;border:1.2cqh solid #07335d}header{display:flex;align-items:flex-start;justify-content:space-between;gap:3cqw;border-bottom:.8cqh solid #e2001a;padding-bottom:2cqh}.logo{height:10cqh;width:auto;max-width:16cqw;object-fit:contain}.logo-text{font-size:4cqh;color:#07335d}.kicker{color:#bf001b;letter-spacing:.14em;font-size:2.6cqh;font-weight:800}.event{font-size:5cqh;line-height:1.05;font-weight:900;margin:.8cqh 0;overflow-wrap:anywhere}.context{font-size:2.3cqh;line-height:1.15;overflow-wrap:anywhere}.story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.4cqh 1.4cqw;flex:1;min-height:0;padding-top:2cqh}.story-grid[data-count="1"]{grid-template-columns:1fr}.story-result{display:flex;gap:1.2cqw;align-items:center;min-width:0;min-height:0;padding:1.5cqh 1.3cqw;background:#edf2f6;border-top:.65cqh solid #aeb9c4;overflow:visible}.story-result.team{border-top-color:#c9951d}.portrait{width:7cqh;height:7cqh;flex:none;object-fit:cover;border-radius:50%}.people{min-width:0;overflow-wrap:anywhere}.team-label{font-size:1.8cqh;color:#a00018;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.names{font-size:clamp(15px,3cqh,34px);line-height:1.08;font-weight:850;overflow-wrap:anywhere}.person{display:inline}.facts{display:flex;flex-wrap:wrap;gap:.45cqh .8cqw;margin-top:.7cqh}.fact{font-size:clamp(12px,2.2cqh,25px);font-weight:750;color:#083963;overflow-wrap:anywhere}.story-result .context{font-size:clamp(10px,1.65cqh,18px);margin-top:.7cqh;color:#40546a}.footer{text-align:right;font-size:1.8cqh;font-weight:700;color:#40546a;margin-top:1.4cqh}@media print{html,body{width:404mm;height:281mm}}
+</style></head><body><main class="story-sheet"><header><div><div class="kicker">SLZB · ${title}</div><h1 class="event">${eventName}</h1><div class="context">${context}</div></div>${logo}</header><div class="story-grid" data-count="${viewModel.results.length}">${rows}</div><footer class="footer">Schul- und Leistungssportzentrum Berlin · ${title}</footer></main></body></html>`;
+}
+
+function sportsStoryInitials(name) {
+  return String(name || '').trim().split(/\s+/).filter(Boolean)
+    .slice(0, 2).map(part => Array.from(part)[0] || '').join('')
+    .toLocaleUpperCase('de');
+}
+
+function sportsStoryWrapCanvasText(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  const words = [];
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    if (ctx.measureText(word).width <= maxWidth) {
+      words.push(word);
+      continue;
+    }
+    let fragment = '';
+    for (const character of Array.from(word)) {
+      if (fragment && ctx.measureText(fragment + character).width > maxWidth) {
+        words.push(fragment);
+        fragment = character;
+      } else {
+        fragment += character;
+      }
+    }
+    if (fragment) words.push(fragment);
+  }
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function sportsStoryLoadApprovedImage(url) {
+  if (!url || typeof Image === 'undefined' || typeof document === 'undefined') return null;
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const item = new Image();
+      item.crossOrigin = 'anonymous';
+      item.onload = () => resolve(item);
+      item.onerror = () => reject(new Error('Das freigegebene Profilbild konnte nicht geladen werden.'));
+      item.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    const context = canvas.getContext('2d');
+    if (!canvas.width || !canvas.height || !context) return null;
+    context.drawImage(image, 0, 0);
+    context.getImageData(0, 0, 1, 1);
+    return image;
+  } catch (error) {
+    console.warn('[Sports Story] Profilbild wird typografisch ersetzt:', error?.message || error);
+    return null;
+  }
+}
+
+async function renderSportsStoryFeed(canvas, viewModel) {
+  if (!canvas) throw new Error('Die Social-Vorschaufläche fehlt.');
+  const { width: width, height: height } = SPORTS_STORY_FORMATS['feed-4x5'];
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Die Social-Vorschau konnte nicht gestartet werden.');
+  if (typeof ladeMontserrat === 'function') await ladeMontserrat();
+  if (typeof ladeLogo === 'function') await ladeLogo();
+
+  const images = await Promise.all(viewModel.results.map(result =>
+    sportsStoryLoadApprovedImage(
+      result.participants.find(person => person.profileMedia)?.profileMedia
+    )
+  ));
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, '#003366');
+  gradient.addColorStop(.58, '#15171B');
+  gradient.addColorStop(1, '#321117');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+
+  if (typeof drawLogo === 'function' && typeof _slzbLogo !== 'undefined' && _slzbLogo) {
+    drawLogo(ctx, 72, 50, 92);
+  } else {
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 34px Montserrat, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('SLZB', 72, 58);
+  }
+  ctx.fillStyle = '#E3B23C';
+  ctx.font = '700 22px Montserrat, Arial, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(viewModel.storyLabel.toLocaleUpperCase('de'), width - 72, 72, width - 144);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#fff';
+  ctx.font = '800 43px Montserrat, Arial, sans-serif';
+  const eventLines = sportsStoryWrapCanvasText(ctx, viewModel.competition.name || 'Wettkampf', width - 144);
+  if (eventLines.length > 3) {
+    throw new Error('Der Veranstaltungsname ist für das Social-Format zu lang.');
+  }
+  eventLines.forEach((line, index) => ctx.fillText(line, 72, 143 + index * 51));
+  const top = 143 + eventLines.length * 51 + 40;
+  const footerHeight = 75;
+  const cardGap = 16;
+  const cardHeight = Math.floor(
+    (height - top - footerHeight - cardGap * (viewModel.results.length - 1)) /
+    viewModel.results.length
+  );
+  const prepared = viewModel.results.map((result, index) => {
+    const image = images[index];
+    const imageSize = image ? (viewModel.results.length === 1 ? 120 : 76) : 0;
+    const textX = 94;
+    const textWidth = width - 166 - imageSize;
+    const names = sportsStoryParticipantNames(result);
+    const nameFontSize = viewModel.results.length === 1 ? 46 : 31;
+    const nameLineHeight = viewModel.results.length === 1 ? 55 : 38;
+    const factFontSize = viewModel.results.length === 1 ? 32 : 24;
+    const factLineHeight = viewModel.results.length === 1 ? 40 : 31;
+    const detailFontSize = viewModel.results.length === 1 ? 24 : 19;
+    const detailLineHeight = viewModel.results.length === 1 ? 32 : 25;
+    ctx.font = `800 ${nameFontSize}px Montserrat, Arial, sans-serif`;
+    const nameLines = sportsStoryWrapCanvasText(ctx, names, textWidth);
+    const facts = [
+      result.placement ? `${result.placement}. Platz` : '',
+      result.isTeam ? 'Team / Staffel' : '',
+      sportsStoryResultText(result),
+      result.sportingStatus && !['OK', 'VALID', 'RESULT'].includes(result.sportingStatus.toUpperCase())
+        ? result.sportingStatus
+        : ''
+    ].filter(Boolean).join(' · ');
+    ctx.font = `700 ${factFontSize}px Montserrat, Arial, sans-serif`;
+    const factLines = sportsStoryWrapCanvasText(ctx, facts, textWidth);
+    const details = sportsStoryContext(result, viewModel.competition);
+    ctx.font = `600 ${detailFontSize}px Montserrat, Arial, sans-serif`;
+    const contextLines = sportsStoryWrapCanvasText(ctx, details, textWidth);
+    const memberDetails = sportsStoryTeamDetails(result);
+    ctx.font = `600 ${detailFontSize}px Montserrat, Arial, sans-serif`;
+    const memberLines = sportsStoryWrapCanvasText(ctx, memberDetails, textWidth);
+    const required = 34 + nameLines.length * nameLineHeight +
+      factLines.length * factLineHeight + memberLines.length * detailLineHeight +
+      contextLines.length * detailLineHeight + 22;
+    if (required > cardHeight - 22) {
+      throw new Error('Beteiligte oder Ergebnistext passen nicht vollständig ins Social-Layout. Bitte die Auswahl reduzieren.');
+    }
+    return {
+      image, imageSize, textX, textWidth, nameLines, factLines,
+      memberLines, contextLines, nameFontSize, nameLineHeight,
+      factFontSize, factLineHeight, detailFontSize, detailLineHeight
+    };
+  });
+
+  let y = top;
+  viewModel.results.forEach((result, index) => {
+    const layout = prepared[index];
+    ctx.fillStyle = result.isTeam ? '#E3B23C' : '#E2001A';
+    ctx.fillRect(56, y, 6, cardHeight);
+    ctx.fillStyle = 'rgba(255,255,255,.09)';
+    ctx.fillRect(56, y, width - 112, cardHeight - 2);
+    const textTop = y + Math.max(20, (cardHeight - (
+      34 + layout.nameLines.length * layout.nameLineHeight +
+      layout.factLines.length * layout.factLineHeight +
+      layout.memberLines.length * layout.detailLineHeight +
+      layout.contextLines.length * layout.detailLineHeight
+    )) / 2);
+    let currentY = textTop;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#E3B23C';
+    ctx.font = '800 23px Montserrat, Arial, sans-serif';
+    const header = result.placement ? `${result.placement}. PLATZ` : result.isTeam ? 'TEAM / STAFFEL' : 'ERGEBNIS';
+    ctx.fillText(header, layout.textX, currentY);
+    currentY += 34;
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 ${layout.nameFontSize}px Montserrat, Arial, sans-serif`;
+    layout.nameLines.forEach(line => {
+      ctx.fillText(line, layout.textX, currentY);
+      currentY += layout.nameLineHeight;
+    });
+    ctx.fillStyle = '#F3D37E';
+    ctx.font = `700 ${layout.factFontSize}px Montserrat, Arial, sans-serif`;
+    layout.factLines.forEach(line => {
+      ctx.fillText(line, layout.textX, currentY);
+      currentY += layout.factLineHeight;
+    });
+    ctx.fillStyle = '#D9E0E7';
+    ctx.font = `600 ${layout.detailFontSize}px Montserrat, Arial, sans-serif`;
+    layout.memberLines.forEach(line => {
+      ctx.fillText(line, layout.textX, currentY);
+      currentY += layout.detailLineHeight;
+    });
+    ctx.fillStyle = '#C9CCD2';
+    ctx.font = `600 ${layout.detailFontSize}px Montserrat, Arial, sans-serif`;
+    layout.contextLines.forEach(line => {
+      ctx.fillText(line, layout.textX, currentY);
+      currentY += layout.detailLineHeight;
+    });
+    const firstParticipant = result.participants[0];
+    const photoSize = layout.imageSize || 76;
+    const photoX = width - 56 - photoSize;
+    const photoY = y + (cardHeight - photoSize) / 2;
+    if (layout.image) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(photoX + photoSize / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(layout.image, photoX, photoY, photoSize, photoSize);
+      ctx.restore();
+    } else if (firstParticipant) {
+      ctx.fillStyle = 'rgba(227,178,60,.3)';
+      ctx.beginPath();
+      ctx.arc(photoX + 38, photoY + 38, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 22px Montserrat, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sportsStoryInitials(firstParticipant.name), photoX + 38, photoY + 38);
+    }
+    y += cardHeight + cardGap;
+  });
+
+  ctx.fillStyle = 'rgba(255,255,255,.72)';
+  ctx.font = '600 16px Montserrat, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin · #SLZBerlin', width / 2, height - 24);
+  return canvas;
+}
+
+function sportsStoryResultOption(row, competition) {
+  const result = sportsStoryResultViewModel(row, competition);
+  const people = result.participants.map(person => person.name).filter(Boolean).join(' · ');
+  const context = [
+    result.discipline,
+    result.category,
+    result.round,
+    result.value?.text || (
+      result.value?.number === null || result.value?.number === undefined
+        ? ''
+        : `${result.value.number}${result.value.unit ? ` ${result.value.unit}` : ''}`
+    )
+  ].filter(Boolean).join(' · ');
+  const type = ['team', 'relay', 'mixed', 'match'].includes(String(result.resultType || '').toLowerCase()) ||
+    result.participants.length > 1
+    ? 'Team / Staffel'
+    : 'Einzel';
+  return {
+    id: String(result.id),
+    result,
+    label: [people, type, context].filter(Boolean).join(' · ')
+  };
+}
+
+function sportsStoryApprovedMediaViewModel(base, definition, competition, format) {
+  const channel = ['feed-4x5', 'reel-9x16'].includes(format) ? 'social' : 'events';
+  if (typeof podiumApprovedProfileMedia !== 'function') {
+    throw new Error('Die bestehende Foto- und Datenschutzprüfung ist nicht verfügbar.');
+  }
+  return podiumApprovedProfileMedia(base, definition, channel, competition)
+    .then(approvedProfileMediaById =>
+      createSportsStoryViewModel(definition, competition.results || [], competition, {
+        approvedProfileMediaById
+      })
+    );
+}
+
+function openSportsStoryOutput(competitionId, initialStoryType = 'single-result') {
+  const competition = (window._competitionsVerwaltung || []).find(item =>
+    String(item.id) === String(competitionId)
+  );
+  if (!competition) {
+    toast('Die Veranstaltung konnte nicht mehr gefunden werden.', 'danger');
+    return;
+  }
+  const options = (competition.results || [])
+    .filter(row => String(row.competition_id || row.viewModel?.competition?.id || '') === String(competition.id))
+    .map(row => sportsStoryResultOption(row, competition))
+    .filter(item => item.id);
+  if (!options.length) {
+    toast('Für diese Veranstaltung sind keine kanonischen Ergebnisse verfügbar.', 'warning');
+    return;
+  }
+
+  const profiles = new Map();
+  for (const item of options) {
+    for (const person of item.result.participants) {
+      if (!person.profileId) continue;
+      const id = String(person.profileId);
+      if (!profiles.has(id)) profiles.set(id, person.name || id);
+    }
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.style.maxWidth = '960px';
+  modal.innerHTML = `
+    <div class="modal-header" style="background:#003366;color:#fff">
+      <div>
+        <h3 style="color:#fff;margin:0">Ausgabe erstellen · ${sportsStoryEscapeHtml(SPORTS_STORY_LABELS[initialStoryType] || 'Sports Story')}</h3>
+        <div style="font-size:.82rem;color:rgba(255,255,255,.78)">${sportsStoryEscapeHtml(competition.name)}${competition.location ? ` · ${sportsStoryEscapeHtml(competition.location)}` : ''}</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-story-close style="color:#fff">Schließen</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
+        <label>Storytyp
+          <select id="sports-story-type" style="display:block;width:100%;margin-top:5px">
+            <option value="single-result">Einzelergebnis</option>
+            <option value="athlete-selected-results">Athleten-Ergebnisse</option>
+            <option value="selected-event-results">Ausgewählte Event-Ergebnisse</option>
+          </select>
+        </label>
+        <label>Ausgabeformat
+          <select id="sports-story-format" style="display:block;width:100%;margin-top:5px">
+            <option value="feed-4x5">Social 4:5</option>
+            <option value="screen-16x9">Monitor Full 16:9</option>
+            <option value="screen-split">Monitor Split 8:9</option>
+            <option value="reel-9x16">Reel / Story 9:16</option>
+            <option value="print-a3-landscape">A3 quer</option>
+          </select>
+        </label>
+        <label>Fotos
+          <select id="sports-story-media" style="display:block;width:100%;margin-top:5px">
+            <option value="auto">Automatisch freigegebene Fotos</option>
+            <option value="none">Ohne Fotos</option>
+          </select>
+        </label>
+      </div>
+      <label id="sports-story-profile-label" style="display:block;margin-top:12px">Identifizierte Person
+        <select id="sports-story-profile" style="display:block;width:100%;margin-top:5px"></select>
+      </label>
+      <div id="sports-story-results" style="display:grid;gap:8px;margin-top:12px;max-height:320px;overflow:auto"></div>
+      <div id="sports-story-selection-count" class="text-sm text-muted" style="margin-top:8px"></div>
+      <label id="sports-story-motion-label" style="display:flex;align-items:center;gap:8px;margin-top:12px">
+        <input id="sports-story-motion" type="checkbox" checked>
+        Bewegung auf Bildschirm / Reel
+      </label>
+      <div id="sports-story-error" class="alert alert-danger" hidden style="margin-top:12px"></div>
+      <div id="sports-story-preview" style="margin-top:16px"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" id="sports-story-preview-button">Vorschau</button>
+      <button type="button" class="btn btn-outline" id="sports-story-create-button" disabled>Erstellen</button>
+    </div>`;
+  overlay.appendChild(modal);
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) overlay.remove();
+  });
+  modal.querySelector('[data-story-close]').addEventListener('click', () => overlay.remove());
+  document.body.appendChild(overlay);
+
+  const typeSelect = modal.querySelector('#sports-story-type');
+  const formatSelect = modal.querySelector('#sports-story-format');
+  const profileSelect = modal.querySelector('#sports-story-profile');
+  const profileLabel = modal.querySelector('#sports-story-profile-label');
+  const resultList = modal.querySelector('#sports-story-results');
+  const countLabel = modal.querySelector('#sports-story-selection-count');
+  const mediaSelect = modal.querySelector('#sports-story-media');
+  const motionSelect = modal.querySelector('#sports-story-motion');
+  const motionLabel = modal.querySelector('#sports-story-motion-label');
+  const previewArea = modal.querySelector('#sports-story-preview');
+  const errorArea = modal.querySelector('#sports-story-error');
+  const previewButton = modal.querySelector('#sports-story-preview-button');
+  const createButton = modal.querySelector('#sports-story-create-button');
+  typeSelect.value = SPORTS_STORY_LABELS[initialStoryType] ? initialStoryType : 'single-result';
+  let selectedIds = new Set();
+  let previewVersion = 0;
+  let currentViewModel = null;
+  let outputHtml = '';
+
+  const invalidatePreview = () => {
+    previewVersion += 1;
+    previewArea.replaceChildren();
+    currentViewModel = null;
+    outputHtml = '';
+    createButton.disabled = true;
+  };
+  const updateCount = () => {
+    countLabel.textContent = `${selectedIds.size} Ergebnis${selectedIds.size === 1 ? '' : 'se'} ausgewählt.`;
+  };
+  const currentProfileId = () => profileSelect.value;
+  const getVisibleOptions = () => {
+    if (typeSelect.value !== 'athlete-selected-results') return options;
+    const profileId = currentProfileId();
+    return options.filter(item => sportsStoryParticipantIds(item, item.result).has(profileId));
+  };
+  const renderResults = () => {
+    const type = typeSelect.value;
+    profileLabel.hidden = type !== 'athlete-selected-results';
+    profileLabel.style.display = profileLabel.hidden ? 'none' : 'block';
+    resultList.replaceChildren();
+    const visible = getVisibleOptions();
+    if (type === 'single-result') {
+      selectedIds = new Set(selectedIds.size ? [...selectedIds].slice(0, 1) : []);
+    }
+    for (const item of visible) {
+      const label = document.createElement('label');
+      label.style.cssText = 'display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid #d5dbe2;border-radius:8px';
+      const input = document.createElement('input');
+      input.type = type === 'single-result' ? 'radio' : 'checkbox';
+      input.name = 'sports-story-result';
+      input.value = item.id;
+      input.checked = selectedIds.has(item.id);
+      const text = document.createElement('span');
+      text.textContent = item.label;
+      input.addEventListener('change', () => {
+        if (type === 'single-result') selectedIds = new Set([item.id]);
+        else if (input.checked) selectedIds.add(item.id);
+        else selectedIds.delete(item.id);
+        updateCount();
+        invalidatePreview();
+      });
+      label.append(input, text);
+      resultList.append(label);
+    }
+    if (!visible.length) {
+      const empty = document.createElement('p');
+      empty.className = 'text-sm text-muted';
+      empty.textContent = type === 'athlete-selected-results'
+        ? 'Für diese Profil-ID liegen in der Veranstaltung keine Ergebnisse vor.'
+        : 'Keine Ergebnisse verfügbar.';
+      resultList.append(empty);
+    }
+    updateCount();
+  };
+
+  profileSelect.innerHTML = [...profiles.entries()].map(([id, name], index) => {
+    const repeated = [...profiles.values()].filter(value => value === name).length > 1;
+    return `<option value="${sportsStoryEscapeHtml(id)}">${sportsStoryEscapeHtml(name)}${repeated ? ` · Profil ${index + 1}` : ''}</option>`;
+  }).join('');
+  typeSelect.addEventListener('change', () => {
+    selectedIds = new Set();
+    renderResults();
+    invalidatePreview();
+  });
+  profileSelect.addEventListener('change', () => {
+    selectedIds = new Set();
+    renderResults();
+    invalidatePreview();
+  });
+  formatSelect.addEventListener('change', () => {
+    const screenLike = ['screen-16x9', 'screen-split', 'reel-9x16'].includes(formatSelect.value);
+    motionLabel.hidden = !screenLike;
+    motionLabel.style.display = screenLike ? 'flex' : 'none';
+    invalidatePreview();
+  });
+  for (const control of [mediaSelect, motionSelect]) {
+    control.addEventListener('change', invalidatePreview);
+  }
+  renderResults();
+  formatSelect.dispatchEvent(new Event('change'));
+
+  previewButton.addEventListener('click', async () => {
+    errorArea.hidden = true;
+    errorArea.textContent = '';
+    previewButton.disabled = true;
+    invalidatePreview();
+    const version = previewVersion;
+    const storyType = typeSelect.value;
+    const format = formatSelect.value;
+    const definition = {
+      family: 'sports-story',
+      storyType,
+      resultIds: [...selectedIds],
+      profileId: storyType === 'athlete-selected-results' ? currentProfileId() : null,
+      format,
+      theme: 'slzb-default',
+      media: { mode: mediaSelect.value },
+      motion: { enabled: motionSelect.checked }
+    };
+    try {
+      const base = createSportsStoryViewModel(
+        definition, competition.results || [], competition
+      );
+      currentViewModel = await sportsStoryApprovedMediaViewModel(
+        base, definition, competition, format
+      );
+      if (version !== previewVersion) return;
+      previewArea.replaceChildren();
+      if (format === 'feed-4x5') {
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = 'width:min(100%,432px);height:auto;display:block;margin:0 auto';
+        canvas.setAttribute('aria-label', 'Social Sports-Story-Vorschau');
+        await renderSportsStoryFeed(canvas, currentViewModel);
+        if (version !== previewVersion) return;
+        previewArea.append(canvas);
+        createButton.textContent = 'PNG herunterladen';
+        createButton.disabled = false;
+      } else {
+        const logoDataUrl = typeof podiumLogoDataUrl === 'function'
+          ? await podiumLogoDataUrl()
+          : null;
+        if (version !== previewVersion) return;
+        outputHtml = format === 'print-a3-landscape'
+          ? createSportsStoryPrintHtml(currentViewModel, logoDataUrl)
+          : createSportsStoryScreenHtml(currentViewModel, logoDataUrl);
+        const frameTitle = format === 'print-a3-landscape'
+          ? 'Vorschau Sports Story A3 quer'
+          : format === 'reel-9x16'
+            ? 'Vorschau Sports Story Reel / Story'
+            : format === 'screen-split'
+              ? 'Vorschau Sports Story Monitor Split'
+              : 'Vorschau Sports Story Monitor Full';
+        const frame = podiumOutputFrame(outputHtml, frameTitle, format);
+        frame.addEventListener('load', () => {
+          if (version !== previewVersion) return;
+          if (format === 'print-a3-landscape') {
+            const overflowing = [...frame.contentDocument.querySelectorAll('.story-sheet,.story-result')]
+              .some(node => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1);
+            if (overflowing) {
+              currentViewModel = null;
+              createButton.disabled = true;
+              errorArea.textContent = 'Die Angaben passen nicht vollständig ins A3-Layout. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.';
+              errorArea.hidden = false;
+              return;
+            }
+          }
+          createButton.textContent = format === 'print-a3-landscape'
+            ? 'Drucken / PDF'
+            : 'Standalone herunterladen';
+          createButton.disabled = false;
+        }, { once: true });
+        previewArea.append(frame);
+      }
+    } catch (error) {
+      if (version === previewVersion) {
+        currentViewModel = null;
+        errorArea.textContent = error.message || 'Die Sports Story konnte nicht erstellt werden.';
+        errorArea.hidden = false;
+      }
+    } finally {
+      previewButton.disabled = false;
+    }
+  });
+
+  createButton.addEventListener('click', async () => {
+    if (!currentViewModel) return;
+    try {
+      if (currentViewModel.format === 'feed-4x5') {
+        const canvas = previewArea.querySelector('canvas');
+        if (!canvas) throw new Error('Die Bildvorschau fehlt. Bitte erstelle sie erneut.');
+        const blob = await new Promise((resolve, reject) => {
+          try {
+            canvas.toBlob(result => result
+              ? resolve(result)
+              : reject(new Error('Der Social-Beitrag konnte nicht exportiert werden.')),
+            'image/png');
+          } catch (error) {
+            reject(error);
+          }
+        });
+        podiumOutputDownload(blob, `slzb-sports-story-${currentViewModel.storyType}.png`);
+      } else if (currentViewModel.format === 'print-a3-landscape') {
+        const frame = previewArea.querySelector('iframe');
+        if (!frame?.contentWindow) throw new Error('Die Druckvorschau fehlt. Bitte erstelle sie erneut.');
+        const overflowing = [...frame.contentDocument.querySelectorAll('.story-sheet,.story-result')]
+          .some(node => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1);
+        if (overflowing) throw new Error('Die Angaben passen nicht vollständig ins A3-Layout; der Druck wurde blockiert.');
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } else {
+        podiumOutputDownload(
+          new Blob([outputHtml], { type: 'text/html;charset=utf-8' }),
+          currentViewModel.format === 'reel-9x16'
+            ? `slzb-sports-story-${currentViewModel.storyType}-reel.html`
+            : `slzb-sports-story-${currentViewModel.storyType}-monitor.html`
+        );
+      }
+    } catch (error) {
+      errorArea.textContent = error.message || 'Die Sports Story konnte nicht exportiert werden.';
+      errorArea.hidden = false;
+    }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.createSportsStoryViewModel = createSportsStoryViewModel;
+  window.createSportsStoryScreenHtml = createSportsStoryScreenHtml;
+  window.createSportsStoryPrintHtml = createSportsStoryPrintHtml;
+  window.renderSportsStoryFeed = renderSportsStoryFeed;
+  window.openSportsStoryOutput = openSportsStoryOutput;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    SPORTS_STORY_FORMATS,
+    SPORTS_STORY_LABELS,
+    createSportsStoryViewModel,
+    createSportsStoryScreenHtml,
+    createSportsStoryPrintHtml,
+    sportsStoryApprovedMediaViewModel,
+    renderSportsStoryFeed
+  };
+}

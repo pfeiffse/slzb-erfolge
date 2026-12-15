@@ -944,3 +944,157 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
   expect(errors).toEqual([]);
 });
 }
+
+test("sports-story formats render representative previews and standalone exports", async ({ page }, testInfo) => {
+  test.setTimeout(60000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/tests/e2e/blank.html");
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
+  await page.evaluate(() => {
+    const participants = (ids, names, roles = []) => ids.map((id, index) => ({
+      athlete_profile_id: id,
+      participant_role: roles[index] || "athlete",
+      position: index + 1,
+      is_reserve: roles[index] === "Reserve",
+      profile: { id, name: names[index], bild_url: null }
+    }));
+    const rows = [
+      {
+        id: "story-r1", competition_id: "story-event", athlete_profile_id: "p1",
+        result_type: "individual", discipline: "100 m", round: "Finale",
+        placement: 1, result_text: "12,34 s", status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: participants(["p1"], ["Alex Strongfield"])
+      },
+      {
+        id: "story-r2", competition_id: "story-event", athlete_profile_id: "p1",
+        result_type: "individual", discipline: "200 m", round: "Finale",
+        placement: 2, result_text: "25,67 s", status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: participants(["p1"], ["Alex Strongfield"])
+      },
+      {
+        id: "story-r3", competition_id: "story-event", athlete_profile_id: "p2",
+        result_type: "individual", discipline: "400 m", round: "Finale",
+        placement: 3, result_text: "58,90 s", status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: participants(["p2"], ["Jordan Strongfield"])
+      },
+      {
+        id: "story-r4", competition_id: "story-event", athlete_profile_id: null,
+        result_type: "relay", discipline: "4 × 100 m", round: "Finale",
+        placement: null, result_text: "49,20 s", status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: participants(
+          ["p2", "p3"],
+          ["Jordan Strongfield", "Taylor Relay"],
+          ["Startläufer", "Schlussläufer"]
+        )
+      }
+    ];
+    const competition = {
+      id: "story-event",
+      name: "Berliner Nachwuchsmeisterschaften",
+      location: "Berlin",
+      starts_on: "2026-12-10",
+      ends_on: "2026-12-11",
+      results: rows
+    };
+    window._competitionsVerwaltung = [competition];
+    window.toast = () => {};
+    window.pruefeDatenschutzKanal = async names => ({
+      allowed: true,
+      decisions: names.map(name => ({
+        name, nameBlocked: false, photoBlocked: false
+      }))
+    });
+    window.ladeLogo = async () => null;
+    window.openSportsStoryOutput(competition.id, "single-result");
+  });
+
+  const type = page.locator("#sports-story-type");
+  const format = page.locator("#sports-story-format");
+  const result = id => page.locator(`#sports-story-results input[value="${id}"]`);
+  const preview = async (formatValue, motionOff = false) => {
+    await format.selectOption(formatValue);
+    if (motionOff) await page.locator("#sports-story-motion").uncheck();
+    await page.locator("#sports-story-preview-button").click();
+    await expect(page.locator("#sports-story-create-button")).toBeEnabled();
+  };
+  const screenshotFrame = async (title, filename) => {
+    const frame = page.getByTitle(title);
+    await expect(frame).toBeVisible();
+    await frame.screenshot({ path: testInfo.outputPath(filename) });
+    return frame;
+  };
+
+  await expect(page.getByRole("heading", { name: "Ausgabe erstellen · Ergebnis" })).toBeVisible();
+  await result("story-r1").check();
+  await preview("screen-split", true);
+  const split = await screenshotFrame("Vorschau Sports Story Monitor Split", "single-split.png");
+  expect(await split.evaluate(frame => frame.contentDocument.body.innerText)).toContain("Alex Strongfield");
+
+  await type.selectOption("single-result");
+  await result("story-r1").check();
+  await preview("feed-4x5");
+  await page.getByLabel("Social Sports-Story-Vorschau").screenshot({
+    path: testInfo.outputPath("single-social.png")
+  });
+
+  await type.selectOption("athlete-selected-results");
+  await page.locator("#sports-story-profile").selectOption("p1");
+  await result("story-r1").check();
+  await result("story-r2").check();
+  await preview("reel-9x16", true);
+  const reel = await screenshotFrame("Vorschau Sports Story Reel / Story", "athlete-reel.png");
+  const reelText = await reel.evaluate(frame => frame.contentDocument.body.innerText.toLocaleLowerCase("de"));
+  expect(reelText).toContain("ausgewählte ergebnisse");
+  expect(reelText).toContain("12,34 s");
+  expect(reelText).toContain("25,67 s");
+  const reelDownload = page.waitForEvent("download");
+  await page.locator("#sports-story-create-button").click();
+  const standaloneReel = await reelDownload;
+  expect(standaloneReel.suggestedFilename()).toBe(
+    "slzb-sports-story-athlete-selected-results-reel.html"
+  );
+  const standaloneHtml = await readFile(await standaloneReel.path(), "utf8");
+  expect(standaloneHtml).not.toMatch(/https?:\/\/|slzb-v3\//);
+  const standalonePage = await page.context().newPage();
+  await standalonePage.route("**/*", route => route.abort());
+  await standalonePage.emulateMedia({ reducedMotion: "reduce" });
+  await standalonePage.setContent(standaloneHtml);
+  await expect(standalonePage.locator('.scene[data-phase="selection"]')).toHaveClass(/active/);
+  await expect(standalonePage.locator(".scene.active")).toContainText("Alex Strongfield");
+  await standalonePage.close();
+
+  await preview("print-a3-landscape");
+  const print = await screenshotFrame("Vorschau Sports Story A3 quer", "athlete-a3.png");
+  expect((await print.evaluate(frame => frame.contentDocument.body.innerText))
+    .toLocaleLowerCase("de")).toContain("ausgewählte ergebnisse");
+
+  await type.selectOption("selected-event-results");
+  await result("story-r1").check();
+  await result("story-r3").check();
+  await result("story-r4").check();
+  await preview("screen-16x9", true);
+  const full = await screenshotFrame("Vorschau Sports Story Monitor Full", "event-full.png");
+  const fullText = await full.evaluate(frame => frame.contentDocument.body.innerText.toLocaleLowerCase("de"));
+  expect(fullText).toContain("ausgewählte slzb-ergebnisse");
+  expect(fullText).toContain("team / staffel");
+
+  await preview("feed-4x5");
+  await page.getByLabel("Social Sports-Story-Vorschau").screenshot({
+    path: testInfo.outputPath("event-social.png")
+  });
+  const download = page.waitForEvent("download");
+  await page.locator("#sports-story-create-button").click();
+  const standalone = await download;
+  expect(standalone.suggestedFilename()).toBe(
+    "slzb-sports-story-selected-event-results.png"
+  );
+  expect(errors).toEqual([]);
+});

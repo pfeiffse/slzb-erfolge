@@ -49,6 +49,15 @@ function broadcastPodiumOeffnen() {
   openPodiumOutput(competition.id);
 }
 
+function broadcastSportsStoryOeffnen(storyType) {
+  const competition = broadcastAktuelleCompetition();
+  if (!competition) {
+    toast('Bitte zuerst eine Veranstaltung auswählen.', 'warning');
+    return;
+  }
+  openSportsStoryOutput(competition.id, storyType);
+}
+
 
 function broadcastPhaseCard(
   title,
@@ -3932,7 +3941,7 @@ async function renderBroadcastStudio() {
           </p>
         </div>
 
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           ${APP.returnToCompetitionWorkspace ? `
             <button
               type="button"
@@ -3983,11 +3992,22 @@ async function renderBroadcastStudio() {
       <section class="card" style="padding:18px;margin-bottom:16px">
         <h2 style="margin:0 0 6px">Ausgaben erstellen</h2>
         <p class="text-sm text-muted" style="margin:0 0 14px">
-          Platz 1–3 einer Disziplin als Instagram-Beitrag oder Schulmonitor-Ausgabe.
+          PODIUM oder ausgewählte Ergebnisse aus der aktuellen Veranstaltung manuell ausgeben.
         </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button type="button" class="btn btn-primary" onclick="broadcastPodiumOeffnen()">
           Podium
         </button>
+        <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('single-result')">
+          Einzelergebnis
+        </button>
+        <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('athlete-selected-results')">
+          Athleten-Ergebnisse
+        </button>
+        <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('selected-event-results')">
+          Ausgewählte Event-Ergebnisse
+        </button>
+        </div>
       </section>
 
       <div

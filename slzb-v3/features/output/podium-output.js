@@ -876,6 +876,28 @@ function podiumDefinitionFor(group, format, mediaMode, motionEnabled) {
   };
 }
 
+function podiumOutputFrame(html, title, format) {
+  const dimensions = PODIUM_FORMATS[format];
+  if (!dimensions) throw new Error('Das gewählte Vorschauformat wird nicht unterstützt.');
+  const frame = document.createElement('iframe');
+  frame.title = title;
+  frame.srcdoc = html;
+  frame.style.width = '100%';
+  frame.style.aspectRatio = `${dimensions.width} / ${dimensions.height}`;
+  frame.style.border = '1px solid #444';
+  frame.style.background = '#15171b';
+  return frame;
+}
+
+function podiumOutputDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 async function podiumApprovedProfileMedia(vm, definition, channel, competition) {
   const names = vm.results.flatMap(result =>
     result.participants.map(participant => participant.name)
@@ -1129,18 +1151,12 @@ function openPodiumOutput(competitionId) {
         screenHtml = format === 'print-a3-landscape'
           ? createPodiumPrintHtml(viewModel, logoDataUrl)
           : createPodiumScreenHtml(viewModel, logoDataUrl);
-        const frame = document.createElement('iframe');
-        frame.title = format === 'screen-split'
+        const frameTitle = format === 'screen-split'
           ? 'Vorschau des Split-Screen-Podiums'
           : format === 'reel-9x16' ? 'Vorschau Reel / Story'
             : format === 'print-a3-landscape' ? 'Vorschau A3 quer'
               : 'Vorschau des dynamischen Schulmonitor-Podiums';
-        frame.srcdoc = screenHtml;
-        frame.style.width = '100%';
-        const dimensions = PODIUM_FORMATS[format];
-        frame.style.aspectRatio = `${dimensions.width} / ${dimensions.height}`;
-        frame.style.border = '1px solid #444';
-        frame.style.background = '#15171b';
+        const frame = podiumOutputFrame(screenHtml, frameTitle, format);
         frame.addEventListener('load', () => {
           if (version !== previewVersion) return;
           currentViewModel = viewModel;
@@ -1178,12 +1194,7 @@ function openPodiumOutput(competitionId) {
         podiumOpenError('Der Instagram-Beitrag konnte nicht exportiert werden.');
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'slzb-podium-instagram.png';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      podiumOutputDownload(blob, 'slzb-podium-instagram.png');
     } else if (currentViewModel.format === 'print-a3-landscape') {
       const frame = previewArea.querySelector('iframe');
       if (!frame?.contentWindow) {
@@ -1200,29 +1211,30 @@ function openPodiumOutput(competitionId) {
       frame.contentWindow.print();
     } else {
       const blob = new Blob([screenHtml], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = currentViewModel.format === 'reel-9x16'
+      const filename = currentViewModel.format === 'reel-9x16'
         ? 'slzb-podium-reel.html' : 'slzb-podium-schulmonitor.html';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      podiumOutputDownload(blob, filename);
     }
   });
 }
 
 if (typeof window !== 'undefined') {
+  window.PODIUM_FORMATS = PODIUM_FORMATS;
   window.findPodiumCandidates = findPodiumCandidates;
   window.createPodiumOutputViewModel = createPodiumOutputViewModel;
   window.podiumLogoDataUrl = podiumLogoDataUrl;
   window.renderPodiumFeed = renderPodiumFeed;
   window.createPodiumScreenHtml = createPodiumScreenHtml;
   window.createPodiumPrintHtml = createPodiumPrintHtml;
+  window.podiumOutputFrame = podiumOutputFrame;
+  window.podiumOutputDownload = podiumOutputDownload;
   window.openPodiumOutput = openPodiumOutput;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PODIUM_FORMATS,
+    podiumOutputFrame,
+    podiumOutputDownload,
     createPodiumOutputViewModel,
     createPodiumScreenHtml,
     createPodiumPrintHtml,

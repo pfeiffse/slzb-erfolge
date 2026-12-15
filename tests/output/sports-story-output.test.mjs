@@ -1,0 +1,387 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+require('../../slzb-v3/features/events/competition-result-view-model.js');
+const podium = require('../../slzb-v3/features/output/podium-output.js');
+const {
+  SPORTS_STORY_FORMATS,
+  SPORTS_STORY_LABELS,
+  createSportsStoryViewModel,
+  createSportsStoryScreenHtml,
+  createSportsStoryPrintHtml,
+  sportsStoryApprovedMediaViewModel
+} = require('../../slzb-v3/features/output/sports-story-output.js');
+
+const competition = {
+  id: 'event-1',
+  name: 'Berliner Meisterschaft',
+  location: 'Berlin',
+  starts_on: '2026-12-10',
+  ends_on: '2026-12-11'
+};
+
+function result(id, options = {}) {
+  const participants = options.participants || [{
+    athlete_profile_id: options.profileId || `profile-${id}`,
+    participant_role: 'athlete',
+    position: 1,
+    is_reserve: false,
+    profile: {
+      id: options.profileId || `profile-${id}`,
+      name: options.name || `Person ${id}`,
+      bild_url: options.photo || null
+    }
+  }];
+  return {
+    id,
+    competition_id: options.competitionId || competition.id,
+    athlete_profile_id: options.directProfileId || null,
+    result_type: options.resultType || (participants.length > 1 ? 'relay' : 'individual'),
+    discipline: options.discipline || '100 m',
+    round: options.round || 'Finale',
+    placement: options.placement ?? 1,
+    medal: options.medal || null,
+    result_text: options.resultText ?? '12,34 s',
+    result_value: options.resultValue ?? null,
+    result_unit: options.resultUnit || '',
+    status: options.publicationStatus || 'bestaetigt',
+    source_data: {
+      _import: {
+        category: options.category || 'U18',
+        result_status: options.sportingStatus || 'OK'
+      }
+    },
+    participants
+  };
+}
+
+function definition(storyType, resultIds, overrides = {}) {
+  return {
+    storyType,
+    resultIds,
+    profileId: overrides.profileId || null,
+    format: overrides.format || 'screen-16x9',
+    media: overrides.media || { mode: 'auto' },
+    motion: overrides.motion || { enabled: false }
+  };
+}
+
+const eventResults = [
+  result('r1', { profileId: 'p1', directProfileId: 'p1', name: 'Alex Strongfield' }),
+  result('r2', { profileId: 'p1', name: 'Alex Strongfield', discipline: '200 m' }),
+  result('r3', { profileId: 'p2', name: 'Jordan Strongfield', placement: 2 })
+];
+
+test('single, athlete and selected-event stories use neutral labels and canonical IDs', () => {
+  const single = createSportsStoryViewModel(
+    definition('single-result', ['r1']),
+    eventResults,
+    competition
+  );
+  const athlete = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['r1', 'r2'], { profileId: 'p1' }),
+    eventResults,
+    competition
+  );
+  const selectedEvent = createSportsStoryViewModel(
+    definition('selected-event-results', ['r1', 'r3']),
+    eventResults,
+    competition
+  );
+
+  assert.equal(single.family, 'sports-story');
+  assert.equal(single.storyLabel, 'Ergebnis');
+  assert.deepEqual(single.resultIds, ['r1']);
+  assert.equal(athlete.storyLabel, 'Ausgewählte Ergebnisse');
+  assert.equal(athlete.profileId, 'p1');
+  assert.deepEqual(athlete.resultIds, ['r1', 'r2']);
+  assert.equal(selectedEvent.storyLabel, 'Ausgewählte SLZB-Ergebnisse');
+  assert.deepEqual(selectedEvent.resultIds, ['r1', 'r3']);
+  for (const model of [single, athlete, selectedEvent]) {
+    assert.doesNotMatch(model.storyLabel, /alle|gesamt|vollständig|Meisterschaft/i);
+    assert.equal(model.competition.id, competition.id);
+  }
+  assert.deepEqual(SPORTS_STORY_LABELS, {
+    'single-result': 'Ergebnis',
+    'athlete-selected-results': 'Ausgewählte Ergebnisse',
+    'selected-event-results': 'Ausgewählte SLZB-Ergebnisse'
+  });
+});
+
+test('result IDs deduplicate repeated direct and participant paths without merging names', () => {
+  const duplicate = result('same-result', {
+    profileId: 'p1',
+    directProfileId: 'p1',
+    name: 'Alex Strongfield'
+  });
+  const otherSameName = result('other-result', {
+    profileId: 'p2',
+    name: 'Alex Strongfield',
+    discipline: '200 m'
+  });
+  const model = createSportsStoryViewModel(
+    definition('selected-event-results', ['same-result', 'same-result', 'other-result']),
+    [duplicate, { ...duplicate }, otherSameName],
+    competition
+  );
+  assert.deepEqual(model.resultIds, ['same-result', 'other-result']);
+
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('athlete-selected-results', ['same-result', 'other-result'], { profileId: 'p1' }),
+      [duplicate, otherSameName],
+      competition
+    ),
+    /dieselbe identifizierte Person/
+  );
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('selected-event-results', ['same-result', 'same-result']),
+      [duplicate, result('same-result', { profileId: 'p2', name: 'Different person' })],
+      competition
+    ),
+    /widersprüchlich/
+  );
+});
+
+test('athlete identity is taken from direct and participant assignment, never from names', () => {
+  const direct = result('direct', {
+    profileId: 'unrelated',
+    directProfileId: 'p1',
+    name: 'Shared Name'
+  });
+  const participant = result('participant', {
+    profileId: 'p1',
+    name: 'Shared Name',
+    discipline: '200 m'
+  });
+  const model = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['direct', 'participant'], { profileId: 'p1' }),
+    [direct, participant],
+    competition
+  );
+  assert.deepEqual(model.resultIds, ['direct', 'participant']);
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('athlete-selected-results', ['direct', 'participant'], { profileId: 'not-a-profile' }),
+      [direct, participant],
+      competition
+    ),
+    /dieselbe identifizierte Person/
+  );
+});
+
+test('selected results must belong to the exact event ID', () => {
+  const otherEvent = result('elsewhere', {
+    competitionId: 'event-2',
+    profileId: 'p2',
+    name: 'Jordan Strongfield'
+  });
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('selected-event-results', ['r1', 'elsewhere']),
+      [eventResults[0], otherEvent],
+      competition
+    ),
+    /gewählten Veranstaltung/
+  );
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('single-result', ['no-event']),
+      [{ ...eventResults[0], id: 'no-event', competition_id: null }],
+      competition
+    ),
+    /gewählten Veranstaltung/
+  );
+});
+
+test('team and relay members preserve order, roles, positions and reserve markers', () => {
+  const relay = result('relay', {
+    resultType: 'relay',
+    placement: 2,
+    participants: [
+      {
+        athlete_profile_id: 'p2',
+        participant_role: 'Schlussläufer',
+        position: 2,
+        is_reserve: true,
+        profile: { id: 'p2', name: 'Relay Member B' }
+      },
+      {
+        athlete_profile_id: 'p1',
+        participant_role: 'Startläufer',
+        position: 1,
+        is_reserve: false,
+        profile: { id: 'p1', name: 'Relay Member A' }
+      }
+    ]
+  });
+  const model = createSportsStoryViewModel(
+    definition('single-result', ['relay']),
+    [relay],
+    competition
+  );
+  assert.equal(model.results[0].isTeam, true);
+  assert.deepEqual(model.results[0].participants.map(person => ({
+    name: person.name,
+    role: person.role,
+    position: person.position,
+    isReserve: person.isReserve
+  })), [
+    { name: 'Relay Member A', role: 'Startläufer', position: 1, isReserve: false },
+    { name: 'Relay Member B', role: 'Schlussläufer', position: 2, isReserve: true }
+  ]);
+  const html = createSportsStoryPrintHtml(model);
+  assert.match(html, /Startläufer/);
+  assert.match(html, /Position 2 · Schlussläufer · Reserve/);
+  assert.match(html, /Team \/ Staffel/);
+});
+
+test('DNS, DNF and DSQ never render as a place or medal', () => {
+  for (const status of ['DNS', 'DNF', 'DSQ']) {
+    const row = result(`status-${status}`, {
+      sportingStatus: status,
+      placement: 1,
+      medal: 'Gold'
+    });
+    const model = createSportsStoryViewModel(
+      definition('single-result', [row.id]),
+      [row],
+      competition
+    );
+    assert.equal(model.results[0].placement, null);
+    assert.equal(model.results[0].medal, null);
+    assert.equal(model.results[0].resultText, '12,34 s');
+    assert.match(createSportsStoryPrintHtml(model), new RegExp(status));
+  }
+});
+
+test('only explicitly approved profile media enters the story model', async () => {
+  const original = globalThis.podiumApprovedProfileMedia;
+  const seen = [];
+  globalThis.podiumApprovedProfileMedia = async (base, config, channel, event) => {
+    seen.push({ ids: base.resultIds, mode: config.media.mode, channel, eventId: event.id });
+    return { p1: 'data:image/png;base64,UE5H' };
+  };
+  const competitionWithResults = { ...competition, results: eventResults };
+  try {
+    const config = definition('single-result', ['r1'], { format: 'feed-4x5' });
+    const base = createSportsStoryViewModel(config, eventResults, competition);
+    const approved = await sportsStoryApprovedMediaViewModel(
+      base, config, competitionWithResults, config.format
+    );
+    assert.deepEqual(seen, [{
+      ids: ['r1'],
+      mode: 'auto',
+      channel: 'social',
+      eventId: competition.id
+    }]);
+    assert.equal(approved.results[0].participants[0].profileMedia, 'data:image/png;base64,UE5H');
+
+    const without = definition('single-result', ['r1'], {
+      format: 'screen-16x9',
+      media: { mode: 'none' }
+    });
+    const noMedia = await sportsStoryApprovedMediaViewModel(
+      createSportsStoryViewModel(without, eventResults, competition),
+      without,
+      competitionWithResults,
+      without.format
+    );
+    assert.equal(noMedia.results[0].participants[0].profileMedia, null);
+    assert.equal(seen[1].mode, 'none');
+    assert.equal(seen[1].channel, 'events');
+  } finally {
+    if (original === undefined) delete globalThis.podiumApprovedProfileMedia;
+    else globalThis.podiumApprovedProfileMedia = original;
+  }
+});
+
+test('too many selected results block the format without dropping any facts', () => {
+  const rows = Array.from({ length: 4 }, (_, index) =>
+    result(`overflow-${index}`, {
+      profileId: `p${index}`,
+      name: `Athlete ${index}`,
+      discipline: `${100 + index} m`
+    })
+  );
+  assert.throws(
+    () => createSportsStoryViewModel(
+      definition('selected-event-results', rows.map(row => row.id), { format: 'feed-4x5' }),
+      rows,
+      competition
+    ),
+    /höchstens 3 Ergebnisse vollständig/
+  );
+  const allowed = createSportsStoryViewModel(
+    definition('selected-event-results', rows.slice(0, 4).map(row => row.id), {
+      format: 'screen-16x9'
+    }),
+    rows,
+    competition
+  );
+  assert.equal(allowed.results.length, 4);
+});
+
+test('sports stories share all five PODIUM format dimensions and reduced-motion behavior', () => {
+  const expectedFormats = {
+    'feed-4x5': [1080, 1350],
+    'screen-16x9': [1920, 1080],
+    'screen-split': [960, 1080],
+    'reel-9x16': [1080, 1920],
+    'print-a3-landscape': [420, 297]
+  };
+  for (const [format, dimensions] of Object.entries(expectedFormats)) {
+    assert.deepEqual(
+      [SPORTS_STORY_FORMATS[format].width, SPORTS_STORY_FORMATS[format].height],
+      [podium.PODIUM_FORMATS[format].width, podium.PODIUM_FORMATS[format].height]
+    );
+    assert.deepEqual(
+      [SPORTS_STORY_FORMATS[format].width, SPORTS_STORY_FORMATS[format].height],
+      dimensions
+    );
+  }
+  const model = createSportsStoryViewModel(
+    definition('single-result', ['r1'], { motion: { enabled: false } }),
+    eventResults,
+    competition
+  );
+  const athlete = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['r1', 'r2'], {
+      profileId: 'p1',
+      motion: { enabled: false }
+    }),
+    eventResults,
+    competition
+  );
+  const event = createSportsStoryViewModel(
+    definition('selected-event-results', ['r1', 'r3'], {
+      motion: { enabled: false }
+    }),
+    eventResults,
+    competition
+  );
+  for (const story of [model, athlete, event]) {
+    for (const format of Object.keys(expectedFormats)) {
+      const variant = createSportsStoryViewModel(
+        {
+          ...definition(story.storyType, story.resultIds, {
+            profileId: story.profileId,
+            motion: { enabled: false }
+          }),
+          format
+        },
+        eventResults,
+        competition
+      );
+      assert.deepEqual(variant.resultIds, story.resultIds);
+    }
+  }
+  const html = createSportsStoryScreenHtml(model);
+  assert.match(html, /motion-off/);
+  assert.match(html, /staticScene\(\)/);
+  assert.match(html, /dataset\.phase='selection'/);
+});
