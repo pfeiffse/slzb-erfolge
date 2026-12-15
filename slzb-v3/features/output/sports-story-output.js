@@ -545,6 +545,9 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   .single-result .story-grid{display:block;padding:1.5cqh 4cqw}
   .single-result .story-result{height:100%;display:grid;grid-template-columns:55% 1fr;gap:2cqw;padding:0;background:#fff;border:0}
   .single-result .result-photo,.single-result .photo-fallback{width:100%;height:100%;max-height:100%;object-fit:cover}
+  .single-result .photo-fallback{background:linear-gradient(135deg,#e2001a 0%,#a90020 46%,#003366 100%);color:#fff}
+  .single-result .photo-fallback strong{font-size:clamp(64px,18cqh,220px);color:rgba(255,255,255,.94)}
+  .single-result .photo-fallback span{font-size:clamp(20px,3cqh,42px);color:#fff}
   .single-result .people{padding:2cqh 2cqw;background:rgba(255,255,255,.92);border-left:.45cqw solid #e2001a}
   .single-result .names{font-size:clamp(28px,4cqh,60px);color:#003366}
   .single-result .facts{margin-top:20px}
