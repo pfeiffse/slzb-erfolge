@@ -376,16 +376,66 @@ function createSportsStoryScreenHtml(viewModel, logoDataUrl = null) {
 .story-screen.format-screen-split .event{font-size:clamp(30px,4.2cqh,46px)}
 .story-screen.format-reel .event{font-size:clamp(32px,4.5cqh,50px)}
 ${isScreenSized ? `.story-screen.${formatClass}{width:100vw;height:100vh;padding:0;container-type:size}.format-screen-split .brand{top:3cqh;left:6cqw;height:6cqh}.format-screen-split .brand-logo{height:6cqh;max-height:64px}.format-screen-split .story-label{top:4cqh;right:6cqw;font-size:clamp(13px,2.2cqh,24px)}.format-screen-split .scene{inset:14cqh 6cqw 9cqh}.format-screen-split .event{font-size:clamp(34px,6cqh,68px)}.format-screen-split .subline{font-size:clamp(17px,3cqh,34px)}.format-screen-split .result-card{padding:4cqh 5cqw;border-left-width:1cqw}.format-screen-split .names{font-size:clamp(25px,5.5cqh,60px)}.format-screen-split .value{font-size:clamp(22px,3.8cqh,42px)}.format-screen-split .story-result{grid-template-columns:minmax(0,25cqw) 1fr;gap:2cqw;padding:1.4cqh 2.5cqw}.format-screen-split .story-result .names{font-size:clamp(18px,3.4cqh,36px)}.format-screen-split .story-result .value{font-size:clamp(16px,2.5cqh,27px)}.format-screen-split .footer{bottom:2.4cqh;font-size:clamp(11px,1.4cqh,16px)}.format-reel .brand{top:8cqh;left:8cqw}.format-reel .story-label{top:9cqh;right:8cqw}.format-reel .scene{inset:19cqh 8cqw 13cqh}.format-reel .event{font-size:clamp(34px,6cqh,76px)}.format-reel .result-card{padding:4cqh 5cqw}.format-reel .names{font-size:clamp(24px,4.5cqh,64px)}.format-reel .story-result{grid-template-columns:1fr;gap:1cqh;padding:1.5cqh 3cqw}.format-reel .story-result .names{font-size:clamp(17px,2.8cqh,40px)}.format-reel .story-result .value{font-size:clamp(16px,2.4cqh,32px)}.format-reel .footer{bottom:5cqh}` : ''}
+.story-screen #story-scenes{position:absolute;inset:0;z-index:1}
+.story-screen .scene{overflow:hidden;isolation:isolate;background:linear-gradient(135deg,#003366,#101820 64%,#24151a)}
+.story-screen .scene::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,rgba(2,12,24,.92),rgba(2,12,24,.18) 68%,rgba(2,12,24,.2)),linear-gradient(115deg,rgba(0,20,42,.35),transparent 64%);pointer-events:none}
+.story-screen .hero-photo{position:absolute;inset:0;width:100%;height:100%;z-index:-1;object-fit:cover;object-position:center 20%}
+.story-screen .scene.graphic-fallback::after{content:attr(data-sport);position:absolute;z-index:0;right:-3%;bottom:-12%;max-width:90%;font-size:clamp(80px,18cqh,300px);line-height:.8;font-weight:950;font-style:italic;letter-spacing:-.06em;text-align:right;color:rgba(255,255,255,.08);text-transform:uppercase;pointer-events:none}
+.story-screen .scene>*:not(.hero-photo){position:relative;z-index:1}
+.story-screen .result-scene{align-items:flex-end;justify-content:flex-end;padding:0 6cqw 8cqh}
+.story-screen .result-card{width:min(78%,1360px);max-height:70%;padding:2.8cqh 3.2cqw;border:0;border-left:8px solid #e2001a;border-radius:12px;background:rgba(4,27,51,.86);box-shadow:0 18px 48px rgba(0,0,0,.32);backdrop-filter:blur(2px);overflow-wrap:anywhere}
+.story-screen .result-card[data-team="true"]{border-left-color:#e3b23c}
+.story-screen .result-card .names{font-size:clamp(34px,5.4cqh,82px);font-style:italic;letter-spacing:-.025em}
+.story-screen .placement{color:#fff;font-size:clamp(22px,3cqh,38px);letter-spacing:.1em}
+.story-screen .result-card .value{color:#fff;font-size:clamp(25px,4cqh,58px);font-weight:850}
+.story-screen .result-card .value::before{content:"";display:inline-block;width:.18em;height:.8em;margin-right:.35em;background:#e2001a}
+.story-screen .story-result{grid-template-columns:minmax(0,23cqw) minmax(0,1fr);grid-template-areas:"photo rank" "photo details";grid-template-rows:auto 1fr;align-items:center;padding:1.5cqh 2cqw;border:1px solid rgba(255,255,255,.16);border-left:6px solid #e2001a;border-radius:10px;background:rgba(4,27,51,.78);backdrop-filter:blur(2px)}
+.story-screen .story-result[data-team="true"]{border-left-color:#e3b23c}
+.story-screen .story-result .story-photo,.story-screen .story-result .story-photo-fallback{grid-area:photo}
+.story-screen .story-result .placement{grid-area:rank}
+.story-screen .story-result .details{grid-area:details;min-width:0}
+.story-screen .story-result .names{font-size:clamp(20px,3.3cqh,46px);font-style:italic}
+.story-screen .story-result .placement{font-size:clamp(18px,2.5cqh,34px)}
+.story-screen .story-photo{width:100%;height:100%;min-height:0;max-height:100%;object-fit:cover;object-position:center 20%;border-radius:6px}
+.story-screen .story-photo-fallback{display:grid;place-items:center;min-height:100%;border-radius:6px;background:linear-gradient(145deg,#164b78,#081a2d);font-size:clamp(22px,4cqh,54px);font-weight:900;color:#fff}
+.story-screen .story-result .story-photo-fallback{width:100%;height:100%;min-height:0;border-radius:6px}
+.story-screen .brand,.story-screen .story-label,.story-screen .footer{z-index:3}
+.story-screen.motion-enabled .scene.active:not(.exiting){animation:sceneWipeIn .62s cubic-bezier(.2,.72,.24,1) both}
+.story-screen.motion-enabled .scene.exiting{animation:sceneWipeOut .42s cubic-bezier(.7,0,.3,1) both}
+.story-screen.motion-enabled .scene.active:not(.exiting) .result-card,.story-screen.motion-enabled .scene.active:not(.exiting) .story-result{animation:glassReveal .65s .16s cubic-bezier(.2,.72,.24,1) both}
+.story-screen.motion-enabled .scene.active:not(.exiting) .hero-photo{animation:heroSettle 5s ease-out both}
+@keyframes sceneWipeIn{from{clip-path:polygon(0 0,100% 0,100% 0,0 0)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes sceneWipeOut{to{clip-path:polygon(100% 0,100% 100%,100% 100%,100% 0)}}
+@keyframes glassReveal{from{opacity:0;transform:translateY(3cqh)}to{opacity:1;transform:translateY(0)}}
+@keyframes heroSettle{from{transform:scale(1.035)}to{transform:scale(1)}}
+.story-screen.format-reel .brand,.story-screen.format-reel .story-label{display:none}
+.story-screen.format-reel .footer{bottom:2cqh;font-size:clamp(10px,1.1cqh,14px);color:rgba(255,255,255,.6)}
+.story-screen.format-reel .scene{inset:5cqh 6cqw 7cqh}
+.story-screen.format-reel .result-scene{padding:0 6cqw 8cqh}
+.story-screen.format-reel .result-card{width:88%;max-height:42%;padding:2.5cqh 4cqw}
+.story-screen.format-reel .story-page .story-list{gap:1.2cqh}
+.story-screen.format-reel .story-result{grid-template-columns:minmax(0,26cqw) minmax(0,1fr)}
+.story-screen.format-reel .story-photo{height:100%}
+.story-screen.format-screen-split .result-card{width:88%;max-height:40%;padding:2cqh 3cqw}
+.story-screen.format-screen-split .result-card .placement{font-size:clamp(20px,2.4cqh,28px)}
+.story-screen.format-screen-split .result-card .names{font-size:clamp(30px,4.2cqh,46px);margin:8px 0}
+.story-screen.format-screen-split .result-card .value{font-size:clamp(22px,3.2cqh,34px);margin-top:8px}
+.story-screen.format-screen-split .result-card .context{font-size:clamp(14px,1.7cqh,18px);margin-top:8px}
+.story-screen.format-screen-split .result-card .members{gap:8px;margin-top:12px}
+.story-screen.format-screen-split .result-card .members img,.story-screen.format-screen-split .result-card .member-fallback{width:44px;height:44px}
+.story-screen.format-screen-full .result-card{width:68%;max-height:58%;margin-right:3cqw}
+@media(prefers-reduced-motion:reduce){.story-screen.motion-enabled .scene,.story-screen.motion-enabled .scene *{animation:none!important;transition:none!important}}
 </style></head><body><main class="story-screen ${formatClass}${viewModel.motion.enabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="story-label">${title}</div><div id="story-scenes"></div><div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="sports-story-data">${embeddedData}</script><script>
 const data=JSON.parse(document.getElementById('sports-story-data').textContent);const root=document.getElementById('story-scenes');const safe=value=>String(value??'');const make=(tag,cls,text)=>{const node=document.createElement(tag);node.className=cls;node.textContent=safe(text);return node};const reel=${isReel};const split=${isSplit};const rootScreen=document.querySelector('.story-screen');const initials=name=>String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase('de');
+const addHero=(scene,result)=>{const person=result&&!result.isTeam&&result.participants.find(item=>item.profileMedia);if(person){const image=document.createElement('img');image.className='hero-photo';image.src=person.profileMedia;image.alt='';image.onerror=()=>image.remove();scene.prepend(image)}else{scene.classList.add('graphic-fallback');scene.dataset.sport=result&&result.discipline||'SLZB'}};const addStoryPhoto=(row,result)=>{const person=result&&!result.isTeam&&result.participants.find(item=>item.profileMedia);if(person){const image=document.createElement('img');image.className='story-photo';image.src=person.profileMedia;image.alt='';image.onerror=()=>image.replaceWith(make('span','story-photo-fallback member-fallback',initials(person.name)));row.prepend(image)}else{row.prepend(make('span','story-photo-fallback member-fallback',result.isTeam?'TEAM':initials(result.participants[0]?.name)))}};
 const members=(target,people,allowPhotos=true)=>{if(!allowPhotos)return;const box=make('div','members','');for(const person of people){if(person.profileMedia){const image=document.createElement('img');image.src=person.profileMedia;image.alt='';image.onerror=()=>image.replaceWith(make('span','member-fallback',initials(person.name)));box.append(image)}else box.append(make('span','member-fallback',initials(person.name)))}if(box.childElementCount)target.append(box)};
 const context=result=>[result.discipline,result.category,result.round,data.competition.location].filter(Boolean).join(' · ');const value=result=>String(result.resultText||'').trim()||(result.resultValue===null||result.resultValue===undefined?'':String(result.resultValue)+(result.resultUnit?' '+result.resultUnit:''));const place=result=>result.placement?String(result.placement)+'. Platz':'';const status=result=>result.sportingStatus&& !['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:'';
-const intro=document.createElement('section');intro.className='scene intro active';intro.dataset.phase='intro';intro.dataset.duration='1800';intro.append(make('div','eyebrow',data.storyLabel));intro.append(make('h1','event',data.competition.name));intro.append(make('div','subline',[data.competition.location,data.competition.startsOn].filter(Boolean).join(' · ')));root.append(intro);
+const intro=document.createElement('section');intro.className='scene intro active';intro.dataset.phase='intro';intro.dataset.duration='1800';addHero(intro,data.results[0]);intro.append(make('div','eyebrow',data.storyLabel));intro.append(make('h1','event',data.competition.name));intro.append(make('div','subline',[data.competition.location,data.competition.startsOn].filter(Boolean).join(' · ')));root.append(intro);
 const teamDetails=result=>result.participants.map(person=>{const labels=[person.position?'Position '+person.position:'',person.role&&person.role!=='athlete'?person.role:'',person.isReserve?'Reserve':''].filter(Boolean);return labels.length?person.name+' ('+labels.join(' · ')+')':person.name}).join(' · ');
 const makeCard=result=>{const card=make('article','result-card','');card.dataset.team=String(result.isTeam);if(result.placement)card.append(make('div','placement',place(result)));card.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){card.append(make('div','badge','Team / Staffel'));card.append(make('div','context',teamDetails(result)));}const resultValue=value(result);if(resultValue)card.append(make('div','value',resultValue));const details=[context(result),status(result)].filter(Boolean).join(' · ');if(details)card.append(make('div','context',details));members(card,result.participants,!result.isTeam);return card};
-const makeList=results=>{const list=make('div','story-list','');list.style.setProperty('--story-count',String(results.length));for(const result of results){const row=make('article','story-result','');row.dataset.team=String(result.isTeam);const rank=make('div','placement',result.placement?place(result):result.isTeam?'Team / Staffel':'Ergebnis');row.append(rank);const details=make('div','details','');details.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){details.append(make('div','badge','Team / Staffel'));details.append(make('div','member-details',teamDetails(result)))}const resultValue=value(result);if(resultValue)details.append(make('div','value',resultValue));const contextText=[context(result),status(result)].filter(Boolean).join(' · ');if(contextText)details.append(make('div','context',contextText));row.append(details);members(row,result.participants,!result.isTeam);list.append(row)}return list};
-let selection;const resultPages=[];if(data.storyType==='single-result'){data.results.forEach((result,index)=>{const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='result-'+index;scene.dataset.duration='3600';scene.append(makeCard(result));root.append(scene)});selection=document.createElement('section');selection.className='scene selection';selection.dataset.phase='selection';selection.dataset.duration='5000';selection.append(make('div','eyebrow',data.storyLabel));selection.append(make('h2','event',data.competition.name));selection.append(makeList(data.results));root.append(selection)}else{for(const page of data.pages){const scene=document.createElement('section');scene.className='scene selection story-page';scene.dataset.phase='results-page-'+page.index;scene.dataset.page=String(page.index);scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900);scene.append(make('div','eyebrow',data.storyLabel));scene.append(make('h2','event story-page-title',data.competition.name));scene.append(make('div','story-page-counter',page.total>1?'Seite '+page.index+' von '+page.total:''));scene.append(makeList(page.results));if(page.total>1){const controls=make('div','static-page-controls','');const previous=make('button','','Zurück');previous.type='button';previous.dataset.pageAction='previous';const pageLabel=make('span','','Seite '+page.index+' von '+page.total);const next=make('button','','Weiter');next.type='button';next.dataset.pageAction='next';controls.append(previous,pageLabel,next);scene.append(controls)}root.append(scene);resultPages.push(scene)}selection=resultPages[0]};
+const makeList=results=>{const list=make('div','story-list','');list.style.setProperty('--story-count',String(results.length));for(const result of results){const row=make('article','story-result','');row.dataset.team=String(result.isTeam);addStoryPhoto(row,result);const rank=make('div','placement',result.placement?place(result):result.isTeam?'Team / Staffel':'Ergebnis');row.append(rank);const details=make('div','details','');details.append(make('div','names',result.participants.map(person=>person.name).join(' · ')));if(result.isTeam){details.append(make('div','badge','Team / Staffel'));details.append(make('div','member-details',teamDetails(result)))}const resultValue=value(result);if(resultValue)details.append(make('div','value',resultValue));const contextText=[context(result),status(result)].filter(Boolean).join(' · ');if(contextText)details.append(make('div','context',contextText));row.append(details);list.append(row)}return list};
+let selection;const resultPages=[];if(data.storyType==='single-result'){data.results.forEach((result,index)=>{const scene=document.createElement('section');scene.className='scene result-scene';scene.dataset.phase='result-'+index;scene.dataset.duration='3600';addHero(scene,result);scene.append(makeCard(result));root.append(scene)});selection=document.createElement('section');selection.className='scene selection';selection.dataset.phase='selection';selection.dataset.duration='5000';addHero(selection,data.results[0]);selection.append(make('div','eyebrow',data.storyLabel));selection.append(make('h2','event',data.competition.name));selection.append(makeList(data.results));root.append(selection)}else{for(const page of data.pages){const scene=document.createElement('section');scene.className='scene selection story-page';scene.dataset.phase='results-page-'+page.index;scene.dataset.page=String(page.index);scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900);if(data.storyType==='athlete-selected-results')addHero(scene,page.results[0]);else{scene.classList.add('graphic-fallback');scene.dataset.sport=page.results[0]?.discipline||'SLZB'}scene.append(make('div','eyebrow',data.storyLabel));scene.append(make('h2','event story-page-title',data.competition.name));scene.append(make('div','story-page-counter',page.total>1?'Seite '+page.index+' von '+page.total:''));scene.append(makeList(page.results));if(page.total>1){const controls=make('div','static-page-controls','');const previous=make('button','','Zurück');previous.type='button';previous.dataset.pageAction='previous';const pageLabel=make('span','','Seite '+page.index+' von '+page.total);const next=make('button','','Weiter');next.type='button';next.dataset.pageAction='next';controls.append(previous,pageLabel,next);scene.append(controls)}root.append(scene);resultPages.push(scene)}selection=resultPages[0]};
 if(reel){const outro=document.createElement('section');outro.className='scene outro';outro.dataset.phase='outro';outro.dataset.duration='1800';outro.append(make('div','eyebrow','Schul- und Leistungssportzentrum Berlin'));outro.append(make('h2','event','SLZB'));root.append(outro)}
 const scenes=[...root.querySelectorAll('.scene')];let staticPageIndex=0;const setStaticPage=index=>{staticPageIndex=(index+resultPages.length)%resultPages.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));if(resultPages.length){rootScreen.classList.add('static-paging');resultPages[staticPageIndex].classList.add('active')}else{rootScreen.classList.remove('static-paging');selection.classList.add('active')}};resultPages.forEach((scene,index)=>scene.addEventListener('click',event=>{const action=event.target.dataset.pageAction;if(action==='previous')setStaticPage(index-1);if(action==='next')setStaticPage(index+1)}));const staticScene=()=>setStaticPage(0);const preference=window.matchMedia('(prefers-reduced-motion: reduce)');if(!data.motion.enabled||preference.matches)staticScene();
 ${viewModel.motion.enabled ? `let index=0,timer;const next=()=>{const duration=Number(scenes[index].dataset.duration)||1800;timer=setTimeout(()=>{scenes[index].classList.add('exiting');timer=setTimeout(()=>{scenes[index].classList.remove('active','exiting');index=(index+1)%scenes.length;scenes[index].classList.add('active');next()},240)},duration-240)};const update=()=>{clearTimeout(timer);if(preference.matches){staticScene();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[0].classList.add('active');next()};preference.addEventListener('change',update);if(!preference.matches)next();` : ''}
@@ -421,7 +471,7 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
         ? null
         : result.participants.find(participant => participant.profileMedia);
       const photoName = person?.name;
-      const fallback = `<span class="portrait-fallback"${person ? ' hidden' : ''}>${escape(sportsStoryInitials(photoName))}</span>`;
+      const fallback = `<span class="portrait-fallback"${person ? ' hidden' : ''}>${result.isTeam ? 'TEAM' : escape(sportsStoryInitials(photoName))}</span>`;
       const photo = result.isTeam
         ? ''
         : person
@@ -430,7 +480,21 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
       return `<article class="story-result${result.isTeam ? ' team' : ''}">${photo}<div class="people">${result.isTeam ? '<div class="team-label">Team / Staffel</div>' : ''}<div class="names">${participants}</div><div class="facts">${facts}</div><div class="context">${escape(context)}</div></div></article>`;
     }).join('');
     const pageInfo = page.total > 1 ? ` · Seite ${page.index} von ${page.total}` : '';
-    return `<main class="story-sheet" data-page="${page.index}"><header><div><div class="kicker">SLZB · ${title}</div><h1 class="event">${eventName}</h1><div class="context">${context}</div></div>${logo}</header><div class="story-grid" data-count="${page.results.length}">${rows}</div><footer class="footer">Schul- und Leistungssportzentrum Berlin · ${title}${pageInfo}</footer></main>`;
+    const heroPerson = viewModel.storyType === 'selected-event-results'
+      ? null
+      : page.results[0]?.participants.find(participant => participant.profileMedia);
+    const backdrop = heroPerson
+      ? `<img class="poster-photo" src="${escape(heroPerson.profileMedia)}" alt="" onerror="this.remove()">`
+      : `<div class="poster-graphic" style="z-index:1;color:rgba(255,255,255,.22)" aria-hidden="true">${escape(page.results[0]?.discipline || 'SLZB')}</div>`;
+    const sportDate = [
+      page.results[0]?.discipline,
+      viewModel.competition.startsOn,
+      viewModel.competition.endsOn &&
+        viewModel.competition.endsOn !== viewModel.competition.startsOn
+        ? viewModel.competition.endsOn
+        : null
+    ].filter(Boolean).join(' · ');
+    return `<main class="story-sheet" data-page="${page.index}">${backdrop}<header><div class="header-brand">${logo}<div><strong>Schul- und Leistungssportzentrum Berlin</strong><span>${escape(sportDate)}</span></div></div><div class="hashtag">#SLZBerlin</div></header><section class="story-stage"><div class="stage-heading"><div class="kicker">${title}</div><h1 class="event">${eventName}</h1><div class="context">${context}</div></div><div class="story-grid" data-count="${page.results.length}">${rows}</div></section><footer class="footer">Schul- und Leistungssportzentrum Berlin · ${title}${pageInfo}</footer></main>`;
   };
   const title = escape(viewModel.storyLabel);
   const eventName = escape(viewModel.competition.name);
@@ -444,7 +508,7 @@ function createSportsStoryPrintHtml(viewModel, logoDataUrl = null) {
   ].filter(Boolean).join(' · '));
   const sheets = pages.map(renderPage).join('');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · A3</title><style>
-@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;font-family:Arial,sans-serif;color:#102d4c;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.story-sheet{container-type:size;width:100%;height:100vh;padding:4cqh 4cqw 3cqh;display:flex;flex-direction:column;overflow:visible;border:1.2cqh solid #07335d;break-after:page;page-break-after:always}.story-sheet:last-child{break-after:auto;page-break-after:auto}header{display:flex;align-items:flex-start;justify-content:space-between;gap:3cqw;border-bottom:.8cqh solid #e2001a;padding-bottom:2cqh}.logo{height:10cqh;width:auto;max-width:16cqw;object-fit:contain}.logo-text{font-size:4cqh;color:#07335d}.kicker{color:#bf001b;letter-spacing:.14em;font-size:2.6cqh;font-weight:800}.event{font-size:5cqh;line-height:1.05;font-weight:900;margin:.8cqh 0;overflow-wrap:anywhere}.context{font-size:2.3cqh;line-height:1.15;overflow-wrap:anywhere}.story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.4cqh 1.4cqw;flex:1;min-height:0;padding-top:2cqh}.story-grid[data-count="1"]{grid-template-columns:1fr}.story-result{display:flex;gap:1.2cqw;align-items:center;min-width:0;min-height:0;padding:1.5cqh 1.3cqw;background:#edf2f6;border-top:.65cqh solid #aeb9c4;overflow:visible}.story-result.team{border-top-color:#c9951d}.portrait,.portrait-fallback{width:7cqh;height:7cqh;flex:none;object-fit:cover;border-radius:50%}.portrait-fallback{display:grid;place-items:center;background:#164b78;color:#fff;font-size:2.4cqh;font-weight:800}.portrait-fallback[hidden]{display:none}.people{min-width:0;overflow-wrap:anywhere}.team-label{font-size:1.8cqh;color:#a00018;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.names{font-size:clamp(15px,3cqh,34px);line-height:1.08;font-weight:850;overflow-wrap:anywhere}.person{display:inline}.facts{display:flex;flex-wrap:wrap;gap:.45cqh .8cqw;margin-top:.7cqh}.fact{font-size:clamp(12px,2.2cqh,25px);font-weight:750;color:#083963;overflow-wrap:anywhere}.story-result .context{font-size:clamp(10px,1.65cqh,18px);margin-top:.7cqh;color:#40546a}.footer{text-align:right;font-size:1.8cqh;font-weight:700;color:#40546a;margin-top:1.4cqh}@media print{html,body{width:404mm;height:auto}.story-sheet{height:281mm}}
+@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;font-family:Arial,sans-serif;color:#102d4c;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.story-sheet{position:relative;isolation:isolate;container-type:size;width:100%;height:100vh;padding:2.5cqh 3cqw 1.8cqh;display:flex;flex-direction:column;gap:1.5cqh;overflow:hidden;background:linear-gradient(135deg,#062a4e,#071629 64%,#321117);break-after:page;page-break-after:always}.story-sheet:last-child{break-after:auto;page-break-after:auto}.poster-photo,.poster-graphic{position:absolute;inset:0;width:100%;height:100%;z-index:0}.poster-photo{object-fit:cover;object-position:center 20%}.poster-graphic{display:flex;align-items:center;justify-content:flex-end;padding:4cqw;background:radial-gradient(ellipse at 75% 15%,rgba(0,83,151,.8),transparent 44%),linear-gradient(135deg,#003366,#101820 62%,#321117);color:rgba(255,255,255,.1);font-size:18cqh;font-style:italic;font-weight:950;letter-spacing:-.06em;text-transform:uppercase}.story-sheet::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,rgba(2,12,24,.82),rgba(2,12,24,.16) 72%,rgba(0,23,48,.25));pointer-events:none}.story-sheet>header,.story-stage,.footer{position:relative;z-index:2}header{display:flex;align-items:center;justify-content:space-between;gap:3cqw;min-height:12cqh;padding:1.2cqh 2cqw;background:rgba(0,45,84,.8);border-bottom:.5cqh solid #e2001a;color:#fff}.header-brand{display:flex;align-items:center;gap:1.5cqw;min-width:0}.header-brand>div{display:grid;gap:.5cqh}.header-brand strong{font-size:2.3cqh;letter-spacing:.02em}.header-brand span{font-size:1.8cqh;color:#d9e0e7}.logo{height:9cqh;width:auto;max-width:12cqw;object-fit:contain}.logo-text{font-size:3.6cqh;color:#fff}.hashtag{font-size:2.5cqh;font-weight:800;letter-spacing:.08em;white-space:nowrap}.story-stage{display:flex;flex-direction:column;gap:1.2cqh;width:100%;min-height:30cqh;max-height:72cqh;margin-top:auto;padding:1.8cqh 2cqw;background:rgba(248,250,252,.9);border-radius:1.2cqh;color:#102d4c;box-shadow:0 12px 35px rgba(0,0,0,.2);backdrop-filter:blur(2px)}.stage-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"kicker context" "event event";align-items:center;gap:.4cqh 2cqw}.stage-heading .kicker{grid-area:kicker;color:#bf001b;letter-spacing:.12em;font-size:2cqh;font-weight:900}.stage-heading .event{grid-area:event;font-size:4.2cqh;line-height:1.02;font-weight:900;margin:.2cqh 0;overflow-wrap:anywhere}.stage-heading .context{grid-area:context;font-size:1.8cqh;line-height:1.15;text-align:right;color:#40546a;overflow-wrap:anywhere}.story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1cqh 1cqw;flex:1;min-height:0;padding-top:.4cqh}.story-grid[data-count="1"]{grid-template-columns:1fr}.story-result{display:flex;gap:1cqw;align-items:center;min-width:0;min-height:0;padding:1cqh 1cqw;background:rgba(255,255,255,.72);border:1px solid rgba(16,45,76,.14);border-top:.55cqh solid #e2001a;border-radius:.6cqh;overflow:visible}.story-result.team{border-top-color:#c9951d}.portrait,.portrait-fallback{width:18cqw;height:10cqh;flex:none;object-fit:cover;object-position:center 20%;border-radius:.5cqh}.portrait-fallback{display:grid;place-items:center;background:linear-gradient(145deg,#164b78,#092849);color:#fff;font-size:2.7cqh;font-weight:900}.portrait-fallback[hidden]{display:none}.people{min-width:0;overflow-wrap:anywhere}.team-label{font-size:1.6cqh;color:#a00018;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.names{font-size:clamp(15px,2.5cqh,31px);line-height:1.04;font-weight:900;overflow-wrap:anywhere}.person{display:inline}.facts{display:flex;flex-wrap:wrap;gap:.35cqh .65cqw;margin-top:.6cqh}.fact{font-size:clamp(12px,1.8cqh,22px);font-weight:800;color:#083963;overflow-wrap:anywhere}.story-result .context{font-size:clamp(10px,1.45cqh,17px);margin-top:.5cqh;color:#40546a}.footer{text-align:right;font-size:1.6cqh;font-weight:700;color:rgba(255,255,255,.88);text-shadow:0 1px 5px rgba(0,0,0,.5);margin-top:auto}@media print{html,body{width:404mm;height:auto}.story-sheet{height:281mm}}
 </style></head><body>${sheets}</body></html>`;
 }
 
@@ -553,6 +617,45 @@ async function renderSportsStoryFeed(canvas, viewModel) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
+  const heroImage = viewModel.storyType === 'selected-event-results' ? null : images[0];
+  if (heroImage) {
+    const scale = Math.max(width / heroImage.width, height / heroImage.height);
+    const sourceWidth = width / scale;
+    const sourceHeight = height / scale;
+    ctx.drawImage(
+      heroImage,
+      (heroImage.width - sourceWidth) / 2,
+      (heroImage.height - sourceHeight) * .2,
+      sourceWidth,
+      sourceHeight,
+      0,
+      0,
+      width,
+      height
+    );
+    const scrim = ctx.createLinearGradient(0, 0, 0, height);
+    scrim.addColorStop(0, 'rgba(0,22,44,.48)');
+    scrim.addColorStop(.46, 'rgba(0,14,30,.08)');
+    scrim.addColorStop(1, 'rgba(0,12,25,.86)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    const diagonal = ctx.createLinearGradient(0, height, width, 0);
+    diagonal.addColorStop(0, 'rgba(226,0,26,.02)');
+    diagonal.addColorStop(.58, 'rgba(226,0,26,.02)');
+    diagonal.addColorStop(.59, 'rgba(226,0,26,.16)');
+    diagonal.addColorStop(.78, 'rgba(226,0,26,.16)');
+    diagonal.addColorStop(.79, 'rgba(226,0,26,.02)');
+    ctx.fillStyle = diagonal;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.font = 'italic 900 126px Montserrat, Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    const sportMark = viewModel.results[0]?.discipline || 'SLZB';
+    ctx.fillText(sportMark.toLocaleUpperCase('de'), width - 58, height * .46, width - 116);
+  }
+
   if (typeof drawLogo === 'function' && typeof _slzbLogo !== 'undefined' && _slzbLogo) {
     drawLogo(ctx, 72, 50, 92);
   } else {
@@ -562,6 +665,13 @@ async function renderSportsStoryFeed(canvas, viewModel) {
     ctx.textBaseline = 'top';
     ctx.fillText('SLZB', 72, 58);
   }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 19px Montserrat, Arial, sans-serif';
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin', 176, 51, width - 420);
+  ctx.fillStyle = '#E2001A';
+  ctx.fillRect(56, 122, width - 112, 4);
   ctx.fillStyle = '#E3B23C';
   ctx.font = '700 22px Montserrat, Arial, sans-serif';
   ctx.textAlign = 'right';
@@ -579,15 +689,17 @@ async function renderSportsStoryFeed(canvas, viewModel) {
   const top = 143 + eventLines.length * 51 + 40;
   const footerHeight = 75;
   const cardGap = 16;
-  const cardHeight = Math.floor(
-    (height - top - footerHeight - cardGap * (viewModel.results.length - 1)) /
-    viewModel.results.length
-  );
+  const cardHeight = viewModel.results.length === 1
+    ? Math.round(height * .30)
+    : Math.floor(
+      (height - top - footerHeight - cardGap * (viewModel.results.length - 1)) /
+      viewModel.results.length
+    );
   const prepared = viewModel.results.map((result, index) => {
     const image = images[index];
-    const imageSize = image ? (viewModel.results.length === 1 ? 120 : 76) : 0;
-    const textX = 94;
-    const textWidth = width - 166 - imageSize;
+    const imageSize = image && viewModel.results.length > 1 ? 160 : 0;
+    const textX = 88;
+    const textWidth = width - 150 - imageSize;
     const names = sportsStoryParticipantNames(result);
     const nameFontSize = viewModel.results.length === 1 ? 46 : 31;
     const nameLineHeight = viewModel.results.length === 1 ? 55 : 38;
@@ -626,13 +738,38 @@ async function renderSportsStoryFeed(canvas, viewModel) {
     };
   });
 
-  let y = top;
+  let y = viewModel.results.length === 1
+    ? height - footerHeight - cardHeight
+    : top;
   viewModel.results.forEach((result, index) => {
     const layout = prepared[index];
-    ctx.fillStyle = result.isTeam ? '#E3B23C' : '#E2001A';
-    ctx.fillRect(56, y, 6, cardHeight);
-    ctx.fillStyle = 'rgba(255,255,255,.09)';
+    const radius = 18;
+    ctx.fillStyle = 'rgba(3,25,48,.88)';
     ctx.fillRect(56, y, width - 112, cardHeight - 2);
+    ctx.fillStyle = result.isTeam ? '#E3B23C' : '#E2001A';
+    ctx.fillRect(56, y + radius, 7, cardHeight - radius * 2);
+    if (layout.image) {
+      const photoX = width - 56 - layout.imageSize - 18;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(photoX, y + 14, layout.imageSize, cardHeight - 30);
+      ctx.clip();
+      const scale = Math.max(layout.imageSize / layout.image.width, (cardHeight - 30) / layout.image.height);
+      const sourceWidth = layout.imageSize / scale;
+      const sourceHeight = (cardHeight - 30) / scale;
+      ctx.drawImage(
+        layout.image,
+        (layout.image.width - sourceWidth) / 2,
+        (layout.image.height - sourceHeight) * .2,
+        sourceWidth,
+        sourceHeight,
+        photoX,
+        y + 14,
+        layout.imageSize,
+        cardHeight - 30
+      );
+      ctx.restore();
+    }
     const textTop = y + Math.max(20, (cardHeight - (
       34 + layout.nameLines.length * layout.nameLineHeight +
       layout.factLines.length * layout.factLineHeight +
@@ -672,26 +809,19 @@ async function renderSportsStoryFeed(canvas, viewModel) {
       currentY += layout.detailLineHeight;
     });
     const firstParticipant = result.participants[0];
-    const photoSize = layout.imageSize || 76;
-    const photoX = width - 56 - photoSize;
-    const photoY = y + (cardHeight - photoSize) / 2;
-    if (layout.image) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(photoX + photoSize / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(layout.image, photoX, photoY, photoSize, photoSize);
-      ctx.restore();
-    } else if (firstParticipant && !result.isTeam) {
+    if (!heroImage && !layout.image && firstParticipant && !result.isTeam) {
+      const photoSize = 76;
+      const photoX = width - 56 - photoSize;
+      const photoY = y + (cardHeight - photoSize) / 2;
       ctx.fillStyle = 'rgba(227,178,60,.3)';
       ctx.beginPath();
-      ctx.arc(photoX + 38, photoY + 38, 38, 0, Math.PI * 2);
+      ctx.arc(photoX + photoSize / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = '800 22px Montserrat, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(sportsStoryInitials(firstParticipant.name), photoX + 38, photoY + 38);
+      ctx.fillText(sportsStoryInitials(firstParticipant.name), photoX + photoSize / 2, photoY + photoSize / 2);
     }
     y += cardHeight + cardGap;
   });

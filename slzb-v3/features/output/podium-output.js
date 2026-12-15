@@ -415,7 +415,28 @@ async function renderPodiumFeed(canvas, viewModel) {
   ctx.fillStyle = redAccent;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  const winnerIndex = viewModel.results.findIndex(result => result.placement === 1);
+  const heroImage = winnerIndex >= 0 ? images[winnerIndex] : null;
+  if (heroImage) {
+    podiumDrawCover(ctx, heroImage, 0, 0, W, H);
+    const scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, 'rgba(0,20,42,.66)');
+    scrim.addColorStop(.42, 'rgba(0,14,30,.1)');
+    scrim.addColorStop(1, 'rgba(0,12,25,.86)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const diagonal = ctx.createLinearGradient(0, H, W, 0);
+    diagonal.addColorStop(0, 'rgba(226,0,26,.02)');
+    diagonal.addColorStop(.58, 'rgba(226,0,26,.02)');
+    diagonal.addColorStop(.59, 'rgba(226,0,26,.16)');
+    diagonal.addColorStop(.78, 'rgba(226,0,26,.16)');
+    diagonal.addColorStop(.79, 'rgba(226,0,26,.02)');
+    ctx.fillStyle = diagonal;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,.04)';
   ctx.beginPath();
   ctx.arc(W - 40, 100, 210, 0, Math.PI * 2);
   ctx.fill();
@@ -434,6 +455,12 @@ async function renderPodiumFeed(canvas, viewModel) {
   ctx.font = '700 24px Montserrat, Arial, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('PODIUM', W - 72, 78);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 19px Montserrat, Arial, sans-serif';
+  ctx.fillText('Schul- und Leistungssportzentrum Berlin', 188, 54, W - 440);
+  ctx.fillStyle = '#E2001A';
+  ctx.fillRect(56, 122, W - 112, 4);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'left';
@@ -528,10 +555,10 @@ async function renderPodiumFeed(canvas, viewModel) {
   rows.forEach((result, index) => {
     const cardHeight = cardHeights[index];
     const layout = cardLayouts[index];
+    ctx.fillStyle = 'rgba(3,25,48,.84)';
+    ctx.fillRect(56, y, W - 112, cardHeight - 2);
     ctx.fillStyle = index === 0 ? '#E3B23C' : index === 1 ? '#BAC6D0' : '#B77B55';
     ctx.fillRect(56, y, 6, cardHeight);
-    ctx.fillStyle = index === 0 ? 'rgba(227,178,60,.16)' : 'rgba(255,255,255,.12)';
-    ctx.fillRect(56, y + cardHeight - 2, W - 112, 2);
 
     const image = images[index];
     const { imageSize, imageX, textWidth, textX } = layout;
@@ -729,6 +756,36 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 .reel .footer{bottom:8cqh}.reel .finish .event{font-size:clamp(24px,3.8cqh,46px)}
 .reel .finish .podium-row .name{font-size:clamp(18px,2.8cqh,40px)}
 .reel .finish .podium-row .rank{font-size:clamp(18px,2.5cqh,34px)}
+.screen .scene{overflow:hidden;isolation:isolate}
+.screen .scene::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,rgba(2,12,24,.92),rgba(2,12,24,.18) 68%,rgba(2,12,24,.24)),linear-gradient(115deg,rgba(0,20,42,.35),transparent 64%);pointer-events:none}
+.screen .scene>*:not(.scene-photo){position:relative;z-index:1}
+.scene-photo{position:absolute!important;inset:0;width:100%;height:100%;z-index:-1!important;object-fit:cover;object-position:center 20%}
+.scene.graphic-fallback::after{content:attr(data-sport);position:absolute;z-index:0;right:-3%;bottom:-12%;max-width:90%;font-size:clamp(100px,18vw,340px);line-height:.8;font-weight:950;font-style:italic;letter-spacing:-.06em;text-align:right;color:rgba(255,255,255,.08);text-transform:uppercase;pointer-events:none}
+.brand{z-index:4}.label{z-index:4}.footer{z-index:4}
+.screen .winner>div:nth-child(2){padding:28px 42px;border-left:7px solid #e2001a;border-radius:0 12px 12px 0;background:rgba(3,25,48,.84);box-shadow:0 18px 48px rgba(0,0,0,.3);backdrop-filter:blur(2px)}
+.screen .winner[data-place="1"]>div:nth-child(2){border-color:#e3b23c;background:rgba(31,35,34,.86)}
+.screen .winner .name{font-style:italic;letter-spacing:-.025em}
+.screen .winner .value{color:#fff}.screen .winner .scene-context{color:#d9e0e7}
+.screen .photos img{object-fit:cover;object-position:center 20%}
+.screen .podium-row{background:rgba(3,25,48,.68);backdrop-filter:blur(2px)}
+.screen .podium-row .photos{margin:8px 0 0}.screen .podium-row .photos img{width:42px;height:42px;border-width:1px}
+.screen.motion-enabled .scene.active{animation:podiumWipeIn .62s cubic-bezier(.2,.72,.24,1) both}
+.screen.motion-enabled .scene.exiting{animation:podiumWipeOut .42s cubic-bezier(.7,0,.3,1) both}
+.screen.motion-enabled .scene.active .scene-photo{animation:podiumPhotoSettle 6s ease-out both}
+@keyframes podiumWipeIn{from{clip-path:polygon(0 0,100% 0,100% 0,0 0)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes podiumWipeOut{to{clip-path:polygon(100% 0,100% 100%,100% 100%,100% 0)}}
+@keyframes podiumPhotoSettle{from{transform:scale(1.035)}to{transform:scale(1)}}
+.screen:not(.split-screen) .brand{top:3.6%;left:5.2%;height:6%}
+.screen:not(.split-screen) .brand-logo{height:6%;max-height:64px}
+.screen:not(.split-screen) .label{top:4.2%;right:5.2%;font-size:clamp(14px,1.3vw,24px)}
+.split-screen .scene .winner>div:nth-child(2){padding:2cqh 3cqw;border-left-width:.7cqw}
+.split-screen .scene .winner[data-place="1"]>div:nth-child(2){background:rgba(31,35,34,.86)}
+.reel .brand,.reel .label{display:none}
+.reel .scene{inset:5cqh 6cqw 8cqh}
+.reel .scene .winner{justify-content:flex-end;padding-bottom:4cqh}
+.reel .scene .winner>div:nth-child(2){width:100%;padding:2.5cqh 4cqw}
+.reel .footer{bottom:2cqh;font-size:clamp(10px,1.1cqh,14px)}
+@media(prefers-reduced-motion:reduce){.screen.motion-enabled .scene,.screen.motion-enabled .scene *{animation:none!important;transition:none!important}}
 </style></head>
 <body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}${isReel ? ' reel' : ''}` : motionEnabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="podium-data">${embeddedData}</script>
@@ -740,16 +797,18 @@ const make=(tag,className,text)=>{const node=document.createElement(tag);node.cl
 const splitScreen=${isSplitScreen};
 const isReel=${isReel};
 const initials=name=>String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase('de');
+const addScenePhoto=(scene,result)=>{const person=result&&!result.isTeam&&result.participants.find(item=>item.profileMedia);if(person){const image=document.createElement('img');image.className='scene-photo';image.src=person.profileMedia;image.alt='';image.onerror=()=>image.remove();scene.prepend(image)}else{scene.classList.add('graphic-fallback');scene.dataset.sport=result&&result.discipline&&result.discipline.name||'SLZB'}};
 const addPhotos=(target,participants,withFallback=false)=>{const photos=make('div','photos','');for(const person of participants){if(!person.profileMedia){if(withFallback)photos.append(make('span','photo-fallback',initials(person.name)));continue}const image=document.createElement('img');image.src=person.profileMedia;image.alt='';image.onerror=()=>{if(withFallback)image.replaceWith(make('span','photo-fallback',initials(person.name)));else image.remove()};photos.append(image)}if(photos.childElementCount)target.append(photos)};
 const setNameSize=(node,base)=>{const length=Array.from(node.textContent||'').length;if(!splitScreen){const size=base===5.8?78:36;node.style.fontSize=Math.max(9,size-Math.max(0,length-32)*.3)+'px';return}if(isReel)base=base===5.8?4.2:2.8;const size=Math.max(.7,base-Math.max(0,length-24)*.04);node.style.fontSize='clamp(8px,'+size+'cqh,64px)'};
 const setResultSize=(node,base)=>{const length=Array.from(node.textContent||'').length;const factor=Math.min(1,50/Math.max(50,length));node.style.fontSize=splitScreen?'clamp(8px,'+(base*factor)+'cqh,44px)':Math.max(8,base*factor)+'px'};
 const intro=document.createElement('section');intro.className='scene intro active';intro.dataset.phase='intro';intro.dataset.duration='2000';
+addScenePhoto(intro,data.results.find(result=>result.placement===1));
 intro.append(make('div','eyebrow','PODIUM'));
 intro.append(make('h1','event',data.competition.name));
 intro.append(make('div','discipline',[data.discipline.name,data.discipline.category,data.discipline.round,data.competition.location,data.competition.startsOn||data.competition.eventDate,data.competition.endsOn&&data.competition.endsOn!==data.competition.startsOn?data.competition.endsOn:null].filter(Boolean).join(' · ')));
 root.append(intro);
 for(const result of [...data.results].sort((a,b)=>b.placement-a.placement)){
- const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='place-'+result.placement;scene.dataset.duration=String(result.placement===1?4000:3000);
+ const scene=document.createElement('section');scene.className='scene';scene.dataset.phase='place-'+result.placement;scene.dataset.duration=String(result.placement===1?4000:3000);addScenePhoto(scene,result);
  const card=document.createElement('article');card.className='winner';card.dataset.place=String(result.placement);
  card.append(make('div','rank','PLATZ '+result.placement));
  const details=document.createElement('div');
@@ -770,6 +829,7 @@ for(const result of data.results){
  const row=make('div','podium-row','');row.dataset.place=String(result.placement);row.append(make('div','rank','PLATZ '+result.placement));
  const details=make('div','podium-details','');
  const name=make('div','name',result.participants.map(person=>person.name).filter(Boolean).join(' · '));setNameSize(name,3.8);details.append(name);
+ addPhotos(details,result.participants,true);
  const badges=[result.achievement?.label||result.achievement?.type,result.medal&&result.medal!=='keine'?result.medal:null,result.sportingStatus&&!['OK','VALID','RESULT'].includes(String(result.sportingStatus).toUpperCase())?result.sportingStatus:null,result.publicationStatus&&result.publicationStatus!=='bestaetigt'?result.publicationStatus:null].filter(Boolean);
  if(badges.length)details.append(make('div','badges',badges.join(' · ')));
  row.append(details);
@@ -837,7 +897,28 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:3cq
 .result{font-size:2.8cqh;font-weight:800;margin-top:1cqh;overflow-wrap:anywhere}.badges{font-size:1.8cqh;margin-top:.5cqh;overflow-wrap:anywhere}
 footer{text-align:right;font-size:1.8cqh;font-weight:700;color:#40546a;margin-top:1.4cqh}
 @media print{html,body{width:404mm;height:281mm}.poster{border-width:3mm}}
-</style></head><body><main class="poster"><header><div><div class="kicker">SLZB · PODIUM</div><h1 class="event">${escape(viewModel.competition.name)}</h1><div class="context">${escape(context)}</div></div>${logo}</header><div class="podium">${columns}</div><footer>Schul- und Leistungssportzentrum Berlin</footer></main>
+.poster{position:relative;isolation:isolate;background:radial-gradient(ellipse at 82% 12%,rgba(0,83,151,.8),transparent 42%),linear-gradient(135deg,#003366,#101820 62%,#321117);color:#fff}
+.poster::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(115deg,transparent 58%,rgba(226,0,26,.17) 58%,rgba(226,0,26,.08) 71%,transparent 71%);pointer-events:none}
+.poster>header,.poster>.podium,.poster>footer{position:relative;z-index:1}
+.poster header{align-items:center;padding:1.6cqh 1.8cqw;background:rgba(0,45,84,.82);border-bottom:.65cqh solid #e2001a}
+.header-brand{display:flex;align-items:center;gap:1.6cqw;min-width:0}
+.header-brand>div{display:grid;gap:.35cqh;min-width:0}
+.header-brand strong{font-size:1.75cqh;letter-spacing:.02em}
+.header-brand .logo{height:10cqh;max-width:13cqw}
+.header-brand .logo-text{color:#fff}
+.header-brand .kicker{color:#e3b23c;font-size:1.7cqh}
+.header-brand .event{font-size:4.2cqh;margin:.4cqh 0}
+.header-brand .context{font-size:1.8cqh;color:#d9e0e7}
+.hashtag{font-size:2.4cqh;font-weight:900;letter-spacing:.08em;white-space:nowrap}
+.poster .place{height:86%;padding:1cqh 1cqw;background:rgba(246,249,252,.9);border-radius:1cqh;border-top-width:.8cqh;color:#102d4c;box-shadow:0 10px 24px rgba(0,0,0,.2);backdrop-filter:blur(2px)}
+.poster .place-1{height:100%;background:rgba(255,250,231,.94)}
+.poster .place-3{height:78%}
+.poster .medal{font-size:6.5cqh}
+.poster .portrait{width:100%;height:13cqh;object-fit:cover;object-position:center 20%;border-radius:.5cqh}
+.poster .place-label{font-size:2cqh}
+.poster .names{font-style:italic;overflow-wrap:anywhere}
+.poster footer{color:rgba(255,255,255,.82)}
+</style></head><body><main class="poster"><header><div class="header-brand">${logo}<div><strong>Schul- und Leistungssportzentrum Berlin</strong><div class="kicker">SLZB · PODIUM</div><h1 class="event">${escape(viewModel.competition.name)}</h1><div class="context">${escape(context)}</div></div></div><div class="hashtag">#SLZBerlin</div></header><div class="podium">${columns}</div><footer>Schul- und Leistungssportzentrum Berlin</footer></main>
 <script>
 function fit(){for(const place of document.querySelectorAll('.place')){const text=[...place.querySelectorAll('.names,.result,.badges')];let changed=true;while(place.scrollHeight>place.clientHeight&&changed){changed=false;for(const node of text){const size=parseFloat(getComputedStyle(node).fontSize);if(size>8){node.style.fontSize=Math.max(8,size-1)+'px';changed=true}}}}}
 window.addEventListener('load',fit);window.addEventListener('resize',fit);

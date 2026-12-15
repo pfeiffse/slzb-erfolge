@@ -532,3 +532,43 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   assert.match(html, /staticScene\(\)/);
   assert.match(html, /dataset\.phase='selection'/);
 });
+
+test('broadcast stories use approved natural-color photos, format-specific glass and motion-safe transitions', () => {
+  const photo = 'data:image/png;base64,UE5H';
+  const single = createSportsStoryViewModel(
+    definition('single-result', ['r1'], {
+      format: 'feed-4x5',
+      motion: { enabled: true }
+    }),
+    eventResults,
+    competition,
+    { approvedProfileMediaById: { p1: photo } }
+  );
+  const monitor = createSportsStoryScreenHtml(single);
+  assert.match(monitor, /data:image\/png;base64,UE5H/);
+  assert.match(monitor, /object-fit:cover/);
+  assert.match(monitor, /background:rgba\(4,27,51/);
+  assert.match(monitor, /@keyframes sceneWipeIn/);
+  assert.match(monitor, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(monitor, /grayscale|sepia/i);
+
+  const reel = createSportsStoryScreenHtml({
+    ...single,
+    format: 'reel-9x16',
+    storyType: 'athlete-selected-results',
+    profileId: 'p1'
+  });
+  assert.match(reel, /\.story-screen\.format-reel \.brand,.story-screen\.format-reel \.story-label\{display:none\}/);
+
+  const noPhoto = createSportsStoryViewModel(
+    definition('single-result', ['r1'], { format: 'print-a3-landscape' }),
+    eventResults,
+    competition
+  );
+  const a3 = createSportsStoryPrintHtml(noPhoto);
+  assert.match(a3, /Schul- und Leistungssportzentrum Berlin/);
+  assert.match(a3, /#SLZBerlin/);
+  assert.match(a3, /poster-graphic/);
+  assert.match(a3, /rgba\(248,250,252,\.9\)/);
+  assert.doesNotMatch(a3, /grayscale|sepia/i);
+});

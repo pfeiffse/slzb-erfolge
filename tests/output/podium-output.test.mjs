@@ -756,3 +756,32 @@ test('a defaulted status in the legacy result view model is not presented as sou
   );
   assert.deepEqual(viewModel.results.map(item => item.sportingStatus), ['', '', '']);
 });
+
+test('broadcast PODIUM uses natural-color approved hero images, restrained glass and no Reel header', () => {
+  const photo = 'data:image/png;base64,UE5H';
+  const reelModel = createPodiumOutputViewModel(
+    definition('reel-9x16'),
+    results,
+    competition,
+    { approvedProfileMediaById: { 'profile-1': photo } }
+  );
+  const reel = createPodiumScreenHtml(reelModel);
+  assert.match(reel, /scene-photo/);
+  assert.match(reel, /@keyframes podiumWipeIn/);
+  assert.match(reel, /\.reel \.brand,.reel \.label\{display:none\}/);
+  assert.match(reel, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(reel, /grayscale|sepia/i);
+
+  const printModel = createPodiumOutputViewModel(
+    definition('print-a3-landscape'),
+    results,
+    competition,
+    { approvedProfileMediaById: { 'profile-1': photo } }
+  );
+  const print = createPodiumPrintHtml(printModel);
+  assert.match(print, /Schul- und Leistungssportzentrum Berlin/);
+  assert.match(print, /#SLZBerlin/);
+  assert.match(print, /rgba\(246,249,252,\.9\)/);
+  assert.match(print, /object-fit:cover/);
+  assert.doesNotMatch(print, /grayscale|sepia/i);
+});
