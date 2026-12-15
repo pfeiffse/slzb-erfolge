@@ -12,6 +12,8 @@ const {
   createPodiumScreenHtml,
   findPodiumCandidates,
   podiumLogoDataUrl,
+  podiumApprovedEventMediaByResultId,
+  podiumSelectOutputMedia,
   podiumApprovedProfileMedia,
   podiumResultText,
   renderPodiumFeed
@@ -276,6 +278,156 @@ test('duplicate participant names never share approved profile photos', async ()
   } finally {
     if (originalCheck === undefined) delete globalThis.pruefeDatenschutzKanal;
     else globalThis.pruefeDatenschutzKanal = originalCheck;
+  }
+});
+
+test('media selection prefers exact result images, uses profiles only for one identified person, and never uses team portraits', () => {
+  const person = {
+    id: 'result-one',
+    isTeam: false,
+    participants: [{ profileId: 'profile-one' }]
+  };
+  const eventImage = {
+    resultId: 'result-one',
+    url: 'data:image/png;base64,EVNT'
+  };
+  assert.deepEqual(
+    podiumSelectOutputMedia(
+      person,
+      { 'result-one': eventImage },
+      { 'profile-one': 'data:image/png;base64,PROF' }
+    ),
+    { ...eventImage, source: 'event-result' }
+  );
+  assert.deepEqual(
+    podiumSelectOutputMedia(person, {}, { 'profile-one': 'data:image/png;base64,PROF' }),
+    {
+      profileId: 'profile-one',
+      source: 'profile',
+      url: 'data:image/png;base64,PROF'
+    }
+  );
+  assert.equal(podiumSelectOutputMedia(person, {}, {}), null);
+  assert.equal(
+    podiumSelectOutputMedia({
+      ...person,
+      isTeam: true,
+      participants: [{ profileId: 'profile-one' }, { profileId: 'profile-two' }]
+    }, {}, { 'profile-one': 'data:image/png;base64,PROF' }),
+    null
+  );
+  assert.equal(
+    podiumSelectOutputMedia(person, {
+      'result-one': { ...eventImage, resultId: 'different-result' }
+    }, {}),
+    null
+  );
+});
+
+test('result-linked media requires explicit channel photo permission and an exact stable result reference', async () => {
+  const row = result('event-photo-result', 1, 'Event Photo Athlete');
+  row.media = [{
+    id: 'media-1',
+    result_id: row.id,
+    storage_bucket: 'achievement-media',
+    storage_path: 'event/result-1.jpg',
+    media_type: 'image',
+    sort_order: 0
+  }];
+  const vm = createPodiumOutputViewModel(
+    definition('feed-4x5', [row, results[1], results[2]]),
+    [row, results[1], results[2]],
+    competition
+  );
+  const original = {
+    privacy: globalThis.pruefeDatenschutzKanal,
+    backend: globalThis.Backend
+  };
+  let photoConsent = true;
+  globalThis.pruefeDatenschutzKanal = async names => ({
+    allowed: true,
+    decisions: names.map(name => ({
+      name,
+      nameBlocked: false,
+      photoBlocked: false,
+      entry: { foto_social: photoConsent }
+    }))
+  });
+  globalThis.Backend = {
+    client: {
+      storage: {
+        from: bucket => ({
+          getPublicUrl: path => ({
+            data: { publicUrl: `https://media.example/${bucket}/${path}` }
+          })
+        })
+      }
+    }
+  };
+  try {
+    assert.deepEqual(
+      await podiumApprovedEventMediaByResultId(
+        vm,
+        definition('feed-4x5', [row, results[1], results[2]]),
+        'social',
+        { ...competition, results: [row, results[1], results[2]] }
+      ),
+      {}
+    );
+    photoConsent = false;
+    const approved = await podiumApprovedEventMediaByResultId(
+      vm,
+      definition('feed-4x5', [row, results[1], results[2]]),
+      'social',
+      { ...competition, results: [row, results[1], results[2]] }
+    );
+    assert.equal(approved[row.id].resultId, row.id);
+    assert.equal(approved[row.id].mediaId, 'media-1');
+    assert.equal(approved[row.id].url, 'https://media.example/achievement-media/event/result-1.jpg');
+
+    const teamRow = result('team-photo-result', 1, 'Relay Member A', {
+      names: ['Relay Member A', 'Relay Member B']
+    });
+    teamRow.media = [{
+      ...row.media[0],
+      id: 'media-team',
+      result_id: teamRow.id,
+      storage_path: 'event/team-result.jpg'
+    }];
+    const teamRows = [teamRow, results[1], results[2]];
+    const teamVm = createPodiumOutputViewModel(
+      definition('feed-4x5', teamRows),
+      teamRows,
+      competition
+    );
+    assert.deepEqual(
+      await podiumApprovedEventMediaByResultId(
+        teamVm,
+        definition('feed-4x5', teamRows),
+        'social',
+        { ...competition, results: teamRows }
+      ),
+      {}
+    );
+
+    const mismatched = {
+      ...row,
+      media: [{ ...row.media[0], result_id: 'another-result' }]
+    };
+    assert.deepEqual(
+      await podiumApprovedEventMediaByResultId(
+        vm,
+        definition('feed-4x5', [row, results[1], results[2]]),
+        'social',
+        { ...competition, results: [mismatched, results[1], results[2]] }
+      ),
+      {}
+    );
+  } finally {
+    if (original.privacy === undefined) delete globalThis.pruefeDatenschutzKanal;
+    else globalThis.pruefeDatenschutzKanal = original.privacy;
+    if (original.backend === undefined) delete globalThis.Backend;
+    else globalThis.Backend = original.backend;
   }
 });
 

@@ -63,7 +63,10 @@ test("multiformat previews, downloads and print use the canonical podium", async
     window.esc = value => String(value ?? "");
     window.toast = () => {};
     window.pruefeDatenschutzKanal = async names => ({
-      allowed: true, decisions: names.map(name => ({ name, nameBlocked: false, photoBlocked: false }))
+      allowed: true, decisions: names.map(name => ({
+        name, nameBlocked: false, photoBlocked: false,
+        entry: { foto_social: false, foto_events: false, foto_print: false }
+      }))
     });
     window.ladeLogo = async () => {
       const image = new Image();
@@ -95,7 +98,7 @@ test("multiformat previews, downloads and print use the canonical podium", async
   await showPhase(frame, "place-1");
   await expect.poll(() => frame.evaluate(node =>
     node.contentDocument.querySelectorAll('.scene[data-phase="place-1"] .photos img').length
-  )).toBe(1);
+  )).toBe(0);
   await frame.screenshot({ path: testInfo.outputPath("split-place-1.png") });
   await showPhase(frame, "podium");
   await frame.screenshot({ path: testInfo.outputPath("split-podium.png") });
@@ -199,7 +202,7 @@ test("multiformat previews, downloads and print use the canonical podium", async
   expect(printInfo.names).toContain("Alexandria Strongfield · Maximilian Independent");
   expect(printInfo.overflow).toBe(false);
   expect(printInfo.qr).toBe(0);
-  expect(printInfo.photos).toBe(1);
+  expect(printInfo.photos).toBe(0);
   await frame.screenshot({ path: testInfo.outputPath("a3.png") });
   await frame.evaluate(node => { node.contentWindow.print = () => { node.dataset.printed = "yes"; }; });
   await create.click();
@@ -446,7 +449,8 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
       decisions: names.map(name => ({
         name,
         nameBlocked: false,
-        photoBlocked: false
+        photoBlocked: false,
+        entry: { foto_social: false, foto_events: false, foto_print: false }
       }))
     });
     window.ladeLogo = async () => {
@@ -543,8 +547,8 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   });
   expect(stage).toEqual([0, 0, 960, 1080, 960, 1080]);
   await expect(standalonePage.locator('.scene[data-phase="podium"] .podium-row')).toHaveCount(3);
-  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photos img')).toHaveCount(1);
-  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photo-fallback')).toHaveCount(1);
+  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photos img')).toHaveCount(0);
+  await expect(standalonePage.locator('.scene[data-phase="place-1"] .photo-fallback')).toHaveCount(0);
   await expect(standalonePage.locator('.scene[data-phase="place-2"] .name')).toContainText(
     "Katherine Champion With A Deliberately Long Name"
   );
@@ -612,7 +616,6 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   expect(await motionStyle(".scene.active .rank")).toEqual(["rankIn", "0.15s", "0.4s"]);
   expect(await motionStyle(".scene.active .name")).toEqual(["nameIn", "0.27s", "0.43s"]);
   expect(await motionStyle(".scene.active .value")).toEqual(["detailIn", "0.4s", "0.4s"]);
-  expect(await motionStyle(".scene.active .photos")).toEqual(["photoIn", "0.3s", "0.5s"]);
   const opacity = selector => motionPage.locator(selector).evaluate(node =>
     Number(getComputedStyle(node).opacity)
   );
@@ -622,14 +625,13 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
       animation.currentTime = at;
     }
   }, time);
-  for (const selector of [".rank", ".name", ".value", ".photos"]) {
+  for (const selector of [".rank", ".name", ".value"]) {
     await seek(`.scene.active ${selector}`, 100);
   }
   expect(await opacity(".scene.active .rank")).toBe(0);
   expect(await opacity(".scene.active .name")).toBe(0);
   expect(await opacity(".scene.active .value")).toBe(0);
-  expect(await opacity(".scene.active .photos")).toBe(0);
-  for (const selector of [".rank", ".name", ".value", ".photos"]) {
+  for (const selector of [".rank", ".name", ".value"]) {
     await seek(`.scene.active ${selector}`, 850);
     expect(await opacity(`.scene.active ${selector}`)).toBeCloseTo(1);
   }
@@ -1031,7 +1033,8 @@ test("sports-story formats render representative previews and standalone exports
     window.pruefeDatenschutzKanal = async names => ({
       allowed: true,
       decisions: names.map(name => ({
-        name, nameBlocked: false, photoBlocked: false
+        name, nameBlocked: false, photoBlocked: false,
+        entry: { foto_social: false, foto_events: false, foto_print: false }
       }))
     });
     window.ladeLogo = async () => null;

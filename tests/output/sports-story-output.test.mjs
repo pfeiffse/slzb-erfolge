@@ -368,6 +368,123 @@ test('only explicitly approved profile media enters the story model', async () =
   }
 });
 
+test('result photos outrank profiles, while team stories never select individual portraits', () => {
+  const person = createSportsStoryViewModel(
+    definition('single-result', ['r1']),
+    eventResults,
+    competition,
+    {
+      approvedProfileMediaById: { p1: 'data:image/png;base64,PROF' },
+      approvedEventMediaByResultId: {
+        r1: { resultId: 'r1', mediaId: 'event-1', url: 'data:image/png;base64,EVNT' }
+      }
+    }
+  );
+  assert.deepEqual(person.results[0].selectedMedia, {
+    resultId: 'r1',
+    mediaId: 'event-1',
+    url: 'data:image/png;base64,EVNT',
+    source: 'event-result'
+  });
+
+  const relay = result('team-photo', {
+    resultType: 'relay',
+    participants: [
+      {
+        athlete_profile_id: 'p1',
+        participant_role: 'athlete',
+        position: 1,
+        profile: { id: 'p1', name: 'Relay Member A', bild_url: 'private-a.jpg' }
+      },
+      {
+        athlete_profile_id: 'p2',
+        participant_role: 'athlete',
+        position: 2,
+        profile: { id: 'p2', name: 'Relay Member B', bild_url: 'private-b.jpg' }
+      }
+    ]
+  });
+  const team = createSportsStoryViewModel(
+    definition('single-result', ['team-photo']),
+    [relay],
+    competition,
+    { approvedProfileMediaById: { p1: 'private-a.jpg', p2: 'private-b.jpg' } }
+  );
+  assert.equal(team.results[0].selectedMedia, null);
+});
+
+test('a result photo that cannot be embedded falls back to the approved profile photo', async () => {
+  const originalProfile = globalThis.podiumApprovedProfileMedia;
+  const originalEvent = globalThis.podiumApprovedEventMediaByResultId;
+  globalThis.podiumApprovedProfileMedia = async () => ({
+    p1: 'data:image/png;base64,PROF'
+  });
+  globalThis.podiumApprovedEventMediaByResultId = async () => ({
+    r1: {
+      resultId: 'r1',
+      mediaId: 'event-1',
+      url: 'https://media.example/event/result.jpg'
+    }
+  });
+  try {
+    const config = definition('single-result', ['r1'], { format: 'feed-4x5' });
+    const story = await sportsStoryApprovedMediaViewModel(
+      createSportsStoryViewModel(config, eventResults, competition),
+      config,
+      { ...competition, results: eventResults },
+      config.format
+    );
+    assert.deepEqual(story.results[0].selectedMedia, {
+      profileId: 'p1',
+      source: 'profile',
+      url: 'data:image/png;base64,PROF'
+    });
+  } finally {
+    if (originalProfile === undefined) delete globalThis.podiumApprovedProfileMedia;
+    else globalThis.podiumApprovedProfileMedia = originalProfile;
+    if (originalEvent === undefined) delete globalThis.podiumApprovedEventMediaByResultId;
+    else globalThis.podiumApprovedEventMediaByResultId = originalEvent;
+  }
+});
+
+test('A3 print embeds the existing SLZB header renderer output when available', () => {
+  const originalDocument = globalThis.document;
+  const originalHeader = globalThis.zeichneA3Header;
+  let headerArgs;
+  globalThis.document = {
+    createElement: tag => {
+      assert.equal(tag, 'canvas');
+      return {
+        getContext: () => ({}),
+        toDataURL: () => 'data:image/png;base64,HEADER'
+      };
+    }
+  };
+  globalThis.zeichneA3Header = (context, width, event) => {
+    headerArgs = { context: Boolean(context), width, event };
+  };
+  try {
+    const story = createSportsStoryViewModel(
+      definition('single-result', ['r1'], { format: 'print-a3-landscape' }),
+      eventResults,
+      competition
+    );
+    const html = createSportsStoryPrintHtml(story);
+    assert.equal(headerArgs.width, 1587);
+    assert.deepEqual(headerArgs.event, {
+      sportartText: '100 m',
+      datum: competition.starts_on,
+      datumBis: competition.ends_on
+    });
+    assert.match(html, /class="a3-header-art" src="data:image\/png;base64,HEADER"/);
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+    if (originalHeader === undefined) delete globalThis.zeichneA3Header;
+    else globalThis.zeichneA3Header = originalHeader;
+  }
+});
+
 test('approved photos stay attached to profile IDs when different people share a name', async () => {
   const original = globalThis.podiumApprovedProfileMedia;
   globalThis.podiumApprovedProfileMedia = async () => ({
