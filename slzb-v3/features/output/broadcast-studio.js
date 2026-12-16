@@ -1663,7 +1663,8 @@ async function broadcastResultMediaHochladen(
         uploaded +
         ' Bild(er) hochgeladen; ' +
         errors.length +
-        ' fehlgeschlagen.',
+        ' fehlgeschlagen. ' +
+        errors.join(' | '),
         'warning'
       );
 

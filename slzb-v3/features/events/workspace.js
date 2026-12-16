@@ -2761,6 +2761,10 @@ function competitionWorkspaceDashboardHtml(
             Ergebnis erfassen
           </button>
           <button type="button" class="btn btn-outline btn-sm"
+            onclick="competitionWorkspaceOpen('results','${esc(competition.id)}')">
+            Ergebnisse verwalten
+          </button>
+          <button type="button" class="btn btn-outline btn-sm"
             onclick="competitionWorkspaceOpen('result-import','${esc(competition.id)}')">
             Ergebnisse importieren
           </button>
@@ -3137,7 +3141,16 @@ async function competitionWorkspaceOpenV2(
       }
 
       break;
+    case 'results':
 
+      competitionWorkspaceCloseOverlay();
+
+      if (typeof zeigeCompetitionDetail === 'function') {
+        zeigeCompetitionDetail(id);
+        return;
+      }
+
+      break;
 
     case 'result-new':
 
@@ -3412,6 +3425,17 @@ async function competitionWorkspaceOpen(
    * Workspace NICHT schließen.
    * Der Arbeitsdialog wird darüber geöffnet.
    */
+  if (
+    area === 'results'
+  ) {
+    if (typeof zeigeCompetitionDetail === 'function') {
+      zeigeCompetitionDetail(id);
+      return;
+    }
+
+    toast('Ergebnisverwaltung ist nicht verfügbar.', 'warning');
+    return;
+  }
 
 
   if (
