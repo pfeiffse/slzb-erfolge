@@ -437,7 +437,7 @@ test("long mixed teams remain visible in every static podium", async ({ page }) 
       }));
   });
   for (const [format, width, height] of [
-    ["screen-split", 960, 1080], ["screen-16x9", 1920, 1080],
+    ["screen-split", 1080, 1215], ["screen-16x9", 1920, 1080],
     ["reel-9x16", 1080, 1920], ["print-a3-landscape", 1260, 891]
   ]) {
     const output = await page.context().newPage();
@@ -708,18 +708,17 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
   expect(standaloneHtml).toContain("Alexandria Strongfield");
   expect(standaloneHtml).toContain("Katherine Champion With A Deliberately Long Name");
   expect(standaloneHtml).not.toMatch(/slzb-logo\.png|slzb-v3\//);
-  expect(standaloneHtml).toContain("podiumWipeCover .45s");
-  expect(standaloneHtml).toContain("podiumWipeReveal .45s");
+  expect(standaloneHtml).toContain("originalBroadcastWipe 1s");
+  expect(standaloneHtml).not.toMatch(/podiumWipeCover|podiumWipeReveal|wipe-logo|wipe-fallback|700\)/);
 
   const sequenceHtml = standaloneHtml
     .replace("intro.dataset.duration='2000'", "intro.dataset.duration='40'")
     .replace("result.placement===1?4000:3000", "result.placement===1?40:40")
     .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'")
-    .replace(".45s cubic-bezier(.65,0,.8,.2)", ".01s linear")
-    .replace(".45s cubic-bezier(.2,.8,.35,1)", ".01s linear")
-    .replace("},700)", "},10)");
+    .replace("originalBroadcastWipe 1s cubic-bezier(.76,0,.24,1)", "originalBroadcastWipe .01s linear")
+    .replace("},480)", "},10)");
   const standalonePage = await page.context().newPage();
-  await standalonePage.setViewportSize({ width: 960, height: 1080 });
+  await standalonePage.setViewportSize({ width: 1080, height: 1215 });
   await standalonePage.addInitScript(() => {
     window.__podiumPhases = [];
     window.__podiumWipePhases = [];
@@ -727,7 +726,7 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
       const active = document.querySelector(".scene.active")?.dataset.phase;
       if (active && window.__podiumPhases.at(-1) !== active) window.__podiumPhases.push(active);
       const wipe = document.querySelector(".broadcast-wipe");
-      for (const phase of ["cover", "hold", "reveal"]) {
+      for (const phase of ["go"]) {
         if (wipe?.classList.contains(phase) && window.__podiumWipePhases.at(-1) !== phase) {
           window.__podiumWipePhases.push(phase);
         }
@@ -747,14 +746,14 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     "intro", "place-3", "place-2", "place-1", "podium",
     "intro", "place-3", "place-2", "place-1", "podium", "intro"
   ]);
-  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("cover");
-  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("hold");
-  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("reveal");
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("go");
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).not.toContain("hold");
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).not.toContain("reveal");
   const stage = await standalonePage.locator(".screen").evaluate(screen => {
     const rect = screen.getBoundingClientRect();
     return [rect.x, rect.y, rect.width, rect.height, screen.offsetWidth, screen.offsetHeight];
   });
-  expect(stage).toEqual([0, 0, 960, 1080, 960, 1080]);
+  expect(stage).toEqual([0, 0, 1080, 1215, 1080, 1215]);
   await expect(standalonePage.locator('.scene[data-phase="podium"] .podium-row')).toHaveCount(3);
   await expect(standalonePage.locator('.scene[data-phase="place-1"] .photos img')).toHaveCount(0);
   await expect(standalonePage.locator('.scene[data-phase="place-1"] .photo-fallback')).toHaveCount(0);

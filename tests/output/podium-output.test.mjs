@@ -240,7 +240,7 @@ test('stored crops validate values and remain isolated by image and output forma
 
 test('all output formats share the same canonical podium and declared dimensions', () => {
   const expected = {
-    'screen-split': [960, 1080],
+    'screen-split': [1080, 1215],
     'screen-16x9': [1920, 1080],
     'reel-9x16': [1080, 1920],
     'feed-4x5': [1080, 1350],
@@ -873,15 +873,13 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(html, /1920px/);
   assert.match(html, /\.brand-logo\{display:none;height:70px;width:auto;object-fit:contain\}/);
   assert.match(html, /class="broadcast-wipe"/);
-  assert.match(html, /animation:podiumWipeCover \.45s/);
-  assert.match(html, /event\.animationName==='podiumWipeCover'/);
+  assert.match(html, /animation:originalBroadcastWipe 1s cubic-bezier\(\.76,0,\.24,1\)/);
+  assert.match(html, /event\.animationName!=='originalBroadcastWipe'/);
   assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
-  assert.match(html, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
-  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
-  assert.match(html, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
-  assert.doesNotMatch(html, /\.wipe-logo\{[^}]*filter:/);
+  assert.doesNotMatch(html, /wipe-logo|wipe-fallback|\.hold|\.reveal|700\)/);
+  assert.match(html, /class="broadcast-wipe"/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
   assert.match(html, /linear-gradient\(135deg,#003366,#15171b 64%,#24151a\)/);
   assert.ok(
@@ -903,8 +901,7 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
   const withoutLogo = createPodiumScreenHtml(moving);
-  assert.doesNotMatch(withoutLogo, /class="wipe-logo"/);
-  assert.match(withoutLogo, /class="wipe-fallback">SLZB<\/span>/);
+  assert.doesNotMatch(withoutLogo, /wipe-logo|wipe-fallback/);
 });
 
 test('split-screen broadcast is viewport responsive and uses the complete timed sequence', () => {
@@ -932,8 +929,8 @@ test('split-screen broadcast is viewport responsive and uses the complete timed 
   assert.match(html, /finish\.dataset\.duration='6000'/);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /class="broadcast-wipe"/);
-  assert.match(html, /animation:podiumWipeCover \.45s/);
-  assert.match(html, /event\.animationName==='podiumWipeCover'/);
+  assert.match(html, /animation:originalBroadcastWipe 1s cubic-bezier\(\.76,0,\.24,1\)/);
+  assert.match(html, /event\.animationName!=='originalBroadcastWipe'/);
   assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /animation:accentIn \.35s/);
   assert.match(html, /animation:rankIn \.4s \.5s/);

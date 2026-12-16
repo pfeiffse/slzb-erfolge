@@ -661,7 +661,7 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   const expectedFormats = {
     'feed-4x5': [1080, 1350],
     'screen-16x9': [1920, 1080],
-    'screen-split': [960, 1080],
+    'screen-split': [1080, 1215],
     'reel-9x16': [1080, 1920],
     'print-a3-landscape': [420, 297]
   };
@@ -716,12 +716,11 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   assert.match(html, /staticScene\(\)/);
   assert.match(html, /dataset\.phase='selection'/);
   const branded = createSportsStoryScreenHtml(model, 'data:image/png;base64,UE5H');
-  assert.match(branded, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
-  assert.match(branded, /class="wipe-fallback">SLZB<\/span>/);
-  assert.match(branded, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
-  assert.doesNotMatch(branded, /\.wipe-logo\{[^}]*filter:/);
-  assert.doesNotMatch(html, /class="wipe-logo"/);
-  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
+  assert.match(branded, /class="broadcast-wipe"/);
+  assert.match(branded, /animation:originalBroadcastWipe 1s cubic-bezier\(\.76,0,\.24,1\)/);
+  assert.match(branded, /50%{transform:translateX\(0\) skewX\(-14deg\)}/);
+  assert.doesNotMatch(branded, /wipe-logo|wipe-fallback|\.hold|\.reveal|700\)/);
+  assert.doesNotMatch(html, /wipe-logo|wipe-fallback/);
 });
 
 test('athlete reference layout uses only the selected canonical profile and results', () => {
