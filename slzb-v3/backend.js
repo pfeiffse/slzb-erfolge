@@ -507,11 +507,16 @@ const DB = {
 
   async speichereSammelmeldung(daten) {
     const resultIds = daten.ergebnisIds || [];
-    if (new Set(resultIds).size !== resultIds.length) {
+    if (resultIds.some(id => id === null || id === undefined)) {
+      throw new Error('Ergebnis-IDs dürfen nicht leer sein.');
+    }
+    if (new Set(resultIds.map(String)).size !== resultIds.length) {
       throw new Error('Doppelte Ergebnis-IDs sind nicht erlaubt.');
     }
     if (!resultIds.length) throw new Error('Bitte mindestens ein Ergebnis auswählen.');
+    if (!daten.titel?.trim()) throw new Error('Bitte einen gemeinsamen Titel eingeben.');
     if (!daten.wettbewerbId) throw new Error('Bitte eine Veranstaltung auswählen.');
+    if (!daten.datum) throw new Error('Bitte ein Veranstaltungsdatum auswählen.');
     if (!['person', 'discipline'].includes(daten.gruppierung)) {
       throw new Error('Bitte eine gültige Gruppierung auswählen.');
     }
@@ -519,6 +524,7 @@ const DB = {
     const reportId = daten.meldungId || crypto.randomUUID();
     const { data, error } = await Backend.client.rpc('save_achievement_group_report', {
       p_report_id: reportId,
+      p_expected_version: daten.erwarteteVersion ?? null,
       p_title: daten.titel,
       p_sport_id: daten.sportartId || null,
       p_competition_id: daten.wettbewerbId,
@@ -661,6 +667,7 @@ const DB = {
 
     return {
       id:                   e.id,
+      version:              e.version,
       erfolgNr:             e.achievement_no,
       meldungsart:          e.report_type,
       titel:                e.title,

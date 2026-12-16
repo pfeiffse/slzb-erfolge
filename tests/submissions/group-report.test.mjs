@@ -44,6 +44,7 @@ test('validates unique selected result IDs, participants, and event membership',
     context.validiereSammelmeldungAuswahl({
       competitionId: 'event-1',
       title: 'Gemeinsamer Bericht',
+      grouping: 'person',
       resultIds: ['r1'],
       results: valid
     }).length,
@@ -52,21 +53,38 @@ test('validates unique selected result IDs, participants, and event membership',
   assert.ok(context.validiereSammelmeldungAuswahl({
     competitionId: 'event-1',
     title: 'Bericht',
+    grouping: 'person',
     resultIds: ['r1', 'r1'],
     results: [valid[0], valid[0]]
   }).some(error => error.includes('Doppelte')));
   assert.ok(context.validiereSammelmeldungAuswahl({
     competitionId: 'event-1',
     title: 'Bericht',
+    grouping: 'person',
     resultIds: ['r2'],
     results: [result('r2', 'event-2')]
   }).some(error => error.includes('gehören')));
   assert.ok(context.validiereSammelmeldungAuswahl({
     competitionId: 'event-1',
     title: 'Bericht',
+    grouping: 'person',
     resultIds: ['r3'],
     results: [result('r3', 'event-1', [])]
   }).some(error => error.includes('Person')));
+  assert.ok(context.validiereSammelmeldungAuswahl({
+    competitionId: 'event-1',
+    title: 'Bericht',
+    grouping: null,
+    resultIds: ['r1'],
+    results: valid
+  }).some(error => error.includes('Gruppierung')));
+  assert.ok(context.validiereSammelmeldungAuswahl({
+    competitionId: 'event-1',
+    title: 'Bericht',
+    grouping: 'person',
+    resultIds: [null],
+    results: []
+  }).some(error => error.includes('leer')));
 });
 
 test('groups selected results by canonical profile ID or discipline', () => {
@@ -106,6 +124,7 @@ test('saves one ordered report through the atomic RPC and preserves its retry ID
     wettbewerbId: 'event-1',
     datum: '2026-06-01',
     gruppierung: 'person',
+    erwarteteVersion: null,
     ergebnisIds: ['result-b', 'result-a']
   };
   const first = await vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext);
@@ -115,6 +134,7 @@ test('saves one ordered report through the atomic RPC and preserves its retry ID
     wettbewerbId: 'event-1',
     datum: '2026-06-01',
     gruppierung: 'discipline',
+    erwarteteVersion: 4,
     ergebnisIds: ['result-a', 'result-b']
   };
   const retry = await vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext);
@@ -123,11 +143,13 @@ test('saves one ordered report through the atomic RPC and preserves its retry ID
   assert.equal(retry.id, first.id);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].name, 'save_achievement_group_report');
+  assert.equal(calls[0].payload.p_expected_version, null);
   assert.deepEqual(Array.from(calls[0].payload.p_result_ids), ['result-b', 'result-a']);
   assert.equal(calls[1].payload.p_report_id, first.id);
+  assert.equal(calls[1].payload.p_expected_version, 4);
 });
 
-test('rejects duplicate IDs and propagates save failures without success-shaped fallback', async () => {
+test('rejects invalid IDs, missing fields, and propagates save failures without success fallback', async () => {
   let rpcCalls = 0;
   const backendContext = vm.createContext({
     window: {},
@@ -150,12 +172,37 @@ test('rejects duplicate IDs and propagates save failures without success-shaped 
   backendContext.saveInput = valid;
   await assert.rejects(vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext), /Doppelte Ergebnis-IDs/);
   assert.equal(rpcCalls, 0);
+  for (const invalidInput of [
+    { ...valid, ergebnisIds: [null] },
+    { ...valid, ergebnisIds: [] },
+    { ...valid, gruppierung: null },
+    { ...valid, datum: null },
+    { ...valid, wettbewerbId: null },
+    { ...valid, titel: ' ' }
+  ]) {
+    backendContext.saveInput = invalidInput;
+    await assert.rejects(vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext));
+  }
+  assert.equal(rpcCalls, 0);
   backendContext.saveInput = {
     ...valid,
     ergebnisIds: ['result-a']
   };
   await assert.rejects(vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext), /permission denied/);
   assert.equal(rpcCalls, 1);
+});
+
+test('maps the persisted achievement version for edits', () => {
+  const backendContext = vm.createContext({
+    window: {},
+    SLZB_DB: { getSportart: () => null }
+  });
+  vm.runInContext(backendSource, backendContext);
+  const mapped = vm.runInContext(
+    'DB._mapErfolg({ id: "report-1", version: 7, report_type: "Sammelmeldung" })',
+    backendContext
+  );
+  assert.equal(mapped.version, 7);
 });
 
 test('formats selected results for existing outputs without exposing participant names', () => {
@@ -188,11 +235,29 @@ test('formats selected results for existing outputs without exposing participant
 });
 
 test('migration keeps result links on existing achievements and retains row-level edit/view rules', () => {
+  const rpcBody = migrationSource.slice(migrationSource.indexOf('CREATE OR REPLACE FUNCTION public.save_achievement_group_report'));
   assert.match(migrationSource, /REFERENCES public\.achievements\(id\) ON DELETE CASCADE/);
   assert.match(migrationSource, /REFERENCES public\.competition_results\(id\) ON DELETE RESTRICT/);
   assert.match(migrationSource, /ALTER TABLE public\.achievement_result_links ENABLE ROW LEVEL SECURITY/);
   assert.match(migrationSource, /slzb_can_view_achievement\(achievement_id\)/);
   assert.match(migrationSource, /slzb_can_edit_achievement\(achievement_id\)/);
+  assert.match(rpcBody, /LANGUAGE plpgsql\s+SECURITY INVOKER/);
+  assert.match(migrationSource, /p_expected_version integer/);
+  assert.match(migrationSource, /version = p_expected_version/);
+  assert.match(rpcBody, /p_expected_version IS NULL[\s\S]*Version der bestehenden Sammelmeldung fehlt/);
+  assert.match(rpcBody, /p_grouping_mode NOT IN \('person', 'discipline'\)/);
+  assert.match(rpcBody, /cardinality\(p_result_ids\) = 0/);
+  assert.match(migrationSource, /array_position\(p_result_ids, NULL::uuid\)/);
+  assert.match(migrationSource, /count\(DISTINCT ids\.result_id\)/);
+  assert.match(migrationSource, /p_grouping_mode IS NULL/);
+  assert.match(migrationSource, /result\.competition_id = p_competition_id/);
+  assert.match(migrationSource, /participant\.athlete_profile_id IS NOT NULL/);
+  assert.match(migrationSource, /public\.slzb_can_edit_achievement\(p_report_id\)/);
+  assert.match(rpcBody, /Keine Berechtigung zum Bearbeiten dieser Sammelmeldung/);
+  assert.match(migrationSource, /Versionskonflikt/);
+  assert.ok(rpcBody.indexOf('UPDATE public.achievements') < rpcBody.indexOf('DELETE FROM public.achievement_result_links'));
+  assert.ok(rpcBody.indexOf('IF NOT FOUND THEN') < rpcBody.indexOf('DELETE FROM public.achievement_result_links'));
+  assert.match(migrationSource, /Andere bestehende Schreibwege erhöhen achievements\.version teilweise nicht/);
   assert.match(migrationSource, /GRANT EXECUTE ON FUNCTION public\.save_achievement_group_report[\s\S]*TO authenticated/);
   assert.doesNotMatch(migrationSource, /SECURITY DEFINER|UPDATE public\.competition_results|INSERT INTO public\.competition_results/i);
 });

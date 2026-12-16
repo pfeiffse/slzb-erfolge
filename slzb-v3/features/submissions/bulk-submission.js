@@ -480,6 +480,7 @@ async function importDateiGewaehlt(input) {
 
 window._sammelAuswahl = [];
 window._sammelVerfuegbareErgebnisse = [];
+window._sammelReportVersion = null;
 
 function sammelergebnisPersonen(result) {
   return (result?.participants || [])
@@ -517,6 +518,7 @@ async function sammelmeldungFormularInitialisieren() {
     }
     if (!select.isConnected) return;
 
+    window._sammelReportVersion = null;
     const competitions = window._competitionsVerwaltung || [];
     select.innerHTML = '<option value="">Veranstaltung auswählen …</option>' +
       competitions.map(competition =>
@@ -530,6 +532,7 @@ async function sammelmeldungFormularInitialisieren() {
       if (!existingReport || existingReport.meldungsart !== 'Sammelmeldung') {
         throw new Error('Die Sammelmeldung kann nicht geladen werden.');
       }
+      window._sammelReportVersion = existingReport.version ?? null;
     }
 
     const competitionId = existingReport?.wettbewerbId || APP.competitionId || '';
@@ -560,9 +563,8 @@ function sammelVeranstaltungWechsel(competitionId) {
     !window._sammelVerfuegbareErgebnisse.some(result => String(result.id) === String(id))
   );
   if (missingIds.length) {
-    window._sammelAuswahl = window._sammelAuswahl.filter(id => !missingIds.includes(id));
     const errors = document.getElementById('sammel-report-errors');
-    if (errors) errors.innerHTML = `<div class="alert alert-warning">Ein oder mehrere vorab ausgewählte Ergebnisse gehören nicht zu dieser Veranstaltung und wurden aus der Auswahl entfernt.</div>`;
+    if (errors) errors.innerHTML = `<div class="alert alert-warning">Ein oder mehrere ausgewählte Ergebnisse sind für diese Veranstaltung nicht verfügbar. Entfernen Sie diese ausdrücklich aus der Auswahl oder wählen Sie die passende Veranstaltung.</div>`;
   }
   sammelErgebnisseAnzeigen();
   sammelVorschauAktualisieren();
@@ -650,13 +652,17 @@ function sammelergebnisGruppen(results, groupingMode) {
   return groups;
 }
 
-function validiereSammelmeldungAuswahl({ competitionId, title, resultIds, results }) {
+function validiereSammelmeldungAuswahl({ competitionId, title, grouping, resultIds, results }) {
   const errors = [];
   if (!competitionId) errors.push('Bitte eine Veranstaltung auswählen.');
   if (!title?.trim()) errors.push('Bitte einen gemeinsamen Titel eingeben.');
   if (!resultIds?.length || resultIds.some(id => !id)) errors.push('Bitte mindestens ein verfügbares Ergebnis auswählen.');
+  if (resultIds?.some(id => id === null || id === undefined)) errors.push('Ergebnis-IDs dürfen nicht leer sein.');
   if (new Set((resultIds || []).map(String)).size !== (resultIds || []).length) {
     errors.push('Doppelte Ergebnis-IDs sind nicht erlaubt.');
+  }
+  if (!['person', 'discipline'].includes(grouping)) {
+    errors.push('Bitte eine gültige Gruppierung auswählen.');
   }
   if (results.length !== (resultIds || []).length) errors.push('Bitte mindestens ein verfügbares Ergebnis auswählen.');
   if (results.some(result => !sammelergebnisHatPersonen(result))) {
@@ -680,15 +686,18 @@ function sammelVorschauAktualisieren() {
   const description = document.getElementById('sammel-description')?.value?.trim() || '';
   if (count) count.textContent = `(${selected.length})`;
 
-  selectedContainer.innerHTML = selected.length
-    ? `<ol style="padding-left:22px">${selected.map((result, index) => `<li style="margin:8px 0">
-        <strong>${esc(sammelergebnisLabel(result))}</strong>
+  selectedContainer.innerHTML = window._sammelAuswahl.length
+    ? `<ol style="padding-left:22px">${window._sammelAuswahl.map((resultId, index) => {
+        const result = resultsById.get(String(resultId));
+        return `<li style="margin:8px 0">
+        <strong>${result ? esc(sammelergebnisLabel(result)) : `Nicht verfügbar: ${esc(resultId)}`}</strong>
         <span style="display:inline-flex;gap:4px;margin-left:8px">
-          <button class="btn btn-ghost btn-sm" aria-label="Nach oben" ${index === 0 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(result.id)}',-1)">↑</button>
-          <button class="btn btn-ghost btn-sm" aria-label="Nach unten" ${index === selected.length - 1 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(result.id)}',1)">↓</button>
-          <button class="btn btn-ghost btn-sm" onclick="sammelErgebnisEntfernen('${esc(result.id)}')">Entfernen</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Nach oben" ${index === 0 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(resultId)}',-1)">↑</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Nach unten" ${index === window._sammelAuswahl.length - 1 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(resultId)}',1)">↓</button>
+          <button class="btn btn-ghost btn-sm" onclick="sammelErgebnisEntfernen('${esc(resultId)}')">Entfernen</button>
         </span>
-      </li>`).join('')}</ol>`
+      </li>`;
+      }).join('')}</ol>`
     : '<p class="text-muted">Noch keine Ergebnisse ausgewählt.</p>';
 
   const groups = sammelergebnisGruppen(selected, grouping);
@@ -749,10 +758,14 @@ async function sammelmeldungSpeichern() {
     ? validiereSammelmeldungAuswahl({
         competitionId,
         title,
+        grouping: document.getElementById('sammel-grouping')?.value,
         resultIds: window._sammelAuswahl,
         results: selected.filter(Boolean)
       })
     : ['Bitte eine Veranstaltung auswählen.'];
+  const eventDate = competition?.starts_on ||
+    selected.map(result => result?.event_date).filter(Boolean).sort()[0];
+  if (!eventDate) errors.push('Für die Veranstaltung und die ausgewählten Ergebnisse ist kein Datum verfügbar.');
   if (errors.length) {
     if (errorContainer) errorContainer.innerHTML = `<div class="alert alert-danger"><ul>${errors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div>`;
     return;
@@ -766,20 +779,20 @@ async function sammelmeldungSpeichern() {
   try {
     const reportId = window._sammelReportId || crypto.randomUUID();
     window._sammelReportId = reportId;
-    const eventDate = competition.starts_on ||
-      selected.map(result => result.event_date).filter(Boolean).sort()[0];
-    if (!eventDate) throw new Error('Für die Veranstaltung und die ausgewählten Ergebnisse ist kein Datum verfügbar.');
     const saved = await DB.speichereSammelmeldung({
       meldungId: reportId,
+      erwarteteVersion: window._sammelReportVersion,
       titel: title,
       beschreibung: document.getElementById('sammel-description')?.value?.trim() || '',
       wettbewerbId: competition.id,
       sportartId: competition.sport_id || selected[0]?.sport_id || null,
       datum: eventDate,
-      gruppierung: document.getElementById('sammel-grouping')?.value || 'person',
+      gruppierung: document.getElementById('sammel-grouping')?.value,
       ergebnisIds: window._sammelAuswahl
     });
     window._sammelReportId = null;
+    window._sammelReportVersion = null;
+    window._sammelAuswahl = [];
     APP._erfolgeCache = null;
     APP.selectedMeldungsart = null;
     toast('Sammelmeldung mit allen ausgewählten Ergebnissen gespeichert.', 'success');
@@ -789,7 +802,10 @@ async function sammelmeldungSpeichern() {
       returnToCompetitionWorkspace: Boolean(APP.returnToCompetitionWorkspace)
     });
   } catch (error) {
-    if (errorContainer) errorContainer.innerHTML = `<div class="alert alert-danger">Sammelmeldung wurde nicht gespeichert: ${esc(error.message)}</div>`;
+    const versionConflict = /version|versionskonflikt/i.test(error.message || '');
+    if (errorContainer) {
+      errorContainer.innerHTML = `<div class="alert alert-danger">Sammelmeldung wurde nicht gespeichert: ${esc(error.message)}${versionConflict && window._sammelReportId ? ' <button class="btn btn-outline btn-sm" onclick="sammelmeldungNeuLaden()">Aktuelle Version erneut laden</button>' : ''}</div>`;
+    }
     if (saveButton) {
       saveButton.disabled = false;
       saveButton.textContent = '📤 Sammelmeldung einreichen';
@@ -797,8 +813,14 @@ async function sammelmeldungSpeichern() {
   }
 }
 
+function sammelmeldungNeuLaden() {
+  if (!window._sammelReportId) return;
+  sammelmeldungBearbeiten(window._sammelReportId);
+}
+
 function sammelmeldungBearbeiten(reportId) {
   window._sammelReportId = reportId;
+  window._sammelReportVersion = null;
   const competitionId = APP.competitionId || null;
   APP.selectedMeldungsart = 'Sammelmeldung';
   navigateTo('neue-meldung', {

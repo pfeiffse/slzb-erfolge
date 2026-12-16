@@ -81,6 +81,7 @@ CREATE TRIGGER achievement_result_links_validate
 
 CREATE OR REPLACE FUNCTION public.save_achievement_group_report(
   p_report_id uuid,
+  p_expected_version integer,
   p_title text,
   p_sport_id text,
   p_competition_id text,
@@ -108,9 +109,15 @@ BEGIN
   IF p_title IS NULL OR btrim(p_title) = ''
      OR p_event_date IS NULL
      OR p_competition_id IS NULL
+     OR p_grouping_mode IS NULL
      OR p_grouping_mode NOT IN ('person', 'discipline')
-     OR COALESCE(cardinality(p_result_ids), 0) = 0 THEN
+     OR p_result_ids IS NULL
+     OR cardinality(p_result_ids) = 0 THEN
     RAISE EXCEPTION 'Titel, Veranstaltung, Datum, Gruppierung und mindestens ein Ergebnis sind erforderlich';
+  END IF;
+
+  IF array_position(p_result_ids, NULL::uuid) IS NOT NULL THEN
+    RAISE EXCEPTION 'Leere Ergebnis-IDs sind nicht erlaubt';
   END IF;
 
   IF cardinality(p_result_ids) <>
@@ -129,6 +136,7 @@ BEGIN
          SELECT 1
            FROM public.competition_result_participants participant
           WHERE participant.result_id = result.id
+            AND participant.athlete_profile_id IS NOT NULL
        )
      );
 
@@ -136,11 +144,12 @@ BEGIN
     RAISE EXCEPTION 'Ergebnisse fehlen, haben keine Personen oder gehören zu einer anderen Veranstaltung';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1
-      FROM public.achievements
-     WHERE id = v_report_id
-  ) THEN
+  IF p_expected_version IS NULL THEN
+    IF p_report_id IS NOT NULL
+       AND public.slzb_can_edit_achievement(p_report_id) THEN
+      RAISE EXCEPTION 'Die Version der bestehenden Sammelmeldung fehlt. Bitte neu laden.';
+    END IF;
+
     SELECT display_name
       INTO v_reporter_name
       FROM public.profiles
@@ -161,6 +170,11 @@ BEGIN
       'Eingereicht', auth.uid(), v_reporter_name
     );
   ELSE
+    IF p_report_id IS NULL
+       OR NOT public.slzb_can_edit_achievement(p_report_id) THEN
+      RAISE EXCEPTION 'Keine Berechtigung zum Bearbeiten dieser Sammelmeldung';
+    END IF;
+
     UPDATE public.achievements
        SET title = btrim(p_title),
            sport_id = p_sport_id,
@@ -170,10 +184,12 @@ BEGIN
            updated_at = now(),
            version = version + 1
      WHERE id = v_report_id
-       AND report_type = 'Sammelmeldung';
+       AND report_type = 'Sammelmeldung'
+       AND version = p_expected_version
+    RETURNING id INTO v_report_id;
 
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'Sammelmeldung nicht gefunden oder nicht bearbeitbar';
+      RAISE EXCEPTION 'Versionskonflikt: Die Sammelmeldung wurde zwischenzeitlich geändert oder ist nicht mehr bearbeitbar. Bitte neu laden.';
     END IF;
 
     DELETE FROM public.achievement_result_links
@@ -192,9 +208,11 @@ BEGIN
 END;
 $$;
 
+-- Andere bestehende Schreibwege erhöhen achievements.version teilweise nicht.
+-- Diese RPC schützt nur Sammelmeldungsbearbeitungen anhand der jeweils geladenen Version.
 REVOKE ALL ON FUNCTION public.save_achievement_group_report(
-  uuid, text, text, text, date, text, text, uuid[]
+  uuid, integer, text, text, text, date, text, text, uuid[]
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_achievement_group_report(
-  uuid, text, text, text, date, text, text, uuid[]
+  uuid, integer, text, text, text, date, text, text, uuid[]
 ) TO authenticated;
