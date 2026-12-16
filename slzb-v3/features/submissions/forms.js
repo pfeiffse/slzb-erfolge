@@ -163,8 +163,8 @@ function competitionMessageResultPrefill(result, competition = null) {
     notice.innerHTML = `
       <div class="alert alert-info">
         Vorschläge aus Ergebnis-ID <code>${esc(result.id)}</code>.
-        Felder sind redaktionell bearbeitbar; die Meldung wird getrennt gespeichert.
-        Das vorhandene Meldungsmodell speichert keine dauerhafte Ergebnisreferenz.
+        Die sportlichen Fakten bleiben im kanonischen Ergebnis gespeichert;
+        nach dem Speichern wird diese Meldung über die Ergebnis-ID verknüpft.
       </div>
     `;
   }

@@ -17,3 +17,10 @@ Die Migration
 vorbereitet. Sie wurde in dieser Arbeit nicht auf einer Datenbank ausgeführt.
 Vor dem Einsatz muss sie nach dem üblichen menschlich freigegebenen
 Migrationsverfahren angewendet werden.
+
+OUTPUT-006 bereitet zusätzlich
+`supabase/migrations/20261216110000_output_006_single_achievement_result_links.sql`
+vor. Sie erweitert ausschließlich den vorhandenen Validierungstrigger, damit
+Einzel- und Teamerfolge genau ein kanonisches Ergebnis referenzieren können.
+Die bestehende Tabelle, RLS-Policies und Sammelmeldungs-RPC bleiben erhalten.
+Auch diese Migration wurde nicht angewendet.

@@ -1169,7 +1169,41 @@ function sportsStoryApprovedMediaViewModel(base, definition, competition, format
     });
 }
 
-function openSportsStoryOutput(competitionId, initialStoryType = 'single-result') {
+function sportsStoryInitialSelection(options, storyType, context = {}) {
+  const resolvedStoryType = SPORTS_STORY_LABELS[storyType]
+    ? storyType
+    : 'single-result';
+  const byId = new Map((options || []).map(item => [String(item.id), item]));
+  const requestedIds = context.resultIds ||
+    (context.resultId ? [context.resultId] : []);
+  const resultIds = [...new Set(requestedIds.map(String))];
+  if (resultIds.some(id => !byId.has(id))) {
+    throw new Error('Das vorausgewählte Ergebnis gehört nicht zur gewählten Veranstaltung oder ist nicht mehr verfügbar.');
+  }
+
+  const profileId = String(context.profileId || '');
+  if (profileId) {
+    if (!(options || []).some(item =>
+      sportsStoryParticipantIds(item, item.result).has(profileId)
+    )) {
+      throw new Error('Das ausgewählte Sportlerprofil ist in dieser Veranstaltung nicht eindeutig verknüpft.');
+    }
+    if (resultIds.some(id =>
+      !sportsStoryParticipantIds(byId.get(id), byId.get(id).result).has(profileId)
+    )) {
+      throw new Error('Das vorausgewählte Ergebnis gehört nicht zum gewählten Sportlerprofil.');
+    }
+    if (!resultIds.length && resolvedStoryType === 'athlete-selected-results') {
+      resultIds.push(...(options || [])
+        .filter(item => sportsStoryParticipantIds(item, item.result).has(profileId))
+        .map(item => String(item.id)));
+    }
+  }
+
+  return { storyType: resolvedStoryType, profileId, resultIds };
+}
+
+function openSportsStoryOutput(competitionId, initialStoryType = 'single-result', context = {}) {
   const competition = (window._competitionsVerwaltung || []).find(item =>
     String(item.id) === String(competitionId)
   );
@@ -1183,6 +1217,13 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     .filter(item => item.id);
   if (!options.length) {
     toast('Für diese Veranstaltung sind keine kanonischen Ergebnisse verfügbar.', 'warning');
+    return;
+  }
+  let initialSelection;
+  try {
+    initialSelection = sportsStoryInitialSelection(options, initialStoryType, context);
+  } catch (error) {
+    toast(error.message, 'warning');
     return;
   }
 
@@ -1271,8 +1312,8 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   const errorArea = modal.querySelector('#sports-story-error');
   const previewButton = modal.querySelector('#sports-story-preview-button');
   const createButton = modal.querySelector('#sports-story-create-button');
-  typeSelect.value = SPORTS_STORY_LABELS[initialStoryType] ? initialStoryType : 'single-result';
-  let selectedIds = new Set();
+  typeSelect.value = initialSelection.storyType;
+  let selectedIds = new Set(initialSelection.resultIds);
   let previewVersion = 0;
   let currentViewModel = null;
   let outputHtml = '';
@@ -1408,6 +1449,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     const repeated = [...profiles.values()].filter(value => value === name).length > 1;
     return `<option value="${sportsStoryEscapeHtml(id)}">${sportsStoryEscapeHtml(name)}${repeated ? ` · Profil ${index + 1}` : ''}</option>`;
   }).join('');
+  if (initialSelection.profileId) profileSelect.value = initialSelection.profileId;
   typeSelect.addEventListener('change', () => {
     selectedIds = new Set();
     renderResults();
@@ -1603,6 +1645,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     SPORTS_STORY_FORMATS,
     SPORTS_STORY_LABELS,
+    sportsStoryInitialSelection,
     paginateStoryResults,
     createSportsStoryViewModel,
     createSportsStoryScreenHtml,

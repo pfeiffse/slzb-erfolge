@@ -908,6 +908,7 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     "slzb-v3/features/events/workspace.js",
     "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/output/podium-output.js",
+    "slzb-v3/features/output/sports-story-output.js",
     "slzb-v3/features/output/broadcast-studio.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
@@ -1411,6 +1412,80 @@ test("sports-story formats render representative previews and standalone exports
   expect(printPages.footers[0]).toContain("Seite 1 von 2");
   expect(printPages.footers[1]).toContain("Seite 2 von 2");
   expect(errors).toEqual([]);
+});
+
+test("Broadcast Studio separates result and editorial sources and blocks unapproved or conflicting reports", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.setContent('<!doctype html><html lang="de"><head></head><body><main id="main-page"></main></body></html>');
+  for (const script of [
+    "slzb-v3/app.js",
+    "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/output/podium-output.js",
+    "slzb-v3/features/output/sports-story-output.js",
+    "slzb-v3/features/output/broadcast-studio.js"
+  ]) {
+    await page.addScriptTag({ path: path.join(root, script) });
+  }
+  await page.evaluate(async () => {
+    const reports = [
+      {
+        id: "pending-report",
+        titel: "Noch nicht freigegeben",
+        status: "Eingereicht",
+        meldungsart: "Einzelerfolg",
+        achievementResults: []
+      },
+      {
+        id: "conflicting-report",
+        titel: "Abweichende Platzierung",
+        status: "Freigegeben",
+        meldungsart: "Einzelerfolg",
+        platzierung: 2,
+        achievementResults: [{
+          id: "canonical-1",
+          discipline: "100 m",
+          placement: 1,
+          result_text: "12,34 s",
+          participants: []
+        }]
+      },
+      {
+        id: "group-report",
+        titel: "Sammelmeldung",
+        status: "Freigegeben",
+        meldungsart: "Sammelmeldung",
+        achievementResults: [
+          { id: "canonical-2", sort_order: 0, discipline: "100 m", placement: 1, result_text: "12,34 s", participants: [] },
+          { id: "canonical-3", sort_order: 1, discipline: "200 m", placement: 2, result_text: "25,67 s", participants: [] }
+        ]
+      }
+    ];
+    window._competitionsVerwaltung = [];
+    window.ladeCompetitionVerwaltung = async () => {};
+    window.Auth = { canDo: () => true };
+    window.DB = {
+      getErfolge: async () => reports,
+      getErfolgById: async id => reports.find(report => report.id === id) || null
+    };
+    window.outputCalls = [];
+    window.zeigeA3Vorschau = async id => window.outputCalls.push(id);
+    document.querySelector("#main-page").innerHTML = await renderBroadcastStudio();
+  });
+
+  await expect(page.locator("#broadcast-source")).toHaveValue("results");
+  await page.locator("#broadcast-source").selectOption("achievements");
+  await expect(page.locator("#broadcast-achievement option")).toHaveCount(4);
+  await page.locator("#broadcast-achievement").selectOption("pending-report");
+  await expect(page.locator("#broadcast-achievement-output button").first()).toBeDisabled();
+  await page.locator("#broadcast-achievement").selectOption("conflicting-report");
+  await expect(page.locator("#broadcast-achievement-status")).toContainText("Platzierung");
+  await expect(page.locator("#broadcast-achievement-output button").first()).toBeDisabled();
+  await page.locator("#broadcast-achievement").selectOption("group-report");
+  await expect(page.locator("#broadcast-achievement-status")).toContainText("100 m");
+  await expect(page.locator("#broadcast-achievement-status")).toContainText("200 m");
+  await expect(page.locator("#broadcast-achievement-output button").nth(1)).toBeEnabled();
+  await page.locator("#broadcast-achievement-output button").nth(1).click();
+  await expect.poll(() => page.evaluate(() => window.outputCalls)).toEqual(["group-report"]);
 });
 
 test("single-result overflow and conflicting categories block sports-story exports", async ({ page }) => {

@@ -2,7 +2,7 @@
 // SLZB-Erfolge v3 - Broadcast-Studio
 // ============================================================
 
-function broadcastCompetitionOption(c) {
+function broadcastCompetitionOption(c, selectedId = '') {
   const datum = [
     c.starts_on,
     c.ends_on &&
@@ -14,7 +14,7 @@ function broadcastCompetitionOption(c) {
     .join(' - ');
 
   return `
-    <option value="${esc(c.id)}">
+    <option value="${esc(c.id)}" ${String(c.id) === String(selectedId) ? 'selected' : ''}>
       ${esc(c.name)}
       ${datum ? ' ? ' + esc(datum) : ''}
     </option>
@@ -55,7 +55,136 @@ function broadcastSportsStoryOeffnen(storyType) {
     toast('Bitte zuerst eine Veranstaltung auswählen.', 'warning');
     return;
   }
-  openSportsStoryOutput(competition.id, storyType);
+  const context = {};
+  if (APP.resultId && String(APP.resultPrefill?.id || '') === String(APP.resultId)) {
+    context.resultId = APP.resultId;
+  }
+  if (APP.athleteProfileId) {
+    context.profileId = APP.athleteProfileId;
+  }
+  openSportsStoryOutput(competition.id, storyType, context);
+}
+
+function broadcastMeldungsKonflikte(meldung) {
+  if (meldung?.meldungsart === 'Sammelmeldung') return [];
+  const result = meldung?.achievementResults?.[0];
+  if (!result) return [];
+  const conflicts = [];
+  if (meldung.disziplin && result.discipline &&
+      String(meldung.disziplin).trim() !== String(result.discipline).trim()) {
+    conflicts.push('Disziplin');
+  }
+  if (meldung.platzierung && result.placement &&
+      Number(meldung.platzierung) !== Number(result.placement)) {
+    conflicts.push('Platzierung');
+  }
+  if (meldung.ergebnisText && result.result_text &&
+      String(meldung.ergebnisText).trim() !== String(result.result_text).trim()) {
+    conflicts.push('Leistung');
+  }
+  return conflicts;
+}
+
+function broadcastMeldungFormatAktualisieren() {
+  const meldungId = document.getElementById('broadcast-achievement')?.value;
+  const meldung = (window._broadcastMeldungen || [])
+    .find(item => String(item.id) === String(meldungId));
+  const status = document.getElementById('broadcast-achievement-status');
+  const output = document.getElementById('broadcast-achievement-output');
+  if (!status || !output) return;
+
+  if (!meldung) {
+    status.innerHTML = '<div class="alert alert-info">Bitte eine Meldung auswählen.</div>';
+    output.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    return;
+  }
+  const approved = ['Freigegeben', 'Veröffentlicht'].includes(meldung.status);
+  const conflicts = broadcastMeldungsKonflikte(meldung);
+  const linkedResults = meldung.achievementResults || [];
+  status.innerHTML = `
+    <div class="alert ${approved ? 'alert-info' : 'alert-warning'}">
+      <strong>${esc(meldung.status || 'Status unbekannt')}</strong>
+      · ${linkedResults.length} verknüpftes Ergebnis${linkedResults.length === 1 ? '' : 'se'}
+      ${linkedResults.length ? `<div class="text-sm" style="margin-top:5px">${linkedResults.map((result, index) =>
+        `${index + 1}. ${esc([result.discipline, result.placement ? `${result.placement}. Platz` : '', result.result_text].filter(Boolean).join(' · ') || 'Ergebnis')}`
+      ).join('<br>')}</div>` : ''}
+      ${conflicts.length ? `<div style="margin-top:6px"><strong>Abweichung zu kanonischen Ergebnisdaten:</strong> ${conflicts.map(esc).join(', ')}. Bitte vor der Ausgabe redaktionell prüfen.</div>` : ''}
+      ${!approved ? '<div style="margin-top:6px">Ausgaben sind erst nach redaktioneller Freigabe verfügbar.</div>' : ''}
+    </div>
+  `;
+  output.querySelectorAll('button').forEach(button => {
+    button.disabled = !approved || !Auth.canDo('ausgaben') || conflicts.length > 0;
+  });
+}
+
+async function broadcastMeldungenLaden() {
+  const select = document.getElementById('broadcast-achievement');
+  const status = document.getElementById('broadcast-achievement-status');
+  if (!select || !status) return;
+  const selectedId = select.value ||
+    APP.achievementId ||
+    APP.currentErfolgId ||
+    '';
+  status.innerHTML = '<div class="text-sm text-muted">Meldungen werden geladen …</div>';
+  try {
+    const meldungen = await DB.getErfolge();
+    window._broadcastMeldungen = meldungen;
+    select.innerHTML = `
+      <option value="">Meldung auswählen …</option>
+      ${meldungen.map(meldung => `<option value="${esc(meldung.id)}">
+        ${esc(meldung.titel || 'Meldung ohne Titel')} · ${esc(meldung.status || 'Status unbekannt')}
+      </option>`).join('')}
+    `;
+    if (selectedId && meldungen.some(item => String(item.id) === String(selectedId))) {
+      select.value = String(selectedId);
+    }
+    broadcastMeldungFormatAktualisieren();
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">Meldungen konnten nicht geladen werden: ${esc(error.message)}</div>`;
+  }
+}
+
+async function broadcastMeldungAusgabeErstellen(format) {
+  if (!Auth.canDo('ausgaben')) {
+    toast('Du bist nicht berechtigt, Ausgaben zu erstellen.', 'warning');
+    return;
+  }
+  const achievementId = document.getElementById('broadcast-achievement')?.value;
+  if (!achievementId) {
+    toast('Bitte zuerst eine Meldung auswählen.', 'warning');
+    return;
+  }
+  try {
+    const meldung = await DB.getErfolgById(achievementId);
+    if (!meldung) throw new Error('Die Meldung ist nicht mehr verfügbar.');
+    if (!['Freigegeben', 'Veröffentlicht'].includes(meldung.status)) {
+      throw new Error('Die Meldung muss redaktionell freigegeben sein, bevor eine Ausgabe erstellt wird.');
+    }
+    const conflicts = broadcastMeldungsKonflikte(meldung);
+    if (conflicts.length) {
+      throw new Error(`Redaktionelle Angaben weichen von kanonischen Ergebnisdaten ab (${conflicts.join(', ')}). Bitte zuerst prüfen und korrigieren.`);
+    }
+    if (format === 'a3') {
+      await zeigeA3Vorschau(meldung.id);
+    } else if (format === 'monitor') {
+      await zeigeBildschirmModal(meldung.id);
+    } else if (format === 'social') {
+      await zeigeSocialModal(meldung.id);
+    } else {
+      throw new Error('Dieses Ausgabeformat wird für Meldungen nicht unterstützt.');
+    }
+  } catch (error) {
+    toast(`Ausgabe konnte nicht vorbereitet werden: ${error.message}`, 'danger');
+  }
+}
+
+function broadcastQuelleAktualisieren() {
+  const source = document.getElementById('broadcast-source')?.value;
+  const results = document.getElementById('broadcast-results-source');
+  const achievements = document.getElementById('broadcast-achievement-source');
+  if (results) results.hidden = source !== 'results';
+  if (achievements) achievements.hidden = source !== 'achievements';
+  if (source === 'achievements') broadcastMeldungenLaden();
 }
 
 
@@ -4169,11 +4298,35 @@ async function renderBroadcastStudio() {
 
   const competitions =
     window._competitionsVerwaltung || [];
-
+  const initialAchievementId =
+    APP.achievementId || APP.currentErfolgId || '';
+  const initialSource =
+    initialAchievementId ? 'achievements' : 'results';
+  let initialAchievement = null;
+  let initialAchievementLoadError = '';
+  if (initialAchievementId) {
+    try {
+      const reports = await DB.getErfolge();
+      window._broadcastMeldungen = reports;
+      initialAchievement = reports.find(item =>
+        String(item.id) === String(initialAchievementId)
+      ) || null;
+    } catch (error) {
+      initialAchievementLoadError = error.message;
+    }
+  }
   const options =
     competitions
-      .map(broadcastCompetitionOption)
+      .map(item => broadcastCompetitionOption(item, APP.competitionId || ''))
       .join('');
+  const initialAchievementApproved =
+    ['Freigegeben', 'Veröffentlicht'].includes(initialAchievement?.status);
+  const initialAchievementOptions =
+    (window._broadcastMeldungen || []).map(meldung => `
+      <option value="${esc(meldung.id)}" ${String(meldung.id) === String(initialAchievementId) ? 'selected' : ''}>
+        ${esc(meldung.titel || 'Meldung ohne Titel')} · ${esc(meldung.status || 'Status unbekannt')}
+      </option>
+    `).join('');
 
   return `
     <div class="page">
@@ -4205,6 +4358,13 @@ async function renderBroadcastStudio() {
               class="btn btn-ghost"
               onclick="competitionWorkspaceReturn()">
               ← Zurück zur Veranstaltung
+            </button>
+          ` : initialAchievementId ? `
+            <button
+              type="button"
+              class="btn btn-ghost"
+              onclick="navigateTo('erfolg-detail',{currentErfolgId:'${esc(initialAchievementId)}'})">
+              ← Zurück zur Meldung
             </button>
           ` : ''}
           <a
@@ -4247,9 +4407,17 @@ async function renderBroadcastStudio() {
       </div>
 
       <section class="card" style="padding:18px;margin-bottom:16px">
-        <h2 style="margin:0 0 6px">Ausgaben erstellen</h2>
-        <p class="text-sm text-muted" style="margin:0 0 14px">
-          PODIUM oder ausgewählte Ergebnisse aus der aktuellen Veranstaltung manuell ausgeben.
+        <h2 style="margin:0 0 6px">Ausgabe erstellen</h2>
+        <label for="broadcast-source" class="text-sm" style="display:block;margin:10px 0 6px;font-weight:700">
+          Ausgabequelle
+        </label>
+        <select id="broadcast-source" class="form-control" onchange="broadcastQuelleAktualisieren()">
+          <option value="results" ${initialSource === 'results' ? 'selected' : ''}>Sportliche Ergebnisse</option>
+          <option value="achievements" ${initialSource === 'achievements' ? 'selected' : ''}>Redaktionelle Meldungen</option>
+        </select>
+        <div id="broadcast-results-source" ${initialSource === 'results' ? '' : 'hidden'}>
+        <p class="text-sm text-muted" style="margin:10px 0 14px">
+          Direkte Ergebnisausgabe aus der ausgewählten Veranstaltung. Eine Meldung ist nicht erforderlich.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button type="button" class="btn btn-primary" onclick="broadcastPodiumOeffnen()">
@@ -4264,6 +4432,41 @@ async function renderBroadcastStudio() {
         <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('selected-event-results')">
           Ausgewählte Event-Ergebnisse
         </button>
+        </div>
+        </div>
+        <div id="broadcast-achievement-source" ${initialSource === 'achievements' ? '' : 'hidden'} style="margin-top:12px">
+          <p class="text-sm text-muted" style="margin:0 0 10px">
+            Redaktionelle Texte und verknüpfte kanonische Ergebnisse werden gemeinsam verwendet. Das Erstellen einer Ausgabe veröffentlicht die Meldung nicht.
+          </p>
+          <label for="broadcast-achievement" style="font-weight:700">Meldung</label>
+          <select id="broadcast-achievement" class="form-control" onchange="broadcastMeldungFormatAktualisieren()" style="margin-top:6px">
+            <option value="">Meldung auswählen …</option>
+            ${initialAchievementOptions}
+          </select>
+          <div id="broadcast-achievement-status" style="margin-top:10px">
+            ${initialAchievement
+              ? `<div class="alert ${initialAchievementApproved ? 'alert-info' : 'alert-warning'}">
+                  <strong>${esc(initialAchievement.status || 'Status unbekannt')}</strong>
+                  · ${(initialAchievement.achievementResults || []).length} verknüpftes Ergebnis${(initialAchievement.achievementResults || []).length === 1 ? '' : 'se'}
+                  ${(initialAchievement.achievementResults || []).length ? `<div class="text-sm" style="margin-top:5px">${initialAchievement.achievementResults.map((result, index) =>
+                    `${index + 1}. ${esc([result.discipline, result.placement ? `${result.placement}. Platz` : '', result.result_text].filter(Boolean).join(' · ') || 'Ergebnis')}`
+                  ).join('<br>')}</div>` : ''}
+                  ${broadcastMeldungsKonflikte(initialAchievement).length
+                    ? `<div style="margin-top:6px"><strong>Abweichung zu kanonischen Ergebnisdaten:</strong> ${broadcastMeldungsKonflikte(initialAchievement).map(esc).join(', ')}. Bitte vor der Ausgabe redaktionell prüfen.</div>`
+                    : ''}
+                  ${!initialAchievementApproved ? '<div style="margin-top:6px">Ausgaben sind erst nach redaktioneller Freigabe verfügbar.</div>' : ''}
+                </div>`
+              : initialAchievementLoadError
+                ? `<div class="alert alert-danger">Meldung konnte nicht geladen werden: ${esc(initialAchievementLoadError)}</div>`
+                : initialAchievementId
+                  ? '<div class="alert alert-warning">Die ausgewählte Meldung ist nicht verfügbar oder darf nicht angezeigt werden.</div>'
+                : ''}
+          </div>
+          <div id="broadcast-achievement-output" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+            <button type="button" class="btn btn-outline" onclick="broadcastMeldungAusgabeErstellen('social')" ${initialAchievementApproved && Auth.canDo('ausgaben') && !broadcastMeldungsKonflikte(initialAchievement).length ? '' : 'disabled'}>Social</button>
+            <button type="button" class="btn btn-outline" onclick="broadcastMeldungAusgabeErstellen('a3')" ${initialAchievementApproved && Auth.canDo('ausgaben') && !broadcastMeldungsKonflikte(initialAchievement).length ? '' : 'disabled'}>A3</button>
+            <button type="button" class="btn btn-outline" onclick="broadcastMeldungAusgabeErstellen('monitor')" ${initialAchievementApproved && Auth.canDo('ausgaben') && !broadcastMeldungsKonflikte(initialAchievement).length ? '' : 'disabled'}>Monitor</button>
+          </div>
         </div>
       </section>
 

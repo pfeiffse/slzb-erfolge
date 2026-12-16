@@ -414,24 +414,26 @@ const DB = {
   },
 
   async ladeVerknuepfteErgebnisse(erfolge) {
-    const sammelmeldungen = erfolge.filter(
-      e => e.meldungsart === 'Sammelmeldung'
-    );
-    if (!sammelmeldungen.length) return;
+    if (!erfolge.length) return;
 
-    const meldungIds = sammelmeldungen.map(e => e.id);
+    const meldungIds = erfolge.map(e => e.id);
     const { data: links, error: linkError } = await Backend.client
       .from('achievement_result_links')
       .select('achievement_id,result_id,sort_order,grouping_mode')
       .in('achievement_id', meldungIds)
       .order('sort_order');
-    if (linkError) throw new Error('Sammelergebnisse konnten nicht geladen werden: ' + linkError.message);
+    if (linkError) throw new Error('Verknüpfte Ergebnisse konnten nicht geladen werden: ' + linkError.message);
+
+    for (const achievement of erfolge) {
+      achievement.achievementResults = [];
+      if (achievement.meldungsart === 'Sammelmeldung') {
+        achievement.beschreibungGemeinsam = achievement.kurzinfo;
+      }
+    }
+    const reportById = new Map(erfolge.map(achievement => [achievement.id, achievement]));
 
     const resultIds = [...new Set((links || []).map(link => link.result_id))];
-    if (!resultIds.length) {
-      sammelmeldungen.forEach(e => { e.achievementResults = []; });
-      return;
-    }
+    if (!resultIds.length) return;
 
     const [
       resultResponse,
@@ -481,14 +483,12 @@ const DB = {
       });
     }
 
-    const linksByAchievement = new Map();
     for (const link of links || []) {
       const result = resultMap.get(link.result_id);
       if (!result) throw new Error('Ein ausgewähltes Ergebnis ist nicht mehr verfügbar.');
-      if (!linksByAchievement.has(link.achievement_id)) {
-        linksByAchievement.set(link.achievement_id, []);
-      }
-      linksByAchievement.get(link.achievement_id).push({
+      const achievement = reportById.get(link.achievement_id);
+      if (!achievement) continue;
+      achievement.achievementResults.push({
         ...result,
         sort_order: link.sort_order,
         grouping_mode: link.grouping_mode,
@@ -496,11 +496,12 @@ const DB = {
       });
     }
 
-    for (const meldung of sammelmeldungen) {
-      meldung.achievementResults = linksByAchievement.get(meldung.id) || [];
-      meldung.beschreibungGemeinsam = meldung.kurzinfo;
+    for (const meldung of erfolge) {
       if (meldung.achievementResults.length) {
-        meldung.ergebnisText = formatiereSammelergebnisseFuerAusgabe(meldung.achievementResults);
+        meldung.verknuepfteErgebnisIds = meldung.achievementResults.map(result => result.id);
+        if (meldung.meldungsart === 'Sammelmeldung') {
+          meldung.ergebnisText = formatiereSammelergebnisseFuerAusgabe(meldung.achievementResults);
+        }
       }
     }
   },
@@ -567,6 +568,26 @@ const DB = {
         .insert(betRows);
       if (betError) console.warn('Beteiligungen speichern:', betError.message);
     }
+
+      const resultId = APP.resultPrefill?.id &&
+        String(APP.resultPrefill.id) === String(APP.resultId)
+        ? String(APP.resultId)
+        : '';
+      if (resultId) {
+        const { error: linkError } = await Backend.client
+          .from('achievement_result_links')
+          .insert([{
+            achievement_id: data.id,
+            result_id: resultId,
+            sort_order: 0,
+            grouping_mode: 'discipline'
+          }]);
+        if (linkError) {
+          throw new Error(
+            `Die Meldung wurde gespeichert, aber die Ergebnisverknüpfung konnte nicht gespeichert werden: ${linkError.message}`
+          );
+        }
+      }
 
     // Protokolleintrag
     await this.protokolliere(data.id, '', daten.status || 'Entwurf', 'Meldung erstellt');

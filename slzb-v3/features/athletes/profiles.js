@@ -315,10 +315,43 @@ function formatiereProfilErgebnis(ergebnis, profilId = '') {
               Details
             </button>
           ` : ''}
+          ${Auth.canDo('ausgaben') && typeof openSportsStoryOutput === 'function' ? `
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              style="margin-top:6px"
+              onclick="athletenProfilErgebnisAusgabeOeffnen('${esc(profilId)}','${esc(ergebnis.id)}','${esc(ergebnis.competition_id || '')}')">
+              Ausgabe erstellen
+            </button>
+          ` : ''}
         </div>
       </div>
     </div>
   `;
+}
+
+async function athletenProfilErgebnisAusgabeOeffnen(profileId, resultId, competitionId) {
+  if (!Auth.canDo('ausgaben')) {
+    toast('Du bist nicht berechtigt, Ausgaben zu erstellen.', 'warning');
+    return;
+  }
+  try {
+    if (!(window._competitionsVerwaltung || []).some(item =>
+      String(item.id) === String(competitionId)
+    )) {
+      await ladeCompetitionVerwaltung();
+    }
+    const competition = (window._competitionsVerwaltung || []).find(item =>
+      String(item.id) === String(competitionId)
+    );
+    if (!competition) throw new Error('Die Veranstaltung zum Ergebnis ist nicht verfügbar.');
+    openSportsStoryOutput(competition.id, 'single-result', {
+      resultId,
+      profileId
+    });
+  } catch (error) {
+    toast(`Ausgabe konnte nicht vorbereitet werden: ${error.message}`, 'danger');
+  }
 }
 
 function ergebnisAusProfilHinzufuegen(profil) {

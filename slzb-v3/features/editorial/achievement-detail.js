@@ -70,6 +70,9 @@ async function renderErfolgDetail() {
       ${e.meldungsart === 'Sammelmeldung' && kannErfolgBearbeiten(e)
         ? `<button class="btn btn-outline btn-sm" onclick="sammelmeldungBearbeiten('${e.id}')">✏️ Ergebnisauswahl bearbeiten</button>`
         : ''}
+      ${Auth.canDo('ausgaben')
+        ? `<button class="btn btn-primary btn-sm" onclick="achievementBroadcastOeffnen('${e.id}')">Ausgabe erstellen</button>`
+        : ''}
     </div>
     ${e.dublettenhinweis?`<div class=\"datenschutz-warning\"><h4>🔄 Dublettenverdacht</h4><p>${esc(e.dublettenhinweisText)}</p><button class=\"btn btn-primary btn-sm mt-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Dubletten verwalten</button></div>`:''}
     ${e.status==='Dublettenverdacht'&&!e.dublettenhinweis?`<div class=\"alert alert-warning mt-2\" style=\"display:flex;align-items:center;gap:12px;flex-wrap:wrap\"><span>🔄 Dublettenverdacht</span><button class=\"btn btn-primary btn-sm ml-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Verwalten</button></div>`:''}
@@ -87,12 +90,14 @@ async function renderErfolgDetail() {
     </div>
 
     <div id="tab-kerndaten" class="tab-panel active">
-      ${e.meldungsart === 'Sammelmeldung' ? `
+      ${e.meldungsart === 'Sammelmeldung' || e.achievementResults?.length ? `
         <div class="card mb-3">
-          <div class="card-header"><h2>📊 Ausgewählte Ergebnisse (${e.achievementResults?.length || 0})</h2></div>
+          <div class="card-header"><h2>📊 Verknüpfte Ergebnisse (${e.achievementResults?.length || 0})</h2></div>
           <div class="card-body">
             ${(e.achievementResults || []).length ? `
-              <p class="text-sm text-muted">Diese Auswahl ist über kanonische Ergebnis-IDs gespeichert; Reihenfolge und Gruppierung bleiben Teil der Sammelmeldung.</p>
+              <p class="text-sm text-muted">${e.meldungsart === 'Sammelmeldung'
+                ? 'Diese Auswahl ist über kanonische Ergebnis-IDs gespeichert; Reihenfolge und Gruppierung bleiben Teil der Sammelmeldung.'
+                : 'Sportliche Fakten bleiben an den kanonischen Ergebnissen; die Meldung enthält die redaktionelle Aufbereitung.'}</p>
               <div class="table-wrap"><table>
                 <thead><tr><th>Reihenfolge</th><th>Disziplin</th><th>Ergebnis</th><th>Personen</th><th>Gruppe</th></tr></thead>
                 <tbody>${e.achievementResults.map((result, index) => `<tr>
@@ -307,6 +312,17 @@ async function renderErfolgDetail() {
   </div>`;
 }
 
+function achievementBroadcastOeffnen(achievementId) {
+  if (!Auth.canDo('ausgaben')) {
+    toast('Du bist nicht berechtigt, Ausgaben zu erstellen.', 'warning');
+    return;
+  }
+  navigateTo('broadcast', {
+    achievementId: String(achievementId),
+    currentErfolgId: String(achievementId)
+  });
+}
+
 function renderBeteiligteTabelle(input, optionen={}) {
   const e=Array.isArray(input)?{beteiligte:input}:input;
   const beteiligte=e?.beteiligte||[];
@@ -445,20 +461,11 @@ function renderAusgabenTab(e) {
     <div class="card-body">
       ${!kannAusgeben?`<div class="alert alert-warning"><span class="alert-icon">⚠️</span>
         <span>Ausgaben erst nach Status <strong>Freigegeben</strong> möglich.</span></div>`:''}
-      <div class="grid grid-3 mt-3">
-        ${[
-          {icon:'📄',label:'A3-Aushang',desc:'Druckbares PDF',fn:`zeigeA3Vorschau('${e.id}')`,cls:'primary'},
-          {icon:'🖥️',label:'Bildschirm',desc:'960×1080 px HTML',fn:`zeigeBildschirmModal('${e.id}')`,cls:'primary'},
-          {icon:'📱',label:'Social-Media-Paket',desc:'Kein Auto-Posting.',fn:`zeigeSocialModal('${e.id}')`,cls:'warning'},
-        ].map(a=>`<div class="card" style="border:2px solid var(--slzb-border)">
-          <div class="card-body text-center">
-            <div style="font-size:2rem">${a.icon}</div>
-            <div class="font-bold mt-2">${a.label}</div>
-            <div class="text-xs text-muted mt-1">${a.desc}</div>
-            <button class="btn btn-${a.cls} btn-sm mt-3 w-full" onclick="${a.fn}" ${!kannAusgeben?'disabled':''}>Vorschau</button>
-          </div>
-        </div>`).join('')}
-      </div>
+      <p class="text-sm text-muted mt-3">Wähle die vorhandenen Ausgabeformate im Broadcast-Studio. Das Erstellen einer Grafik veröffentlicht die Meldung nicht.</p>
+      <button class="btn btn-primary" onclick="achievementBroadcastOeffnen('${e.id}')"
+        ${!kannAusgeben || !Auth.canDo('ausgaben') ? 'disabled' : ''}>
+        Ausgabe im Broadcast-Studio erstellen
+      </button>
       <div class=\"card mt-3\">
         <div class=\"card-header\"><h2>\ud83d\udcc2 Gespeicherte Poster-Entw\u00fcrfe</h2></div>
         <div class=\"card-body\" id=\"poster-entwuerfe-liste\"><p class=\"text-muted text-sm\">Wird geladen...</p></div>

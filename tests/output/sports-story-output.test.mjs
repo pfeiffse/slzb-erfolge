@@ -9,6 +9,7 @@ const podium = require('../../slzb-v3/features/output/podium-output.js');
 const {
   SPORTS_STORY_FORMATS,
   SPORTS_STORY_LABELS,
+  sportsStoryInitialSelection,
   createSportsStoryViewModel,
   createSportsStoryScreenHtml,
   createSportsStoryPrintHtml,
@@ -58,6 +59,38 @@ function result(id, options = {}) {
     participants
   };
 }
+
+test('broadcast context selects results by stable IDs and never by duplicate names', () => {
+  const options = [
+    { id: 'result-one', result: { participants: [{ profileId: 'profile-one', name: 'Alex' }] } },
+    { id: 'result-two', result: { participants: [{ profileId: 'profile-two', name: 'Alex' }] } }
+  ];
+
+  assert.deepEqual(
+    sportsStoryInitialSelection(options, 'single-result', {
+      resultId: 'result-two',
+      profileId: 'profile-two'
+    }),
+    {
+      storyType: 'single-result',
+      profileId: 'profile-two',
+      resultIds: ['result-two']
+    }
+  );
+  assert.throws(
+    () => sportsStoryInitialSelection(options, 'single-result', {
+      resultId: 'missing-result'
+    }),
+    /nicht mehr verfügbar/
+  );
+  assert.throws(
+    () => sportsStoryInitialSelection(options, 'single-result', {
+      resultId: 'result-one',
+      profileId: 'profile-two'
+    }),
+    /gehört nicht zum gewählten Sportlerprofil/
+  );
+});
 
 function definition(storyType, resultIds, overrides = {}) {
   return {
