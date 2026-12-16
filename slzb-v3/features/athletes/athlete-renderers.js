@@ -266,7 +266,9 @@ async function zeichneAthletQuadrat(ctx, W, H, opts) {
     ctx.fillStyle=_g; ctx.fillRect(0,0,W,H);
   }
   zeichneSlzbDeko(ctx, W, H);
-  zeichneSlzbHeader(ctx, W, H, opts.sportart||'SLZB', '', akzent);
+  if (opts.showHeader !== false) {
+    zeichneSlzbHeader(ctx, W, H, opts.sportart||'SLZB', '', akzent);
+  }
   // Erfolge als | -getrennte Liste
   const erfolgText = (opts.erfolge||[]).length > 0
     ? (opts.erfolge||[]).join(' | ')
@@ -280,6 +282,7 @@ async function zeichneAthletQuadrat(ctx, W, H, opts) {
     zusatz: opts.klasse || null,
     wettbewerb: opts.ziel || null,
     ergebnis: erfolgText,
+    cardTopRatio: opts.cardTopRatio,
   }, akzent);
   zeichneSlzbFooterNeu(ctx, W, H, akzent);
   if (opts.nr && opts.gesamt) zeichneCarouselBadge(ctx, W, H, opts.nr, opts.gesamt);

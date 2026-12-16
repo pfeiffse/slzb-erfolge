@@ -8,10 +8,13 @@ require('../../slzb-v3/features/events/competition-result-view-model.js');
 const podium = require('../../slzb-v3/features/output/podium-output.js');
 const {
   SPORTS_STORY_FORMATS,
+  SPORTS_STORY_ATHLETE_RENDERER_FORMATS,
   SPORTS_STORY_LABELS,
   sportsStoryInitialSelection,
   createSportsStoryViewModel,
   createSportsStoryScreenHtml,
+  createSportsStoryScreenOutputHtml,
+  renderSportsStoryAthletePages,
   createSportsStoryPrintHtml,
   paginateStoryResults,
   sportsStoryApprovedMediaViewModel
@@ -761,6 +764,120 @@ test('athlete reference layout uses only the selected canonical profile and resu
     { approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' } }
   );
   assert.equal(withoutPhoto.athlete.photo, null);
+});
+
+test('athlete monitor and reel outputs reuse the original renderer and embed its images', async () => {
+  const rows = Array.from({ length: 5 }, (_, index) => result(`page-${index + 1}`, {
+    profileId: 'p1',
+    name: 'Alex Shared Name',
+    discipline: `${100 + index * 100} m`
+  }));
+  const profile = {
+    id: 'p1',
+    name: 'Alex Shared Name With A Long Family Name',
+    sportart: 'Schwimmen',
+    klasse: 'U18',
+    kader: 'Landeskader'
+  };
+  const selected = createSportsStoryViewModel(
+    definition('athlete-selected-results', rows.map(row => row.id), {
+      profileId: profile.id,
+      format: 'screen-split'
+    }),
+    rows,
+    { ...competition, participants: [profile] },
+    { approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' } }
+  );
+  selected.results[0].selectedMedia = { url: selected.athlete.photo };
+  selected.results[0].crop = { x: 0.3, y: 0.4, zoom: 1.5 };
+
+  const previous = {
+    document: globalThis.document,
+    Image: globalThis.Image,
+    renderer: globalThis.zeichneAthletQuadrat,
+    offset: globalThis._bildOffset,
+    zoom: globalThis._bildZoom
+  };
+  const calls = [];
+  class TestImage {
+    set src(value) {
+      this.value = value;
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  globalThis.Image = TestImage;
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'canvas');
+      return {
+        getContext: () => ({}),
+        toDataURL: () => 'data:image/png;base64,UE5H'
+      };
+    }
+  };
+  globalThis.zeichneAthletQuadrat = async (context, width, height, options) => {
+    calls.push({
+      width,
+      height,
+      options,
+      crop: { ...globalThis._bildOffset, zoom: globalThis._bildZoom }
+    });
+  };
+
+  try {
+    assert.deepEqual(SPORTS_STORY_ATHLETE_RENDERER_FORMATS, {
+      'screen-16x9': { width: 1920, height: 1080 },
+      'screen-split': { width: 1080, height: 1215 },
+      'reel-9x16': { width: 1080, height: 1920 }
+    });
+    const splitImages = await renderSportsStoryAthletePages(selected);
+    assert.equal(splitImages.length, 3);
+    assert.deepEqual(
+      calls.slice(0, 3).map(({ width, height, options }) => [
+        width, height, options.showHeader, options.name, options.erfolge.length
+      ]),
+      [
+        [1080, 1215, true, profile.name, 2],
+        [1080, 1215, true, profile.name, 2],
+        [1080, 1215, true, profile.name, 1]
+      ]
+    );
+    assert.deepEqual(calls[0].crop, { x: 0.3, y: 0.4, zoom: 1.5 });
+    assert.equal(calls[0].options.cardTopRatio, undefined);
+
+    const splitHtml = createSportsStoryScreenHtml(selected, null, splitImages);
+    assert.match(splitHtml, /class="story-screen[^"]*athlete-output"/);
+    assert.match(splitHtml, /rendererImages/);
+    assert.doesNotMatch(splitHtml, /class="brand"|class="story-label"|class="broadcast-wipe"/);
+    assert.match(splitHtml, /prefers-reduced-motion:reduce/);
+    assert.match(splitHtml, /staticScene\(\)/);
+
+    const reel = { ...selected, format: 'reel-9x16' };
+    const reelImages = await renderSportsStoryAthletePages(reel);
+    assert.equal(reelImages.length, 2);
+    assert.deepEqual(
+      calls.slice(3).map(({ width, height, options }) => [
+        width, height, options.showHeader, options.cardTopRatio, options.name, options.erfolge.length
+      ]),
+      [
+        [1080, 1920, false, 0.25, profile.name, 3],
+        [1080, 1920, false, 0.25, profile.name, 2]
+      ]
+    );
+    const standalone = await createSportsStoryScreenOutputHtml(reel);
+    assert.match(standalone, /data:image\/png;base64,UE5H/);
+    assert.doesNotMatch(standalone, /class="brand"|class="story-label"|class="broadcast-wipe"/);
+    assert.doesNotMatch(standalone, /<script\s+src=/i);
+  } finally {
+    if (previous.document === undefined) delete globalThis.document;
+    else globalThis.document = previous.document;
+    if (previous.Image === undefined) delete globalThis.Image;
+    else globalThis.Image = previous.Image;
+    if (previous.renderer === undefined) delete globalThis.zeichneAthletQuadrat;
+    else globalThis.zeichneAthletQuadrat = previous.renderer;
+    globalThis._bildOffset = previous.offset;
+    globalThis._bildZoom = previous.zoom;
+  }
 });
 
 test('shared reference result renderer preserves IDs, team members, crops and escaped values', () => {

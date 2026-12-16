@@ -559,7 +559,9 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
 test("event previews, monitor HTML and result broadcast reuse the same layouts", async ({ page }) => {
   await page.goto("/tests/e2e/blank.html");
   for (const script of [
+    "slzb-v3/poster.js",
     "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/athletes/athlete-renderers.js",
     "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/output/sports-story-output.js",
@@ -567,7 +569,35 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
   }
-  const fixture = await page.evaluate(() => {
+  const fixture = await page.evaluate(async () => {
+    const photoCanvas = document.createElement("canvas");
+    photoCanvas.width = 400;
+    photoCanvas.height = 300;
+    const photoContext = photoCanvas.getContext("2d");
+    const gradient = photoContext.createLinearGradient(0, 0, 400, 300);
+    gradient.addColorStop(0, "#0b63ce");
+    gradient.addColorStop(1, "#e2001a");
+    photoContext.fillStyle = gradient;
+    photoContext.fillRect(0, 0, 400, 300);
+    const photo = photoCanvas.toDataURL("image/png");
+    const logoCanvas = document.createElement("canvas");
+    logoCanvas.width = 320;
+    logoCanvas.height = 120;
+    const logoContext = logoCanvas.getContext("2d");
+    logoContext.fillStyle = "#003366";
+    logoContext.fillRect(0, 0, 320, 120);
+    logoContext.fillStyle = "#fff";
+    logoContext.font = "bold 72px Arial";
+    logoContext.fillText("SLZB", 24, 88);
+    const logo = new Image();
+    logo.src = logoCanvas.toDataURL("image/png");
+    await logo.decode();
+    _slzbLogo = logo;
+    window._slzbLogo = logo;
+    window.SLZB_DB = { getSportart: () => null };
+    window.ladeMontserrat = async () => {};
+    window.ladeLogo = async () => logo;
+
     const profile = { id: "p1", name: "Alexandria Strongfield", sportart: "Schwimmen", klasse: "11", kader: "Landeskader" };
     const participant = { athlete_profile_id: "p1", position: 1, profile };
     const rows = [
@@ -601,12 +631,12 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
       ...definition, media: { mode: "auto" }, storyType: "athlete-selected-results",
       profileId: "p1", resultIds: ["r1", "r2"]
     }, rows, competition, {
-      approvedProfileMediaById: { p1: "data:image/png;base64,UE5H" }
+      approvedProfileMediaById: { p1: photo }
     });
+    cropped.results[0].selectedMedia = { url: photo, source: "profile" };
     cropped.results[0].crop = { x: .3, y: .2, zoom: 1.5 };
-    const croppedHtml = createSportsStoryScreenHtml(cropped);
-    cropped.results.forEach(result => { result.mediaSelection = "none"; });
-    const noPhotoHtml = createSportsStoryScreenHtml(cropped);
+    const croppedHtml = await createSportsStoryScreenOutputHtml(cropped);
+    const noPhotoHtml = await createSportsStoryScreenOutputHtml(athleteModel);
     const resultPreview = document.querySelector("#broadcast-result-preview .reference-result").outerHTML;
     modal._broadcastApprovedPhotos = [{ key: "photo", url: "data:image/png;base64,UE5H" }];
     modal._broadcastCropState = new Map([["photo", { x: .3, y: .2, zoom: 1.5 }]]);
@@ -617,7 +647,7 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
       croppedResultPreview: document.querySelector("#broadcast-result-preview .reference-photo").outerHTML,
       athletePreview: document.querySelector("#broadcast-athlete-preview .reference-athlete").outerHTML,
       resultHtml: createSportsStoryScreenHtml(resultModel),
-      athleteHtml: createSportsStoryScreenHtml(athleteModel),
+      athleteHtml: await createSportsStoryScreenOutputHtml(athleteModel),
       croppedHtml, noPhotoHtml,
       profile, competition, rows,
       manifest: {
@@ -641,27 +671,28 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   await athleteStandalone.route("**/*", route => route.abort());
   await athleteStandalone.emulateMedia({ reducedMotion: "reduce" });
   await athleteStandalone.setContent(fixture.athleteHtml);
-  expect(await athleteStandalone.locator(".scene.active .reference-athlete").evaluate(node => node.outerHTML))
-    .toBe(fixture.athletePreview);
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("Schwimmen · 11 · Landeskader");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("100 m · U18 · Finale · 12,34 s · Silber · 2. Platz");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("200 m · DNF");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).not.toContainText("Bronze");
-  await expect(athleteStandalone.locator(".scene.active [data-result-id]")).toHaveCount(2);
+  const athleteImage = athleteStandalone.locator(".scene.active .athlete-output-image");
+  await expect(athleteImage).toHaveCount(1);
+  await expect(athleteImage).toHaveJSProperty("naturalWidth", 1080);
+  await expect(athleteImage).toHaveJSProperty("naturalHeight", 1215);
+  expect(await athleteStandalone.locator("#sports-story-data").evaluate(node =>
+    JSON.parse(node.textContent).results.map(result => result.id)
+  )).toEqual(["r1", "r2"]);
+  expect(await athleteStandalone.locator("#sports-story-data").evaluate(node =>
+    JSON.parse(node.textContent).athlete.id
+  )).toBe("p1");
   await athleteStandalone.close();
   const cropStandalone = await page.context().newPage();
   await cropStandalone.emulateMedia({ reducedMotion: "reduce" });
   await cropStandalone.setContent(fixture.croppedHtml);
-  const croppedPhoto = cropStandalone.locator(".scene.active .reference-photo");
-  expect(fixture.croppedResultPreview).toContain('data-crop-x="0.3" data-crop-y="0.2" data-crop-zoom="1.5"');
-  await expect(croppedPhoto).toHaveAttribute("data-crop-x", "0.3");
-  await expect(croppedPhoto).toHaveAttribute("data-crop-y", "0.2");
-  await expect(croppedPhoto).toHaveAttribute("data-crop-zoom", "1.5");
+  const croppedPhoto = cropStandalone.locator(".scene.active .athlete-output-image");
+  await expect(croppedPhoto).toHaveJSProperty("naturalWidth", 1080);
+  await expect(croppedPhoto).toHaveJSProperty("naturalHeight", 1215);
   await cropStandalone.close();
   const noPhotoStandalone = await page.context().newPage();
   await noPhotoStandalone.emulateMedia({ reducedMotion: "reduce" });
   await noPhotoStandalone.setContent(fixture.noPhotoHtml);
-  await expect(noPhotoStandalone.locator(".scene.active .reference-photo")).toHaveCount(0);
+  await expect(noPhotoStandalone.locator(".scene.active .athlete-output-image")).toHaveJSProperty("naturalWidth", 1080);
   await noPhotoStandalone.close();
 
   await page.evaluate(manifest => localStorage.setItem("reference-layout-test", JSON.stringify(manifest)), fixture.manifest);
@@ -689,4 +720,199 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   await expect(page.locator("#root .reference-athlete")).toBeVisible();
   expect(await page.locator("#root .reference-athlete").evaluate(node => node.outerHTML))
     .toBe(fixture.athletePreview);
+});
+
+test("dynamic athlete outputs reuse the original renderer in all monitor formats", async ({ page }, testInfo) => {
+  await page.goto("/tests/e2e/blank.html");
+  for (const script of [
+    "slzb-v3/poster.js",
+    "slzb-v3/features/media/image-crop.js",
+    "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/output/podium-output.js",
+    "slzb-v3/features/athletes/athlete-renderers.js",
+    "slzb-v3/features/output/sports-story-output.js"
+  ]) {
+    await page.addScriptTag({ path: path.join(root, script) });
+  }
+  const assets = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 300;
+    const context = canvas.getContext("2d");
+    const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+    gradient.addColorStop(0, "#0b63ce");
+    gradient.addColorStop(1, "#e2001a");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const photo = canvas.toDataURL("image/png");
+    const logoCanvas = document.createElement("canvas");
+    logoCanvas.width = 320;
+    logoCanvas.height = 120;
+    const logoContext = logoCanvas.getContext("2d");
+    logoContext.fillStyle = "#003366";
+    logoContext.fillRect(0, 0, 320, 120);
+    logoContext.fillStyle = "#fff";
+    logoContext.font = "bold 72px Arial";
+    logoContext.fillText("SLZB", 24, 88);
+    const logo = new Image();
+    logo.src = logoCanvas.toDataURL("image/png");
+    await logo.decode();
+    _slzbLogo = logo;
+    window._slzbLogo = logo;
+    window.SLZB_DB = { getSportart: () => null };
+    window.ladeMontserrat = async () => {};
+    window.ladeLogo = async () => logo;
+    return { photo };
+  });
+  const profile = {
+    id: "p1",
+    name: "Katherine Alexandria Champion von Hohenstein-Wittgenstein",
+    sportart: "Schwimmen",
+    klasse: "U18",
+    kader: "Landeskader"
+  };
+  const rows = [
+    {
+      id: "result-1", competition_id: "event", result_type: "individual",
+      discipline: "100 m Freistil", round: "Finale", placement: 1, medal: "Gold",
+      result_text: "12,34 s", source_data: { _import: { category: "U18", result_status: "OK" } },
+      participants: [{ athlete_profile_id: "p1", participant_role: "athlete", profile }]
+    },
+    {
+      id: "result-2", competition_id: "event", result_type: "individual",
+      discipline: "200 m Freistil", round: "Finale", placement: 2, medal: "Silber",
+      result_text: "24,68 s", source_data: { _import: { category: "U18", result_status: "OK" } },
+      participants: [{ athlete_profile_id: "p1", participant_role: "athlete", profile }]
+    }
+  ];
+  const competition = {
+    id: "event",
+    name: "Berliner Meisterschaft",
+    location: "Berlin",
+    participants: [profile],
+    results: rows
+  };
+  await page.setViewportSize({ width: 540, height: 675 });
+  await page.evaluate(async ({ profile, photo }) => {
+    const image = new Image();
+    image.src = photo;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 540;
+    canvas.height = 675;
+    await zeichneAthletQuadrat(canvas.getContext("2d"), 540, 675, {
+      name: profile.name,
+      sportart: profile.sportart,
+      klasse: profile.klasse,
+      kader: profile.kader,
+      veranstaltung: "Berliner Meisterschaft",
+      ort: "Berlin",
+      erfolge: ["1. Platz · 100 m Freistil · U18 · Finale · 12,34 s", "2. Platz · 200 m Freistil · U18 · Finale · 24,68 s"],
+      bild: image,
+      akzent: "blau"
+    });
+    document.documentElement.style.cssText = "width:100%;height:100%;margin:0";
+    document.body.style.cssText = "width:100%;height:100%;margin:0;background:#000";
+    canvas.id = "original-athlete-preview";
+    canvas.style.cssText = "display:block;width:100vw;height:100vh";
+    document.body.replaceChildren(canvas);
+  }, { profile, photo: assets.photo });
+  await expect(page.locator("#original-athlete-preview")).toHaveJSProperty("width", 540);
+  await expect(page.locator("#original-athlete-preview")).toHaveJSProperty("height", 675);
+  await page.screenshot({ path: testInfo.outputPath("a-original-athlete-preview.png") });
+
+  const renderFormat = async (format, width, height, screenshotName) => {
+    const output = await page.evaluate(async ({ format, rows, competition, photo }) => {
+      const base = createSportsStoryViewModel({
+        storyType: "athlete-selected-results",
+        resultIds: rows.map(row => row.id),
+        profileId: "p1",
+        format,
+        theme: "slzb-default",
+        media: { mode: "auto" },
+        motion: { enabled: false }
+      }, rows, competition, { approvedProfileMediaById: { p1: photo } });
+      const originalRenderer = window.zeichneAthletQuadrat;
+      const calls = [];
+      window.zeichneAthletQuadrat = async (context, renderWidth, renderHeight, options) => {
+        calls.push({
+          width: renderWidth,
+          height: renderHeight,
+          showHeader: options.showHeader,
+          cardTopRatio: options.cardTopRatio
+        });
+        return originalRenderer(context, renderWidth, renderHeight, options);
+      };
+      try {
+        return {
+          html: await createSportsStoryScreenOutputHtml(base),
+          calls,
+          profileId: base.athlete.id
+        };
+      } finally {
+        window.zeichneAthletQuadrat = originalRenderer;
+      }
+    }, { format, rows, competition, photo: assets.photo });
+    expect(output.profileId).toBe("p1");
+    expect(output.calls).toEqual([{
+      width,
+      height,
+      showHeader: format !== "reel-9x16",
+      cardTopRatio: format === "reel-9x16" ? 0.25 : undefined
+    }]);
+    const screen = await page.context().newPage();
+    await screen.setViewportSize({ width, height });
+    const pageErrors = [];
+    screen.on("pageerror", error => pageErrors.push(error.message));
+    await screen.setContent(output.html);
+    const rendered = screen.locator(".athlete-output-image");
+    await expect(rendered, pageErrors.join("\n")).toHaveCount(1);
+    screen.removeAllListeners("pageerror");
+    await expect(rendered).toHaveJSProperty("naturalWidth", width);
+    await expect(rendered).toHaveJSProperty("naturalHeight", height);
+    await expect(screen.locator(".brand, .story-label, .broadcast-wipe")).toHaveCount(0);
+    if (format === "reel-9x16") {
+      await expect(rendered).toHaveJSProperty("alt", "Athletenvorstellung · Seite 1 von 1");
+      const box = await rendered.boundingBox();
+      expect(box).toMatchObject({ x: 0, y: 0, width, height });
+    }
+    await screen.screenshot({ path: testInfo.outputPath(screenshotName) });
+    await screen.close();
+  };
+
+  await renderFormat("screen-16x9", 1920, 1080, "b-monitor-full.png");
+  await renderFormat("screen-split", 1080, 1215, "c-monitor-split.png");
+  await renderFormat("reel-9x16", 1080, 1920, "d-reel-no-header-final.png");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotionRows = [
+    ...rows,
+    {
+      ...rows[0],
+      id: "result-3",
+      discipline: "400 m Freistil",
+      result_text: "48,00 s"
+    }
+  ];
+  const reducedMotionHtml = await page.evaluate(async ({ rows, competition, photo }) => {
+    const model = createSportsStoryViewModel({
+      storyType: "athlete-selected-results",
+      resultIds: rows.map(row => row.id),
+      profileId: "p1",
+      format: "screen-split",
+      theme: "slzb-default",
+      media: { mode: "auto" },
+      motion: { enabled: true }
+    }, rows, competition, { approvedProfileMediaById: { p1: photo } });
+    return createSportsStoryScreenOutputHtml(model);
+  }, { rows: reducedMotionRows, competition, photo: assets.photo });
+  const reducedMotionPage = await page.context().newPage();
+  await reducedMotionPage.emulateMedia({ reducedMotion: "reduce" });
+  await reducedMotionPage.setContent(reducedMotionHtml);
+  await expect(reducedMotionPage.locator(".scene")).toHaveCount(2);
+  await expect(reducedMotionPage.locator('.scene[data-page="1"]')).toHaveClass(/active/);
+  await reducedMotionPage.waitForTimeout(3800);
+  await expect(reducedMotionPage.locator('.scene[data-page="1"]')).toHaveClass(/active/);
+  await expect(reducedMotionPage.locator('.scene[data-page="2"]')).not.toHaveClass(/active/);
+  await reducedMotionPage.close();
 });

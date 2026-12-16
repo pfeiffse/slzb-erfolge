@@ -291,7 +291,11 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       }
     }
   }
-  const _cardTopBase = Math.round(H*0.58); // Tiefer = mehr Bild sichtbar
+  const requestedCardTopRatio = Number(opts.cardTopRatio);
+  const cardTopRatio = Number.isFinite(requestedCardTopRatio)
+    ? Math.min(0.58, Math.max(0.25, requestedCardTopRatio))
+    : 0.58;
+  const _cardTopBase = Math.round(H*cardTopRatio); // Tiefer = mehr Bild sichtbar
   const FOOTER_H = Math.round(H*0.095); // Platz für Footer
 
   // ── Inhaltshöhe vorab berechnen (für dynamische Kartenhöhe) ──
@@ -345,7 +349,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const minCardH = Math.round(H*(opts.compactPhotoCard ? 0.15 : 0.25));
   // cardTop_dyn dynamisch nach oben verschieben wenn Inhalt groß
   const _benoetigtH = Math.max(minCardH, _contentH);
-  const _maxCardTop = Math.round(H*0.58); // Standard
+  const _maxCardTop = Math.round(H*cardTopRatio);
   const _minCardTop = Math.round(H*0.25); // Minimum (Bild bleibt sichtbar)
   const FOOTER_H_DYN = FOOTER_H;
   const _verfuegbarH = H - _maxCardTop - FOOTER_H_DYN;

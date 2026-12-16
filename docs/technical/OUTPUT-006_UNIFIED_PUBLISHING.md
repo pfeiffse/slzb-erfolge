@@ -37,3 +37,18 @@ Transitions will reuse the original athlete-introduction wipe. The newer
 SLZB-logo wipe with its 700 ms hold will be replaced; no new logo animation is
 to be introduced. This is a binding input for OUTPUT-006B and is not
 implemented in OUTPUT-006A.
+
+## OUTPUT-006B.1 implementation scope
+
+The dynamic `Athleten-Ergebnisse` outputs for Monitor Full 16:9, Monitor Split
+8:9, and Reel 9:16 now render through `zeichneAthletQuadrat`, the same original
+renderer used by the athlete-presentation preview. Standalone HTML embeds those
+renderer images; the Reel omits the original header. Other story and output
+formats are unchanged.
+
+The baseline has no separate athlete-presentation wipe to reuse:
+`athlete-renderers.js` renders static canvas posters, while the available
+broadcast wipe is the newer SLZB logo wipe. To avoid introducing an animation
+or using that prohibited wipe, athlete-result pages advance without an
+animated transition. The requested original wipe therefore remains unimplemented
+and this increment is not ready for visual review.
