@@ -83,10 +83,12 @@ async function zeigeAthletenProfileVerwaltung() {
                   <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
                     <button class="btn btn-primary btn-sm" style="font-size:.72rem;width:100%;margin-bottom:4px"
                       onclick="event.stopPropagation();apZurVeranstaltungHinzu(${JSON.stringify(p).replace(/\"/g,'&quot;')})">➕ Zur Veranstaltung</button>
+                    ${Auth.canDo('erfassen') ? `<button class="btn btn-outline btn-sm" style="font-size:.72rem;width:100%;margin-bottom:4px"
+                      onclick="event.stopPropagation();ergebnisAusProfilHinzufuegen(${JSON.stringify(p).replace(/\"/g,'&quot;')})">Ergebnis hinzufügen</button>` : ''}
                     <button class="btn btn-ghost btn-sm" style="font-size:.72rem;flex:1"
                       onclick="event.stopPropagation();zeigeAthletProfilFormular(${JSON.stringify(p).replace(/"/g,'&quot;')})">✏️ Bearbeiten</button>
                     <button class="btn btn-outline btn-sm" style="font-size:.72rem;width:100%;margin-top:4px"
-                      onclick="event.stopPropagation();zeigeSchnellMeldungAusProfil(${JSON.stringify(p).replace(/\"/g,'&quot;')})">⚡ Schnell-Meldung</button>
+                      onclick="event.stopPropagation();zeigeSchnellMeldungAusProfil(${JSON.stringify(p).replace(/\"/g,'&quot;')})">Meldung erstellen</button>
                     <button class="btn btn-ghost btn-sm" style="font-size:.72rem;color:#E2001A"
                       onclick="event.stopPropagation();apLoeschen('${p.id}')">🗑️</button>
                   </div>
@@ -119,6 +121,10 @@ async function apSuche(suchbegriff) {
         <div style="padding:8px">
           <div style="font-weight:700;font-size:.88rem">${esc(p.name)}</div>
           <div style="font-size:.75rem;color:#888">${esc(p.sportart||'–')}</div>
+          ${Auth.canDo('erfassen') ? `<button class="btn btn-outline btn-sm" style="margin-top:8px"
+            onclick="event.stopPropagation();ergebnisAusProfilHinzufuegen(${JSON.stringify(p).replace(/\"/g,'&quot;')})">Ergebnis hinzufügen</button>` : ''}
+          <button class="btn btn-ghost btn-sm" style="margin-top:8px"
+            onclick="event.stopPropagation();zeigeSchnellMeldungAusProfil(${JSON.stringify(p).replace(/\"/g,'&quot;')})">Meldung erstellen</button>
         </div>
       </div>`).join('')}
   </div>`;
@@ -216,7 +222,7 @@ async function ladeZentraleErgebnisseDesProfils(profilId) {
 }
 
 
-function formatiereProfilErgebnis(ergebnis) {
+function formatiereProfilErgebnis(ergebnis, profilId = '') {
   const comp =
     ergebnis.competitions?.name ||
     ergebnis.competition_name ||
@@ -300,12 +306,49 @@ function formatiereProfilErgebnis(ergebnis) {
           <span class="badge">
             ${esc(ergebnis.status || '')}
           </span>
+          ${typeof competitionResultDetailsOpen === 'function' ? `
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              style="margin-top:6px"
+              onclick="competitionResultDetailsOpen('${esc(ergebnis.competition_id || '')}','${esc(ergebnis.id)}',null,'${esc(profilId)}')">
+              Details
+            </button>
+          ` : ''}
         </div>
       </div>
     </div>
   `;
 }
 
+function ergebnisAusProfilHinzufuegen(profil) {
+  const profileId = String(profil?.id || '');
+  if (!profileId) {
+    toast('Das Profil besitzt keine gültige ID.', 'warning');
+    return;
+  }
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Ergebnisse zu erfassen.', 'warning');
+    return;
+  }
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  navigateTo('ergebnis-erfassen', {
+    athleteProfileId: profileId,
+    resultReturnContext: {
+      kind: 'profile',
+      profile: {
+        id: profileId,
+        name: profil.name || '',
+        vorname: profil.vorname || '',
+        nachname: profil.nachname || '',
+        sportart: profil.sportart || ''
+      }
+    }
+  });
+}
 
 async function ladeUndZeigeZentraleProfilErgebnisse(profilId, containerId) {
   const container = document.getElementById(containerId);
@@ -350,7 +393,7 @@ async function ladeUndZeigeZentraleProfilErgebnisse(profilId, containerId) {
       ${bronze ? `<span class="badge">\u{1F949} ${bronze}</span>` : ''}
     </div>
 
-    ${ergebnisse.map(formatiereProfilErgebnis).join('')}
+    ${ergebnisse.map(ergebnis => formatiereProfilErgebnis(ergebnis, profilId)).join('')}
   `;
 }
 
@@ -612,7 +655,10 @@ function zeigeAthletProfilFormular(profil = null, options = {}) {
     <div class="card mb-3" style="margin:0 0 12px">
       <div class="card-header" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between">
         <h3 style="font-size:.88rem;margin:0">\u{1F3C6} Ergebnisse</h3>
-        <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeZentraleProfilErgebnisse(\'${profil.id}\',\'ap-zentrale-ergebnisse\')">Laden</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="ladeUndZeigeZentraleProfilErgebnisse(\'${profil.id}\',\'ap-zentrale-ergebnisse\')">Laden</button>
+          ${Auth.canDo('erfassen') ? `<button class="btn btn-primary btn-sm" onclick="ergebnisAusProfilHinzufuegen(${JSON.stringify(profil).replace(/\"/g,'&quot;')})">Ergebnis hinzufügen</button>` : ''}
+        </div>
       </div>
       <div id="ap-zentrale-ergebnisse" style="padding:8px 16px">
         <div class="text-sm text-muted">Noch keine Ergebnisse geladen.</div>
@@ -931,12 +977,15 @@ function zeigeSchnellMeldungAusProfil(profil) {
   modal.innerHTML = `
     <div class="modal-header" style="background:linear-gradient(135deg,#003366,#001F4D);color:#fff;border-radius:14px 14px 0 0">
       <div>
-        <h3 style="color:#fff">⚡ Schnell-Meldung</h3>
+        <h3 style="color:#fff">Meldung erstellen</h3>
         <div style="font-size:.78rem;color:rgba(255,255,255,.6)">${esc(profil.name)} · ${esc(profil.sportart||'')}</div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">✕</button>
     </div>
     <div class="modal-body" style="padding:16px">
+      <div class="alert alert-info" style="margin-bottom:12px">
+        Redaktionelle Meldung. Für ein kanonisches Wettkampfergebnis bitte „Ergebnis hinzufügen“ verwenden.
+      </div>
       <div class="form-group mb-3">
         <label style="font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--slzb-text-muted)">Wettbewerb / Veranstaltung</label>
         <input type="text" id="sm-wettbewerb" placeholder="z.B. Deutsche Meisterschaft"

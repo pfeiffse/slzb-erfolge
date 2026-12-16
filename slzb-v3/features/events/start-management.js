@@ -634,6 +634,10 @@ function startManagementKarteHtml(
     startManagementInactiveStatus(
       entry.status
     );
+  const participantProfileIds =
+    startManagementParticipantProfileIds(
+      entry
+    );
 
   return `
     <div
@@ -768,6 +772,17 @@ function startManagementKarteHtml(
 
         <button
           type="button"
+          class="btn btn-outline btn-sm"
+          ${participantProfileIds.length ? '' : 'disabled'}
+          title="${participantProfileIds.length
+            ? 'Ergebnis mit den explizit verknüpften Profilen erfassen'
+            : 'Für diesen Start sind keine Profil-IDs verknüpft'}"
+          onclick="startManagementErgebnisErfassen('${startManagementEsc(entry.id)}')">
+          Ergebnis erfassen
+        </button>
+
+        <button
+          type="button"
           class="btn btn-ghost btn-sm"
           style="color:#E2001A"
           onclick="
@@ -782,6 +797,85 @@ function startManagementKarteHtml(
       </div>
     </div>
   `;
+}
+
+function startManagementParticipantProfileIds(entry) {
+  return [...new Set([
+    entry?.athlete_profile_id,
+    ...(entry?.entry_participants || [])
+      .map(item => item.athlete_profile_id)
+  ]
+    .map(value => String(value || ''))
+    .filter(Boolean))];
+}
+
+function startManagementErgebnisErfassen(entryId) {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Ergebnisse zu erfassen.', 'warning');
+    return;
+  }
+
+  const state =
+    window._startManagementState;
+
+  const entry =
+    state?.entries?.find(
+      item => String(item.id) === String(entryId)
+    );
+
+  const competition =
+    state?.competition;
+
+  if (!entry?.id || !competition?.id) {
+    toast('Start oder Veranstaltung konnte nicht eindeutig geladen werden.', 'warning');
+    return;
+  }
+
+  const participantProfileIds =
+    startManagementParticipantProfileIds(entry);
+
+  if (!participantProfileIds.length) {
+    toast('Für diesen Start sind keine Profil-IDs verknüpft. Bitte keine Zuordnung über Namen vornehmen.', 'warning');
+    return;
+  }
+
+  const rawType =
+    String(entry.entry_type || '').toLowerCase();
+
+  const startResultType =
+    ['relay', 'team', 'match', 'ranking'].includes(rawType)
+      ? rawType
+      : 'individual';
+
+  const returnToWorkspace =
+    Boolean(
+      window._competitionWorkspaceContext?.active
+    );
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  navigateTo('ergebnis-erfassen', {
+    competitionId: String(competition.id),
+    startId: String(entry.id),
+    startDiscipline: entry.discipline || '',
+    startDate: entry.start_date ||
+      (entry.starts_at
+        ? String(entry.starts_at).slice(0, 10)
+        : ''),
+    startResultType,
+    participantProfileIds,
+    athleteProfileId:
+      participantProfileIds.length === 1
+        ? participantProfileIds[0]
+        : null,
+    resultReturnContext: {
+      kind: 'start',
+      competitionId: String(competition.id),
+      entryId: String(entry.id),
+      returnToWorkspace
+    }
+  });
 }
 
 

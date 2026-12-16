@@ -25,7 +25,68 @@ async function renderErgebnisErfassung() {
       throw new Error(sportsResult.error.message);
     }
 
-    window._ergebnisProfile = profile || [];
+    const contextualProfileIds =
+      new Set([
+        APP.athleteProfileId,
+        ...(Array.isArray(APP.participantProfileIds)
+          ? APP.participantProfileIds
+          : [])
+      ]
+        .map(value => String(value || ''))
+        .filter(Boolean));
+
+    const loadedProfileIds =
+      new Set((profile || []).map(item => String(item.id)));
+
+    const missingContextualProfileIds =
+      [...contextualProfileIds]
+        .filter(id => !loadedProfileIds.has(id));
+
+    let contextualProfiles = [];
+    if (missingContextualProfileIds.length) {
+      const contextualProfilesResult =
+        await Backend.client
+          .from('athleten_profile')
+          .select('*')
+          .eq('aktiv', true)
+          .in('id', missingContextualProfileIds);
+
+      if (contextualProfilesResult.error) {
+        throw new Error(
+          'Vorausgewählte Profile konnten nicht geladen werden: ' +
+            contextualProfilesResult.error.message
+        );
+      }
+
+      contextualProfiles =
+        contextualProfilesResult.data || [];
+
+      const foundProfileIds =
+        new Set(contextualProfiles.map(item => String(item.id)));
+
+      const missingProfileId =
+        missingContextualProfileIds.find(
+          id => !foundProfileIds.has(id)
+        );
+
+      if (missingProfileId) {
+        throw new Error(
+          'Das vorausgewählte Profil ist nicht mehr verfügbar: ' +
+            missingProfileId
+        );
+      }
+    }
+
+    window._ergebnisProfile = [
+      ...(profile || []),
+      ...contextualProfiles
+    ];
+    window._ergebnisProfile.sort((a, b) =>
+      String(a.name || '').localeCompare(
+        String(b.name || ''),
+        'de'
+      )
+    );
     window._ergebnisCompetitions = competitionsResult.data || [];
     window._ergebnisSports = sportsResult.data || [];
 
@@ -34,6 +95,25 @@ async function renderErgebnisErfassung() {
 
     const initialCompetitionId =
       APP.competitionId || '';
+
+    const initialAthleteProfileId =
+      String(APP.athleteProfileId || '');
+
+    const initialParticipantIds =
+      new Set([
+        ...(Array.isArray(APP.participantProfileIds)
+          ? APP.participantProfileIds
+          : []),
+        ...(initialAthleteProfileId
+          ? [initialAthleteProfileId]
+          : [])
+      ].map(String));
+
+    const initialResultType =
+      ['relay', 'team', 'match', 'ranking']
+        .includes(APP.startResultType)
+        ? APP.startResultType
+        : 'individual';
 
     const initialCompetition =
       initialCompetitionId
@@ -66,7 +146,8 @@ async function renderErgebnisErfassung() {
       .map(p => `
         <option
           value="${esc(p.id)}"
-          data-sport="${esc(p.sportart || '')}" data-sport-id="${esc(profilSportId(p))}">
+          data-sport="${esc(p.sportart || '')}" data-sport-id="${esc(profilSportId(p))}"
+          ${String(p.id) === initialAthleteProfileId ? 'selected' : ''}>
           ${esc(p.name)}
           ${p.sportart ? ' \u00b7 ' + esc(p.sportart) : ''}
         </option>
@@ -90,6 +171,7 @@ async function renderErgebnisErfassung() {
             type="checkbox"
             class="result-participant-checkbox"
             value="${esc(p.id)}"
+            ${initialParticipantIds.has(String(p.id)) ? 'checked' : ''}
             onchange="ergebnisTeilnehmerGeaendert()">
 
           <span>
@@ -141,8 +223,14 @@ async function renderErgebnisErfassung() {
 
           <button
             class="btn btn-ghost"
-            onclick="${APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "navigateTo('dashboard')"}">
-            \u2190 ${APP.returnToCompetitionWorkspace ? 'Zur\u00fcck zur Veranstaltung' : 'Zur\u00fcck'}
+            onclick="ergebnisKontextZurueck()">
+            \u2190 ${APP.resultReturnContext?.kind === 'profile'
+              ? 'Zur\u00fcck zum Sportlerprofil'
+              : APP.resultReturnContext?.kind === 'start'
+                ? 'Zur\u00fcck zur Startliste'
+                : APP.returnToCompetitionWorkspace
+                  ? 'Zur\u00fcck zur Veranstaltung'
+                  : 'Zur\u00fcck'}
           </button>
         </div>
 
@@ -153,6 +241,17 @@ async function renderErgebnisErfassung() {
 
           <div style="padding:20px">
 
+            ${initialAthleteProfileId || APP.startId ? `
+              <div class="alert alert-info" style="margin-bottom:16px">
+                ${initialAthleteProfileId
+                  ? `Profil-ID ${esc(initialAthleteProfileId)} wurde als Personenkontext vorausgewählt.`
+                  : ''}
+                ${APP.startId
+                  ? ` Start-ID ${esc(APP.startId)} wurde als Kontext übernommen.`
+                  : ''}
+              </div>
+            ` : ''}
+
                         <div class="form-group">
               <label>
                 Ergebnisart
@@ -162,11 +261,11 @@ async function renderErgebnisErfassung() {
               <select
                 id="result-type"
                 onchange="ergebnisTypWechseln(this.value)">
-                <option value="individual">Einzelergebnis</option>
-                <option value="relay">Staffel</option>
-                <option value="team">Mannschaftswertung</option>
-                <option value="match">Spiel / Begegnung</option>
-                <option value="ranking">Gesamtwertung</option>
+                <option value="individual" ${initialResultType === 'individual' ? 'selected' : ''}>Einzelergebnis</option>
+                <option value="relay" ${initialResultType === 'relay' ? 'selected' : ''}>Staffel</option>
+                <option value="team" ${initialResultType === 'team' ? 'selected' : ''}>Mannschaftswertung</option>
+                <option value="match" ${initialResultType === 'match' ? 'selected' : ''}>Spiel / Begegnung</option>
+                <option value="ranking" ${initialResultType === 'ranking' ? 'selected' : ''}>Gesamtwertung</option>
                 <option value="summary">Sammelergebnis</option>
               </select>
             </div>
@@ -261,6 +360,11 @@ async function renderErgebnisErfassung() {
                 </option>
                 ${veranstaltungsOptionen}
               </select>
+              ${APP.startId ? `
+                <div class="text-xs text-muted" style="margin-top:6px">
+                  Veranstaltung und Beteiligte stammen aus dem ausgewählten Start.
+                </div>
+              ` : ''}
             </div>
 
             <div
@@ -339,7 +443,7 @@ async function renderErgebnisErfassung() {
                 <input
                   id="result-date"
                   type="date"
-                  value="${initialCompetition?.starts_on || heute}">
+                  value="${esc(APP.startDate || initialCompetition?.starts_on || heute)}">
               </div>
 
               <div class="form-group">
@@ -368,6 +472,7 @@ async function renderErgebnisErfassung() {
                 <input
                   id="result-discipline"
                   type="text"
+                  value="${esc(APP.startDiscipline || '')}"
                   placeholder="z.B. 500 m">
               </div>
 
@@ -518,7 +623,7 @@ async function renderErgebnisErfassung() {
               style="justify-content:flex-end;flex-wrap:wrap">
               <button
                 class="btn btn-ghost"
-                onclick="navigateTo('dashboard')">
+                onclick="ergebnisKontextZurueck()">
                 Abbrechen
               </button>
 
@@ -1794,9 +1899,26 @@ async function speichereZentralesErgebnis() {
       }
     );
 
+    const returnContext =
+      APP.resultReturnContext
+        ? { ...APP.resultReturnContext }
+        : null;
+
     ergebnisWettkampfbilderZuruecksetzen();
 
-    navigateTo('dashboard');
+    navigateTo(
+      'dashboard',
+      returnContext
+        ? {
+            competitionId:
+              returnContext.competitionId || null,
+            returnToCompetitionWorkspace:
+              returnContext.kind === 'workspace',
+            resultReturnContext:
+              returnContext
+          }
+        : {}
+    );
 
   } catch (e) {
     console.error(
@@ -1814,5 +1936,107 @@ async function speichereZentralesErgebnis() {
       btn.disabled = false;
       btn.textContent = 'Ergebnis speichern';
     }
+  }
+
+}
+
+function ergebnisKontextZurueck() {
+  const returnContext =
+    APP.resultReturnContext
+      ? { ...APP.resultReturnContext }
+      : null;
+
+  if (!returnContext) {
+    navigateTo('dashboard');
+    return;
+  }
+
+  navigateTo('dashboard', {
+    competitionId:
+      returnContext.competitionId || null,
+    returnToCompetitionWorkspace:
+      returnContext.kind === 'workspace',
+    resultReturnContext:
+      returnContext
+  });
+}
+
+function competitionResultZurueck(
+  competitionId,
+  resultId
+) {
+  const returnContext =
+    APP.resultReturnContext?.kind === 'result'
+      ? { ...APP.resultReturnContext }
+      : {
+          kind: 'result',
+          competitionId: competitionId || null,
+          resultId: String(resultId || ''),
+          resultPrefill: APP.resultPrefill || null
+        };
+
+  navigateTo('dashboard', {
+    competitionId:
+      returnContext.competitionId || null,
+    resultReturnContext:
+      returnContext
+  });
+}
+
+async function ergebnisWorkflowReturn(context) {
+  if (!context?.kind) return;
+
+  if (context.kind === 'profile' && context.profile?.id) {
+    zeigeAthletProfilFormular(context.profile);
+    setTimeout(() => {
+      ladeUndZeigeZentraleProfilErgebnisse(
+        context.profile.id,
+        'ap-zentrale-ergebnisse'
+      );
+    }, 0);
+    return;
+  }
+
+  if (context.kind === 'workspace' && context.competitionId) {
+    await ladeCompetitionVerwaltung();
+    await competitionWorkspaceOpen(
+      'results',
+      context.competitionId
+    );
+    return;
+  }
+
+  if (context.kind === 'start' && context.competitionId) {
+    if (context.returnToWorkspace) {
+      await competitionWorkspaceOpen(
+        'starts',
+        context.competitionId
+      );
+    } else {
+      await startsVerwaltungOeffnen(
+        context.competitionId
+      );
+    }
+    return;
+  }
+
+  if (context.kind === 'result' && context.resultId) {
+    if (context.competitionId) {
+      try {
+        await ladeCompetitionVerwaltung();
+        zeigeCompetitionDetail(context.competitionId);
+      } catch (error) {
+        console.error(
+          '[Ergebnisnavigation] Veranstaltung konnte nicht geladen werden:',
+          error
+        );
+      }
+    }
+
+    await competitionResultDetailsOpen(
+      context.competitionId,
+      context.resultId,
+      context.resultPrefill || null
+    );
   }
 }

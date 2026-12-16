@@ -3160,7 +3160,13 @@ async function competitionWorkspaceOpenV2(
         'ergebnis-erfassen',
         {
           competitionId:
-            id
+            id,
+          returnToCompetitionWorkspace:
+            true,
+          resultReturnContext: {
+            kind: 'workspace',
+            competitionId: id
+          }
         }
       );
 
@@ -3505,7 +3511,12 @@ async function competitionWorkspaceOpen(
           id,
 
         returnToCompetitionWorkspace:
-          true
+          true,
+
+        resultReturnContext: {
+          kind: 'workspace',
+          competitionId: id
+        }
       }
     );
 

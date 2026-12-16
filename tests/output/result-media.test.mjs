@@ -6,11 +6,32 @@ const require = createRequire(import.meta.url);
 const {
   broadcastResultMediaCanonicalId,
   broadcastResultMediaDateiZulaessig,
-  broadcastResultMediaPersistOne
+  broadcastResultMediaPersistOne,
+  broadcastErgebnisseNachIdFiltern
 } = require('../../slzb-v3/features/output/broadcast-studio.js');
 
 const resultId = '00000000-0000-4000-8000-000000000001';
 const file = { name: 'synthetic.webp', type: 'image/webp' };
+
+test('result-scoped broadcast includes only the selected canonical result ID', () => {
+  const rows = [
+    { id: resultId, discipline: '100 m' },
+    { id: '00000000-0000-4000-8000-000000000002', discipline: '200 m' }
+  ];
+
+  assert.deepEqual(
+    broadcastErgebnisseNachIdFiltern(rows, resultId),
+    [rows[0]]
+  );
+  assert.deepEqual(
+    broadcastErgebnisseNachIdFiltern(rows, 'missing-result'),
+    []
+  );
+  assert.deepEqual(
+    broadcastErgebnisseNachIdFiltern(rows, null),
+    rows
+  );
+});
 
 function installBackend({
   uploadError = null,

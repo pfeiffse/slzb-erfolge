@@ -459,11 +459,45 @@ function bindSportartAC(inputId, diszInputId) {
 
 // ── Navigation ───────────────────────────────────────────────
 function navigateToPostRender(page, competitionId, broadcastAction, sequence) {
-  if (page !== 'broadcast') {
+  if (sequence !== navigationSequence || APP.currentPage !== page) {
     return;
   }
 
-  if (sequence !== navigationSequence || APP.currentPage !== page) {
+  if (
+    page === 'dashboard' &&
+    APP.resultReturnContext &&
+    typeof ergebnisWorkflowReturn === 'function'
+  ) {
+    const returnContext = {
+      ...APP.resultReturnContext
+    };
+
+    delete APP.resultReturnContext;
+    delete APP.resultId;
+    delete APP.resultPrefill;
+    delete APP.athleteProfileId;
+    delete APP.participantProfileIds;
+    delete APP.startId;
+    delete APP.startDiscipline;
+    delete APP.startDate;
+    delete APP.startResultType;
+
+    ergebnisWorkflowReturn(returnContext)
+      .catch(error => {
+        console.error(
+          '[Navigation] Rückkehr zum Ergebniskontext fehlgeschlagen:',
+          error
+        );
+        toast(
+          'Der ursprüngliche Arbeitsbereich konnte nicht geöffnet werden: ' +
+            error.message,
+          'danger'
+        );
+      });
+    return;
+  }
+
+  if (page !== 'broadcast') {
     return;
   }
 
@@ -511,6 +545,21 @@ function navigateToPostRender(page, competitionId, broadcastAction, sequence) {
 function navigateTo(page, params={}) {
   const sequence = ++navigationSequence;
   APP.currentPage = page;
+  for (const key of [
+    'resultId',
+    'resultPrefill',
+    'resultReturnContext',
+    'athleteProfileId',
+    'participantProfileIds',
+    'startId',
+    'startDiscipline',
+    'startDate',
+    'startResultType'
+  ]) {
+    if (!Object.prototype.hasOwnProperty.call(params, key)) {
+      delete APP[key];
+    }
+  }
   const broadcastAction =
     page === 'broadcast'
       ? params.broadcastAction
@@ -583,7 +632,9 @@ function navigateTo(page, params={}) {
           page === 'ergebnis-erfassen' &&
           typeof ergebnisProfileFiltern === 'function'
         ) {
-          ergebnisProfileFiltern();
+          ergebnisTypWechseln(
+            document.getElementById('result-type')?.value
+          );
         }
         if (
           sequence === navigationSequence &&

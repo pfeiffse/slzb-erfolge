@@ -815,6 +815,22 @@ function competitionResultParticipants(result) {
     .join(' \u00b7 ');
 }
 
+function competitionResultSearchText(result) {
+  return [
+    result?.id,
+    result?.discipline,
+    result?.round,
+    result?.short_info,
+    result?.result_text,
+    result?.placement,
+    competitionResultTypeLabel(result?.result_type),
+    competitionResultParticipants(result)
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
 
 function competitionResultCard(result) {
   const participantNames =
@@ -877,6 +893,14 @@ function competitionResultCard(result) {
           : ''
         }
 
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          style="margin-top:8px"
+          onclick="competitionResultDetailsOpen('${esc(result.competition_id || '')}','${esc(result.id)}')">
+          Ergebnisdetails
+        </button>
+
         ${result.id && typeof broadcastResultMediaOeffnenFuerResult === 'function'
           ? `
             <button
@@ -894,6 +918,385 @@ function competitionResultCard(result) {
   `;
 }
 
+async function competitionResultDetailsOpen(
+  competitionId,
+  resultId,
+  knownResult = null,
+  knownProfileId = ''
+) {
+  const stableResultId =
+    String(resultId || knownResult?.id || '');
+
+  if (!stableResultId) {
+    toast('Ergebnis-ID fehlt.', 'warning');
+    return;
+  }
+
+  let result =
+    knownResult ||
+    (window._competitionsVerwaltung || [])
+      .find(item =>
+        String(item.id) === String(competitionId)
+      )
+      ?.results
+      ?.find(item =>
+        String(item.id) === stableResultId
+      ) ||
+    null;
+
+  if (!result) {
+    const resultResponse =
+      await Backend.client
+        .from('competition_results')
+        .select('*')
+        .eq('id', stableResultId)
+        .single();
+
+    if (resultResponse.error) {
+      toast(
+        'Ergebnis konnte nicht geladen werden: ' +
+          resultResponse.error.message,
+        'danger'
+      );
+      return;
+    }
+
+    result = resultResponse.data;
+  }
+
+  const effectiveCompetitionId =
+    String(
+      competitionId ||
+      result.competition_id ||
+      ''
+    );
+
+  const competition =
+    (window._competitionsVerwaltung || [])
+      .find(item =>
+        String(item.id) === effectiveCompetitionId
+      ) || null;
+
+  let participants =
+    Array.isArray(result.participants)
+      ? [...result.participants]
+      : [];
+
+  const participantIds = new Set([
+    result.athlete_profile_id,
+    knownProfileId,
+    ...participants.map(item =>
+      item.athlete_profile_id || item.profile?.id
+    )
+  ]
+    .map(value => String(value || ''))
+    .filter(Boolean));
+
+  if (
+    !participants.length ||
+    participants.some(item => !item.profile?.name)
+  ) {
+    const linksResult =
+      await Backend.client
+        .from('competition_result_participants')
+        .select('result_id,athlete_profile_id,participant_role,position,is_reserve')
+        .eq('result_id', stableResultId)
+        .order('position');
+
+    if (linksResult.error) {
+      toast(
+        'Ergebnisteilnehmende konnten nicht geladen werden: ' +
+          linksResult.error.message,
+        'danger'
+      );
+      return;
+    }
+
+    for (const link of linksResult.data || []) {
+      participantIds.add(
+        String(link.athlete_profile_id || '')
+      );
+    }
+
+    const links =
+      [...(linksResult.data || [])];
+
+    for (const profileId of [
+      result.athlete_profile_id,
+      knownProfileId
+    ].map(value => String(value || '')).filter(Boolean)) {
+      if (!links.some(link =>
+        String(link.athlete_profile_id) === profileId
+      )) {
+        links.push({
+          result_id: stableResultId,
+          athlete_profile_id: profileId,
+          participant_role: 'athlete',
+          position: links.length + 1,
+          is_reserve: false
+        });
+      }
+    }
+
+    const profilesResult =
+      participantIds.size
+        ? await Backend.client
+            .from('athleten_profile')
+            .select('id,name,sportart,klasse,kader')
+            .in('id', [...participantIds])
+        : { data: [], error: null };
+
+    if (profilesResult.error) {
+      toast(
+        'Verknüpfte Profile konnten nicht geladen werden: ' +
+          profilesResult.error.message,
+        'danger'
+      );
+      return;
+    }
+
+    const profileById = new Map(
+      (profilesResult.data || []).map(profile => [
+        String(profile.id),
+        profile
+      ])
+    );
+
+    participants = links
+      .map(link => ({
+        ...link,
+        profile:
+          profileById.get(
+            String(link.athlete_profile_id)
+          ) || null
+      }));
+  }
+
+  const resultForActions = {
+    ...result,
+    id: stableResultId,
+    competition_id:
+      effectiveCompetitionId || null,
+    participants
+  };
+
+  const participantHtml =
+    participants.length
+      ? participants.map(item => {
+          const profile = item.profile || {};
+          const profileId =
+            String(
+              item.athlete_profile_id ||
+              profile.id ||
+              ''
+            );
+          const name =
+            profile.name ||
+            'Verknüpftes Profil';
+
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--slzb-border)">
+              <span>
+                ${esc(name)}
+                ${item.is_reserve ? ' · Reserve' : ''}
+              </span>
+              ${profileId ? `
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  onclick="competitionProfilOeffnen('${esc(profileId)}')">
+                  Profil öffnen
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('')
+      : '<p class="text-muted">Keine verknüpften Profile vorhanden.</p>';
+
+  const eventName =
+    result.competitions?.name ||
+    competition?.name ||
+    result.competition_name ||
+    'Veranstaltung nicht hinterlegt';
+
+  const value = [
+    result.result_value,
+    result.result_unit
+  ]
+    .filter(item => item !== null && item !== undefined && item !== '')
+    .join(' ');
+
+  document.getElementById('competition-result-details-modal')?.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'competition-result-details-modal';
+  overlay.className = 'modal-overlay active';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:760px;width:min(760px,94vw);max-height:90vh;overflow:auto">
+      <div class="modal-header">
+        <div>
+          <div class="text-xs text-muted">Ergebnisdetails · ${esc(competitionResultTypeLabel(result.result_type))}</div>
+          <h2 style="margin:3px 0 0">${esc(result.discipline || result.short_info || 'Ergebnis')}</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()">Schließen</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info">
+          Kanonische Ergebnis-ID: <code>${esc(stableResultId)}</code>
+        </div>
+        <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+          <div><dt class="text-xs text-muted">Veranstaltung</dt><dd>${esc(eventName)}</dd></div>
+          <div><dt class="text-xs text-muted">Datum</dt><dd>${esc(result.event_date || 'Nicht festgelegt')}</dd></div>
+          <div><dt class="text-xs text-muted">Disziplin / Runde</dt><dd>${esc([result.discipline, result.round].filter(Boolean).join(' · ') || 'Nicht festgelegt')}</dd></div>
+          <div><dt class="text-xs text-muted">Platzierung / Medaille</dt><dd>${esc([result.placement ? `${result.placement}. Platz` : '', result.medal && result.medal !== 'keine' ? result.medal : ''].filter(Boolean).join(' · ') || 'Nicht festgelegt')}</dd></div>
+          <div><dt class="text-xs text-muted">Leistung</dt><dd>${esc(value || result.result_text || 'Nicht festgelegt')}</dd></div>
+          <div><dt class="text-xs text-muted">Status</dt><dd>${esc(result.status || 'Nicht festgelegt')}</dd></div>
+        </dl>
+        ${result.short_info ? `<p>${esc(result.short_info)}</p>` : ''}
+        <h3>Verknüpfte Personen</h3>
+        ${participantHtml}
+        <div class="alert alert-warning" style="margin-top:14px">
+          Die vorhandene Anwendung stellt keine sichere Ergebnis-Update-Funktion mit Konfliktprüfung bereit. Dieses Ergebnis bleibt unverändert.
+        </div>
+      </div>
+      <div class="modal-footer" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        ${effectiveCompetitionId ? `
+          <button type="button" class="btn btn-ghost" onclick="competitionResultVeranstaltungOeffnen('${esc(effectiveCompetitionId)}')">
+            Veranstaltung öffnen
+          </button>
+        ` : ''}
+        ${Auth.canDo('erfassen') ? `
+          <button type="button" class="btn btn-outline" onclick="competitionResultMeldungErstellen('${esc(effectiveCompetitionId)}','${esc(stableResultId)}')">
+            Aus Ergebnis Meldung erstellen
+          </button>
+        ` : ''}
+        ${typeof broadcastResultMediaOeffnenFuerResult === 'function' ? `
+          <button type="button" class="btn btn-outline" onclick="broadcastResultMediaOeffnenFuerResult('${esc(stableResultId)}')">
+            Ergebnisfoto verwalten
+          </button>
+        ` : ''}
+        ${effectiveCompetitionId && Auth.canDo('ausgaben') ? `
+          <button type="button" class="btn btn-primary" onclick="competitionResultAusgabeErstellen('${esc(effectiveCompetitionId)}','${esc(stableResultId)}')">
+            Ausgabe erstellen
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+
+  overlay._competitionResult =
+    resultForActions;
+  document.body.appendChild(overlay);
+}
+
+function competitionResultNeu(competitionId) {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Ergebnisse zu erfassen.', 'warning');
+    return;
+  }
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  navigateTo('ergebnis-erfassen', {
+    competitionId: String(competitionId),
+    returnToCompetitionWorkspace: true,
+    resultReturnContext: {
+      kind: 'workspace',
+      competitionId: String(competitionId)
+    }
+  });
+}
+
+async function competitionResultVeranstaltungOeffnen(competitionId) {
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  try {
+    if (!(window._competitionsVerwaltung || [])
+      .some(item => String(item.id) === String(competitionId))) {
+      await ladeCompetitionVerwaltung();
+    }
+    zeigeCompetitionDetail(competitionId);
+  } catch (error) {
+    console.error('[Ergebnisverwaltung] Veranstaltung konnte nicht geladen werden:', error);
+    toast('Veranstaltung konnte nicht geöffnet werden: ' + error.message, 'danger');
+  }
+}
+
+function competitionResultMeldungErstellen(competitionId, resultId) {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Meldungen zu erstellen.', 'warning');
+    return;
+  }
+
+  const result =
+    document.getElementById(
+      'competition-result-details-modal'
+    )?._competitionResult;
+
+  if (!result || String(result.id) !== String(resultId)) {
+    toast('Das ausgewählte Ergebnis ist nicht mehr verfügbar.', 'warning');
+    return;
+  }
+
+  const resultReturnContext = {
+    kind: 'result',
+    competitionId: competitionId || null,
+    resultId: String(resultId),
+    resultPrefill: result
+  };
+
+  APP.selectedMeldungsart =
+    ['team', 'relay'].includes(result.result_type) ||
+    (result.participants || []).length > 1
+      ? 'Teamerfolg'
+      : 'Einzelerfolg';
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  navigateTo('neue-meldung', {
+    competitionId: competitionId || null,
+    resultId: String(resultId),
+    resultPrefill: result,
+    resultReturnContext
+  });
+}
+
+function competitionResultAusgabeErstellen(competitionId, resultId) {
+  if (!Auth.canDo('ausgaben')) {
+    toast('Du bist nicht berechtigt, Ausgaben zu erstellen.', 'warning');
+    return;
+  }
+
+  const result =
+    document.getElementById(
+      'competition-result-details-modal'
+    )?._competitionResult;
+
+  if (!result || String(result.id) !== String(resultId)) {
+    toast('Das ausgewählte Ergebnis ist nicht mehr verfügbar.', 'warning');
+    return;
+  }
+
+  document.querySelectorAll('.modal-overlay')
+    .forEach(overlay => overlay.remove());
+
+  navigateTo('broadcast', {
+    competitionId,
+    resultId: String(resultId),
+    resultPrefill: result,
+    broadcastAction: 'results',
+    returnToCompetitionWorkspace: true,
+    resultReturnContext: {
+      kind: 'result',
+      competitionId,
+      resultId: String(resultId),
+      resultPrefill: result
+    }
+  });
+}
 
 function competitionProfilOeffnen(
   profileId
@@ -1100,6 +1503,7 @@ function competitionResultGroupHTML(
           .map(result => `
             <div
               class="competition-filterable-result"
+              data-result-search="${esc(competitionResultSearchText(result))}"
               data-result-medal="${competitionIsMedalResult(result) ? '1' : '0'}"
               data-result-final="${competitionIsFinalResult(result) ? '1' : '0'}"
               data-result-relay="${competitionIsRelayResult(result) ? '1' : '0'}">
@@ -1209,6 +1613,7 @@ function competitionGroupedResultsHTML(results) {
               .map(result => `
                 <div
                   class="competition-filterable-result"
+                  data-result-search="${esc(competitionResultSearchText(result))}"
                   data-result-medal="${competitionIsMedalResult(result) ? '1' : '0'}"
                   data-result-final="${competitionIsFinalResult(result) ? '1' : '0'}"
                   data-result-relay="1">
@@ -1244,41 +1649,68 @@ function competitionResultFilter(
 
   if (!root) return;
 
-  document
-    .querySelectorAll(
-      '[data-competition-result-filter]'
-    )
-    .forEach(item => {
-      item.classList.toggle(
-        'btn-primary',
-        item === button
-      );
+  if (button) {
+    window._competitionResultActiveFilter =
+      filter;
 
-      item.classList.toggle(
-        'btn-ghost',
-        item !== button
-      );
-    });
+    document
+      .querySelectorAll(
+        '[data-competition-result-filter]'
+      )
+      .forEach(item => {
+        item.classList.toggle(
+          'btn-primary',
+          item === button
+        );
+
+        item.classList.toggle(
+          'btn-ghost',
+          item !== button
+        );
+      });
+  }
+
+  const activeFilter =
+    window._competitionResultActiveFilter ||
+    filter ||
+    'all';
+
+  const search =
+    String(
+      document.getElementById(
+        'competition-result-search'
+      )?.value || ''
+    )
+      .trim()
+      .toLowerCase();
 
   root
     .querySelectorAll(
       '.competition-filterable-result'
     )
     .forEach(item => {
-      const show =
-        filter === 'all' ||
+      const matchesFilter =
+        activeFilter === 'all' ||
         (
-          filter === 'medal' &&
+          activeFilter === 'medal' &&
           item.dataset.resultMedal === '1'
         ) ||
         (
-          filter === 'final' &&
+          activeFilter === 'final' &&
           item.dataset.resultFinal === '1'
         ) ||
         (
-          filter === 'relay' &&
+          activeFilter === 'relay' &&
           item.dataset.resultRelay === '1'
         );
+
+      const matchesSearch =
+        !search ||
+        String(item.dataset.resultSearch || '')
+          .includes(search);
+
+      const show =
+        matchesFilter && matchesSearch;
 
       item.style.display =
         show ? '' : 'none';
@@ -1301,12 +1733,19 @@ function competitionResultFilter(
         visible ? '' : 'none';
 
       if (
-        filter !== 'all' &&
+        (activeFilter !== 'all' || search) &&
         visible
       ) {
         group.open = true;
       }
     });
+}
+
+function competitionResultSearch(input) {
+  competitionResultFilter(
+    null,
+    window._competitionResultActiveFilter || 'all'
+  );
 
   const relaySection =
     root.querySelector(
@@ -1344,6 +1783,7 @@ function zeigeCompetitionDetail(id) {
     document.createElement('div');
 
   overlay.className = 'modal-overlay';
+  window._competitionResultActiveFilter = 'all';
 
   const modal =
     document.createElement('div');
@@ -1550,15 +1990,26 @@ function zeigeCompetitionDetail(id) {
           : ''
         }
 
+        ${results.length ? `
+          <div class="form-group">
+            <label for="competition-result-search">Ergebnisse filtern</label>
+            <input
+              id="competition-result-search"
+              type="search"
+              placeholder="Person, Disziplin, Platzierung oder Ergebnis-ID"
+              oninput="competitionResultSearch(this)">
+          </div>
+        ` : ''}
+
         ${resultHtml}
 
-        <div style="margin-top:14px">
+        ${Auth.canDo('erfassen') ? `<div style="margin-top:14px">
           <button
             class="btn btn-outline btn-sm"
-            onclick="this.closest('.modal-overlay').remove();navigateTo('ergebnis-erfassen',{competitionId:'${esc(c.id)}'})">
-            + Ergebnis erfassen
+            onclick="competitionResultNeu('${esc(c.id)}')">
+            Neues Ergebnis erfassen
           </button>
-        </div>
+        </div>` : ''}
       </div>
 
       <div class="card" style="padding:16px">
@@ -1587,11 +2038,13 @@ function zeigeCompetitionDetail(id) {
         Bearbeiten
       </button>
 
-      <button
-        class="btn btn-primary"
-        onclick="this.closest('.modal-overlay').remove();navigateTo('ergebnis-erfassen',{competitionId:'${esc(c.id)}'})">
-        + Ergebnis
-      </button>
+      ${Auth.canDo('erfassen') ? `
+        <button
+          class="btn btn-primary"
+          onclick="competitionResultNeu('${esc(c.id)}')">
+          Neues Ergebnis
+        </button>
+      ` : ''}
     </div>
   `;
 

@@ -21,13 +21,17 @@ function renderNeueMeldung() {
 }
 
 function competitionMessageContextPrefill() {
-  if (!APP.competitionId) return;
+  const hidden =
+    document.getElementById('f-wettbewerb-id');
+  if (hidden && APP.competitionId) {
+    hidden.value = APP.competitionId;
+  }
 
-  const hidden = document.getElementById('f-wettbewerb-id');
-  if (hidden) hidden.value = APP.competitionId;
-
-  const competition = (window._competitionsVerwaltung || [])
-    .find(c => String(c.id) === String(APP.competitionId));
+  const competition =
+    (window._competitionsVerwaltung || [])
+      .find(c =>
+        String(c.id) === String(APP.competitionId)
+      );
 
   const apply = c => {
     const nameInput = document.getElementById('f-wettbewerb-text');
@@ -46,14 +50,141 @@ function competitionMessageContextPrefill() {
 
   if (competition) {
     apply(competition);
-  } else if (typeof ladeCompetitionVerwaltung === 'function') {
+  } else if (
+    APP.competitionId &&
+    typeof ladeCompetitionVerwaltung === 'function'
+  ) {
     ladeCompetitionVerwaltung().then(() => {
       apply(
         (window._competitionsVerwaltung || [])
           .find(c => String(c.id) === String(APP.competitionId))
       );
-    }).catch(() => {});
+    }).catch(error => {
+      console.error(
+        '[Meldung] Veranstaltungskontext konnte nicht geladen werden:',
+        error
+      );
+    });
   }
+
+  if (APP.resultPrefill?.id &&
+      String(APP.resultPrefill.id) === String(APP.resultId)) {
+    competitionMessageResultPrefill(
+      APP.resultPrefill,
+      competition
+    );
+  }
+}
+
+function competitionMessageResultPrefill(result, competition = null) {
+  const setSuggestedValue = (id, value) => {
+    const input = document.getElementById(id);
+    if (
+      input &&
+      value !== null &&
+      value !== undefined &&
+      value !== '' &&
+      !input.value
+    ) {
+      input.value = String(value);
+    }
+  };
+
+  const participants =
+    (result.participants || [])
+      .map(item => item.profile?.name)
+      .filter(Boolean);
+
+  const athleteName =
+    participants.length === 1
+      ? participants[0]
+      : '';
+
+  const eventName =
+    competition?.name ||
+    result.competition_name ||
+    '';
+
+  const placement =
+    result.placement
+      ? `${result.placement}. Platz`
+      : '';
+
+  const titleSuggestion =
+    result.title ||
+    [
+      athleteName,
+      placement,
+      result.discipline,
+      eventName
+    ]
+      .filter(Boolean)
+      .join(' – ');
+
+  setSuggestedValue('f-titel', titleSuggestion);
+  setSuggestedValue('f-schueler-text', athleteName);
+  setSuggestedValue(
+    'f-team-text',
+    participants.length > 1
+      ? participants.join(' / ')
+      : ''
+  );
+  setSuggestedValue('f-wettbewerb-id', result.competition_id);
+  setSuggestedValue('f-wettbewerb-text', eventName);
+  setSuggestedValue('f-datum', result.event_date);
+  setSuggestedValue('f-disziplin', result.discipline);
+  setSuggestedValue('f-platzierung', result.placement);
+  setSuggestedValue('f-ort', result.location);
+  setSuggestedValue('f-ergebnis-wert', result.result_value);
+  setSuggestedValue('f-ergebnis-einheit', result.result_unit);
+  setSuggestedValue('f-ergebnis-text', result.result_text);
+  setSuggestedValue('f-kurzinfo', result.short_info);
+
+  if (
+    result.medal &&
+    ['keine', 'Bronze', 'Silber', 'Gold'].includes(result.medal)
+  ) {
+    setSuggestedValue('f-medaille', result.medal);
+  }
+
+  const sport =
+    (window._competitionSports || [])
+      .find(item =>
+        String(item.id) === String(result.sport_id)
+      );
+  setSuggestedValue(
+    'f-sportart-text',
+    sport?.name || ''
+  );
+
+  const notice =
+    document.getElementById('form-errors');
+  if (notice) {
+    notice.innerHTML = `
+      <div class="alert alert-info">
+        Vorschläge aus Ergebnis-ID <code>${esc(result.id)}</code>.
+        Felder sind redaktionell bearbeitbar; die Meldung wird getrennt gespeichert.
+        Das vorhandene Meldungsmodell speichert keine dauerhafte Ergebnisreferenz.
+      </div>
+    `;
+  }
+}
+
+function competitionMessageAbbrechen() {
+  const context =
+    APP.resultReturnContext;
+
+  if (context?.kind === 'result') {
+    APP.selectedMeldungsart = null;
+    navigateTo('dashboard', {
+      competitionId: context.competitionId || null,
+      resultReturnContext: { ...context }
+    });
+    return;
+  }
+
+  APP.selectedMeldungsart = null;
+  navigateTo('neue-meldung');
 }
 
 
@@ -205,7 +336,7 @@ function renderMeldungsartAuswahl() {
 
 function formularKopf(titel, icon) {
   return `<div class="page-header flex items-center gap-3">
-    <button class="btn btn-ghost btn-sm" onclick="${APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "APP.selectedMeldungsart=null;navigateTo('neue-meldung')"}">${APP.returnToCompetitionWorkspace ? '← Zurück zur Veranstaltung' : '← Zurück'}</button>
+    <button class="btn btn-ghost btn-sm" onclick="${APP.resultReturnContext?.kind === 'result' ? "competitionMessageAbbrechen()" : APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "APP.selectedMeldungsart=null;navigateTo('neue-meldung')"}">${APP.resultReturnContext?.kind === 'result' ? '← Zurück zum Ergebnis' : APP.returnToCompetitionWorkspace ? '← Zurück zur Veranstaltung' : '← Zurück'}</button>
     <div><h1>${icon} ${titel}</h1></div>
   </div>`;
 }
@@ -342,7 +473,7 @@ function renderEinzelerfolgForm() {
     </div>
     ${bilderBlock()}
     <div class="card"><div class="card-footer">
-      <button class="btn btn-ghost" onclick="APP.selectedMeldungsart=null;navigateTo('neue-meldung')">Abbrechen</button>
+      <button class="btn btn-ghost" onclick="competitionMessageAbbrechen()">Abbrechen</button>
       <button class="btn btn-outline" onclick="speichereErfolg('Entwurf','Einzelerfolg')">💾 Entwurf</button>
       <button class="btn btn-primary" onclick="speichereErfolg('Eingereicht','Einzelerfolg')">📤 Einreichen</button>
     </div></div>
@@ -403,7 +534,7 @@ function renderTeamerfolgForm() {
     </div>
     ${bilderBlock()}
     <div class="card"><div class="card-footer">
-      <button class="btn btn-ghost" onclick="APP.selectedMeldungsart=null;navigateTo('neue-meldung')">Abbrechen</button>
+      <button class="btn btn-ghost" onclick="competitionMessageAbbrechen()">Abbrechen</button>
       <button class="btn btn-outline" onclick="speichereTeamerfolg('Entwurf')">💾 Entwurf</button>
       <button class="btn btn-primary" onclick="speichereTeamerfolg('Eingereicht')">📤 Einreichen</button>
     </div></div>
