@@ -845,6 +845,24 @@ async function podiumLogoDataUrl() {
   }
 }
 
+function podiumBroadcastWipeStyles(prefix) {
+  return `.broadcast-wipe{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#03152d,#003366);border-right:12px solid #e2001a;transform:translateX(-100%)}
+.broadcast-wipe .wipe-logo{display:none;width:32%;height:42%;object-fit:contain;filter:brightness(0) invert(1)}
+.broadcast-wipe .wipe-fallback{color:#fff;font-size:clamp(36px,8vw,140px);font-weight:900;letter-spacing:.08em}
+.motion-enabled .broadcast-wipe.cover{animation:${prefix}Cover .45s cubic-bezier(.65,0,.8,.2) forwards}
+.motion-enabled .broadcast-wipe.hold{transform:translateX(0)}
+.motion-enabled .broadcast-wipe.reveal{animation:${prefix}Reveal .45s cubic-bezier(.2,.8,.35,1) forwards}
+@keyframes ${prefix}Cover{to{transform:translateX(0)}}
+@keyframes ${prefix}Reveal{to{transform:translateX(100%)}}`;
+}
+
+function podiumBroadcastWipeHtml(logoDataUrl) {
+  const logo = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl || '')
+    ? `<img class="wipe-logo" src="${logoDataUrl}" alt="" onload="this.style.display='block';this.nextElementSibling.hidden=true" onerror="this.remove()">`
+    : '';
+  return `<div class="broadcast-wipe" aria-hidden="true">${logo}<span class="wipe-fallback">SLZB</span></div>`;
+}
+
 function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
   const embeddedData = JSON.stringify(viewModel)
     .replace(/</g, '\\u003c')
@@ -1000,14 +1018,10 @@ function createPodiumScreenHtml(viewModel, logoDataUrl = null) {
 @keyframes reelCardIn{from{opacity:0;transform:translateY(4cqh) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reelPhotoDrift{0%{opacity:0;transform:scale(1.04)}3%{opacity:1}to{transform:scale(1.12)}}
 @keyframes reelTextReveal{from{opacity:0;transform:translateY(1.2cqh)}to{opacity:1;transform:translateY(0)}}
-.broadcast-wipe{position:fixed;inset:-20%;z-index:10;pointer-events:none;background:linear-gradient(115deg,#03152d 0 39%,#78d5ff 39% 46%,#fff 46% 49%,#063a72 49%);transform:translateX(-145%) skewX(-14deg)}
-.motion-enabled .broadcast-wipe.cover{animation:podiumWipeCover .45s cubic-bezier(.65,0,.8,.2) forwards}
-.motion-enabled .broadcast-wipe.reveal{animation:podiumWipeReveal .45s cubic-bezier(.2,.8,.35,1) forwards}
-@keyframes podiumWipeCover{to{transform:translateX(0) skewX(-14deg)}}
-@keyframes podiumWipeReveal{to{transform:translateX(145%) skewX(-14deg)}}
+${podiumBroadcastWipeStyles('podiumWipe')}
 @media(prefers-reduced-motion:reduce){.screen *{animation:none!important;transition:none!important}}
 </style></head>
-<body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}${isReel ? ' reel' : ''}` : motionEnabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}${isBroadcastFormat ? '<div class="broadcast-wipe" aria-hidden="true"></div>' : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
+<body><main class="screen${isSplitScreen ? ` split-screen${motionEnabled ? ' motion-enabled' : ' motion-off'}${isReel ? ' reel' : ''}` : motionEnabled ? ' motion-enabled' : ' motion-off'}"><div class="brand">${embeddedLogo}<span class="brand-text"${embeddedLogo ? ' hidden' : ''}>SLZB</span></div><div class="label">PODIUM</div><div id="scenes"></div>${isSplitScreen ? '<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>' : ''}${isBroadcastFormat ? podiumBroadcastWipeHtml(logoDataUrl) : ''}<div class="footer">Schul- und Leistungssportzentrum Berlin · #SLZBerlin</div></main>
 <script type="application/json" id="podium-data">${embeddedData}</script>
 <script>
 ${podiumCropPhotoScript()}
@@ -1069,9 +1083,9 @@ const showStatic=()=>{scenes.forEach(scene=>scene.classList.remove('active','exi
 if(!data.motion.enabled||motionPreference.matches)showStatic();
 ${motionEnabled ? `{
  let index=0;let timer;let frame;let transitionToken=0;let transitionHandler=null;const wipe=document.querySelector('.broadcast-wipe');const progress=document.getElementById('progress-fill');
- const cancelTransition=()=>{transitionToken++;if(transitionHandler){wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null}if(wipe)wipe.classList.remove('cover','reveal');scenes.forEach(scene=>scene.classList.remove('pending','exiting'))};
- const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}timer=setTimeout(beginTransition,Math.max(0,duration-900))};
- const beginTransition=()=>{if(!wipe){index=(index+1)%scenes.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[index].classList.add('active');startScene();return}const previous=scenes[index];const nextIndex=(index+1)%scenes.length;const next=scenes[nextIndex];next.classList.add('pending');const token=++transitionToken;transitionHandler=event=>{if(event.target!==wipe||token!==transitionToken)return;if(event.animationName==='podiumWipeCover'){previous.classList.remove('active','exiting');next.classList.remove('pending');next.classList.add('active');index=nextIndex;wipe.classList.remove('cover');wipe.classList.add('reveal')}else if(event.animationName==='podiumWipeReveal'){wipe.classList.remove('reveal');wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null;startScene()}};wipe.addEventListener('animationend',transitionHandler);wipe.classList.add('cover')};
+ const cancelTransition=()=>{clearTimeout(timer);transitionToken++;if(transitionHandler){wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null}if(wipe)wipe.classList.remove('cover','hold','reveal');scenes.forEach(scene=>scene.classList.remove('pending','exiting'))};
+ const startScene=()=>{const duration=Number(scenes[index].dataset.duration)||2000;if(progress){cancelAnimationFrame(frame);progress.style.transition='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.transition='transform '+duration+'ms linear';frame=requestAnimationFrame(()=>progress.style.transform='scaleX(1)')}timer=setTimeout(beginTransition,Math.max(0,duration-(wipe?1600:0)))};
+ const beginTransition=()=>{if(!wipe){index=(index+1)%scenes.length;scenes.forEach(scene=>scene.classList.remove('active','exiting'));scenes[index].classList.add('active');startScene();return}const previous=scenes[index];const nextIndex=(index+1)%scenes.length;const next=scenes[nextIndex];next.classList.add('pending');const token=++transitionToken;transitionHandler=event=>{if(event.target!==wipe||token!==transitionToken)return;if(event.animationName==='podiumWipeCover'){previous.classList.remove('active','exiting');next.classList.remove('pending');next.classList.add('active');index=nextIndex;wipe.classList.remove('cover');wipe.classList.add('hold');timer=setTimeout(()=>{if(token!==transitionToken)return;wipe.classList.remove('hold');wipe.classList.add('reveal')},700)}else if(event.animationName==='podiumWipeReveal'){wipe.classList.remove('reveal');wipe.removeEventListener('animationend',transitionHandler);transitionHandler=null;startScene()}};wipe.addEventListener('animationend',transitionHandler);wipe.classList.add('cover')};
  const updateMotion=()=>{clearTimeout(timer);cancelAnimationFrame(frame);cancelTransition();if(motionPreference.matches){if(progress)progress.style.transition='none';showStatic();return}scenes.forEach(scene=>scene.classList.remove('active','exiting'));index=0;scenes[index].classList.add('active');startScene()};
  motionPreference.addEventListener('change',updateMotion);if(!motionPreference.matches)startScene();
 }` : ''}
@@ -1741,6 +1755,8 @@ if (typeof window !== 'undefined') {
   window.findPodiumCandidates = findPodiumCandidates;
   window.createPodiumOutputViewModel = createPodiumOutputViewModel;
   window.podiumLogoDataUrl = podiumLogoDataUrl;
+  window.podiumBroadcastWipeStyles = podiumBroadcastWipeStyles;
+  window.podiumBroadcastWipeHtml = podiumBroadcastWipeHtml;
   window.podiumOutputMediaChoices = podiumOutputMediaChoices;
   window.podiumCropPhotoHtml = podiumCropPhotoHtml;
   window.podiumCropPhotoScript = podiumCropPhotoScript;

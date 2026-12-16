@@ -682,4 +682,9 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   assert.match(html, /motion-off/);
   assert.match(html, /staticScene\(\)/);
   assert.match(html, /dataset\.phase='selection'/);
+  const branded = createSportsStoryScreenHtml(model, 'data:image/png;base64,UE5H');
+  assert.match(branded, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
+  assert.match(branded, /class="wipe-fallback">SLZB<\/span>/);
+  assert.doesNotMatch(html, /class="wipe-logo"/);
+  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
 });

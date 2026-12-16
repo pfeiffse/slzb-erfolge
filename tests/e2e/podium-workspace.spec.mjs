@@ -716,7 +716,8 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     .replace("result.placement===1?4000:3000", "result.placement===1?40:40")
     .replace("finish.dataset.duration='6000'", "finish.dataset.duration='40'")
     .replace(".45s cubic-bezier(.65,0,.8,.2)", ".01s linear")
-    .replace(".45s cubic-bezier(.2,.8,.35,1)", ".01s linear");
+    .replace(".45s cubic-bezier(.2,.8,.35,1)", ".01s linear")
+    .replace("},700)", "},10)");
   const standalonePage = await page.context().newPage();
   await standalonePage.setViewportSize({ width: 960, height: 1080 });
   await standalonePage.addInitScript(() => {
@@ -726,7 +727,7 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
       const active = document.querySelector(".scene.active")?.dataset.phase;
       if (active && window.__podiumPhases.at(-1) !== active) window.__podiumPhases.push(active);
       const wipe = document.querySelector(".broadcast-wipe");
-      for (const phase of ["cover", "reveal"]) {
+      for (const phase of ["cover", "hold", "reveal"]) {
         if (wipe?.classList.contains(phase) && window.__podiumWipePhases.at(-1) !== phase) {
           window.__podiumWipePhases.push(phase);
         }
@@ -747,6 +748,7 @@ test("PODIUM standalone download embeds branding and remains asset-independent",
     "intro", "place-3", "place-2", "place-1", "podium", "intro"
   ]);
   expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("cover");
+  expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("hold");
   expect(await standalonePage.evaluate(() => window.__podiumWipePhases)).toContain("reveal");
   const stage = await standalonePage.locator(".screen").evaluate(screen => {
     const rect = screen.getBoundingClientRect();

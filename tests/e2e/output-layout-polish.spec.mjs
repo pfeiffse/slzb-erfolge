@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 test("social, reel and A3 output layouts render without clipping", async ({ page }, testInfo) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1587, height: 1123 });
   await page.goto("/tests/e2e/blank.html");
   for (const script of [
@@ -51,7 +51,15 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     window.SLZB_DB = { getSportart: () => null };
     window.ladeMontserrat = async () => {};
     window.ladeLogo = async () => logo;
-    return { photo };
+    const response = await fetch("/slzb-v3/slzb-logo.png");
+    if (!response.ok) throw new Error("SLZB logo could not be loaded");
+    const logoData = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      response.blob().then(blob => reader.readAsDataURL(blob), reject);
+    });
+    return { photo, logoData };
   });
   const rows = Array.from({ length: 7 }, (_, index) => ({
     id: `visual-${index + 1}`,
@@ -275,6 +283,14 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     await transitionPage.setContent(html);
     await transitionPage.evaluate(() => {
       window.__activeSceneCounts = [];
+      window.__wipePhases = [];
+      const wipe = document.querySelector(".broadcast-wipe");
+      new MutationObserver(() => {
+        const phase = ["cover", "hold", "reveal"].find(name => wipe.classList.contains(name)) || "idle";
+        if (window.__wipePhases.at(-1)?.phase !== phase) {
+          window.__wipePhases.push({ phase, time: performance.now() });
+        }
+      }).observe(wipe, { attributes: true, attributeFilter: ["class"] });
       const root = document.querySelector("#story-scenes, #scenes");
       new MutationObserver(() => {
         window.__activeSceneCounts.push(root.querySelectorAll(".scene.active").length);
@@ -312,6 +328,34 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       expect(covered.pendingVisibility).toBe("hidden");
 
       await transitionPage.waitForFunction(() =>
+        document.querySelector(".broadcast-wipe")?.classList.contains("hold")
+      );
+      const held = await transitionPage.evaluate(() => {
+        const wipe = document.querySelector(".broadcast-wipe");
+        const screen = document.querySelector("main").getBoundingClientRect();
+        const bounds = wipe.getBoundingClientRect();
+        const logo = wipe.querySelector(".wipe-logo");
+        const logoBounds = logo.getBoundingClientRect();
+        return {
+          phases: [...document.querySelectorAll(".scene.active")].map(scene => scene.dataset.phase),
+          bounds: [bounds.left - screen.left, bounds.top - screen.top, bounds.right - screen.right, bounds.bottom - screen.bottom],
+          logoCentered: Math.abs(logoBounds.left + logoBounds.width / 2 - (screen.left + screen.width / 2)) < 8 &&
+            Math.abs(logoBounds.top + logoBounds.height / 2 - (screen.top + screen.height / 2)) < 8,
+          logoWidth: logoBounds.width / screen.width,
+          logoVisible: getComputedStyle(logo).display !== "none",
+          filter: getComputedStyle(logo).filter,
+          fallbackHidden: wipe.querySelector(".wipe-fallback").hidden
+        };
+      });
+      expect(held.phases).toEqual([nextPhase]);
+      expect(held.bounds.every(delta => Math.abs(delta) < 1)).toBe(true);
+      expect(held.logoCentered).toBe(true);
+      expect(held.logoWidth).toBeGreaterThan(0.25);
+      expect(held.logoVisible).toBe(true);
+      expect(held.filter).toContain("invert(1)");
+      expect(held.fallbackHidden).toBe(true);
+
+      await transitionPage.waitForFunction(() =>
         document.querySelector(".broadcast-wipe")?.classList.contains("reveal")
       );
       const revealed = await transitionPage.evaluate(() => ({
@@ -325,18 +369,33 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       await transitionPage.waitForFunction(() =>
         !document.querySelector(".broadcast-wipe").classList.contains("reveal")
       );
-      if (index === 0 && screenshotName) {
-        await transitionPage.waitForTimeout(100);
-        const finalStateStyle = await transitionPage.addStyleTag({
-          content: ".scene.active *{animation:none!important;opacity:1!important;transform:none!important}"
-        });
-        await transitionPage.screenshot({ path: testInfo.outputPath(screenshotName) });
-        await finalStateStyle.evaluate(style => style.remove());
-      }
     }
     expect(await transitionPage.evaluate(() =>
       window.__activeSceneCounts.every(count => count > 0)
     )).toBe(true);
+    const timings = await transitionPage.evaluate(() => window.__wipePhases);
+    const firstCover = timings.findIndex(entry => entry.phase === "cover");
+    expect(timings.slice(firstCover, firstCover + 4).map(entry => entry.phase))
+      .toEqual(["cover", "hold", "reveal", "idle"]);
+    expect(timings[firstCover + 1].time - timings[firstCover].time).toBeGreaterThanOrEqual(400);
+    expect(timings[firstCover + 1].time - timings[firstCover].time).toBeLessThan(700);
+    expect(timings[firstCover + 2].time - timings[firstCover + 1].time).toBeGreaterThanOrEqual(680);
+    expect(timings[firstCover + 2].time - timings[firstCover + 1].time).toBeLessThan(950);
+    expect(timings[firstCover + 3].time - timings[firstCover + 2].time).toBeGreaterThanOrEqual(400);
+    expect(timings[firstCover + 3].time - timings[firstCover + 2].time).toBeLessThan(700);
+    expect(timings[firstCover + 3].time - timings[firstCover].time).toBeGreaterThanOrEqual(1550);
+    expect(timings[firstCover + 3].time - timings[firstCover].time).toBeLessThan(1900);
+    const nextIdle = timings.slice(firstCover + 4).find(entry => entry.phase === "idle");
+    if (nextIdle) {
+      expect(nextIdle.time - timings[firstCover + 3].time).toBeGreaterThanOrEqual(1750);
+      expect(nextIdle.time - timings[firstCover + 3].time).toBeLessThan(2200);
+    }
+    if (screenshotName) {
+      await transitionPage.addStyleTag({
+        content: ".scene.active *{animation:none!important;opacity:1!important;transform:none!important}"
+      });
+      await transitionPage.screenshot({ path: testInfo.outputPath(screenshotName) });
+    }
     transitionPage.off("pageerror", onPageError);
     await transitionPage.close();
   };
@@ -353,9 +412,10 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     const pages = await page.evaluate(viewModel => window.paginateStoryResults(viewModel), story);
     expect(pages).toHaveLength(format === "reel-9x16" ? 3 : 4);
     expect(pages.flatMap(resultPage => resultPage.results)).toHaveLength(7);
-    const screenHtml = await page.evaluate(viewModel =>
-      window.createSportsStoryScreenHtml(viewModel),
-    story);
+    const screenHtml = await page.evaluate(({ viewModel, logo }) =>
+      window.createSportsStoryScreenHtml(viewModel, logo),
+    { viewModel: story, logo: assets.logoData });
+    expect(screenHtml).toContain(`class="wipe-logo" src="${assets.logoData}"`);
     if (format === "screen-split") reducedMotionHtml = fastStoryHtml(screenHtml);
     const phases = [
       "intro",
@@ -409,10 +469,13 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await expect(page.locator("footer")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("a3-podium-photo.png") });
   const podiumPhases = ["intro", "place-3", "place-2", "place-1", "podium"];
+  let reducedPodiumHtml;
   for (const format of ["screen-split", "screen-16x9", "reel-9x16"]) {
-    const screenHtml = await page.evaluate(viewModel =>
-      window.createPodiumScreenHtml(viewModel),
-    { ...podiumModel, format });
+    const screenHtml = await page.evaluate(({ viewModel, logo }) =>
+      window.createPodiumScreenHtml(viewModel, logo),
+    { viewModel: { ...podiumModel, format }, logo: assets.logoData });
+    expect(screenHtml).toContain(`class="wipe-logo" src="${assets.logoData}"`);
+    if (format === "screen-split") reducedPodiumHtml = fastPodiumHtml(screenHtml);
     const phases = [...podiumPhases, ...(format === "reel-9x16" ? ["outro"] : [])];
     await page.setViewportSize(format === "reel-9x16"
       ? { width: 1080, height: 1920 }
@@ -440,6 +503,17 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await expect(reducedMotionPage.locator(".story-page[data-page='2'].active")).toBeVisible();
   await reducedMotionPage.close();
 
+  for (const html of [reducedMotionHtml, reducedPodiumHtml]) {
+    const interruptedPage = await page.context().newPage();
+    await interruptedPage.setContent(html);
+    await interruptedPage.waitForSelector(".broadcast-wipe.hold", { state: "attached" });
+    await interruptedPage.emulateMedia({ reducedMotion: "reduce" });
+    await interruptedPage.waitForTimeout(850);
+    await expect(interruptedPage.locator(".broadcast-wipe.cover, .broadcast-wipe.hold, .broadcast-wipe.reveal")).toHaveCount(0);
+    await expect(interruptedPage.locator(".scene.active")).toHaveCount(1);
+    await interruptedPage.close();
+  }
+
   const motionOffStory = await createViewModel(
     makeStory(rows.map(row => row.id), "reel-9x16", [], false, true),
     rows,
@@ -453,5 +527,14 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await expect(motionOffPage.locator(".scene.active")).toHaveCount(1);
   await expect(motionOffPage.locator(".scene.active")).toHaveAttribute("data-phase", "results-page-1");
   await expect(motionOffPage.locator(".broadcast-wipe.cover, .broadcast-wipe.reveal")).toHaveCount(0);
+  await expect(motionOffPage.locator(".wipe-fallback")).toHaveText("SLZB");
+  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
+  const brokenLogoHtml = reducedMotionHtml.replace(
+    `class="wipe-logo" src="${assets.logoData}"`,
+    'class="wipe-logo" src="data:image/png;base64,UE5H"'
+  );
+  await motionOffPage.setContent(brokenLogoHtml);
+  await expect(motionOffPage.locator(".wipe-logo")).toHaveCount(0);
+  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
   await motionOffPage.close();
 });

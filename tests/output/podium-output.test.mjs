@@ -878,6 +878,8 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(html, /next\.classList\.add\('pending'\)/);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
+  assert.match(html, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
+  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
   assert.match(html, /linear-gradient\(135deg,#003366,#15171b 64%,#24151a\)/);
   assert.ok(
@@ -898,6 +900,9 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(staticHtml, /scenes\[scenes.length-1\]\.classList\.add\('active'\)/);
   assert.match(staticHtml, /src="data:image\/png;base64,UE5H"/);
   assert.doesNotMatch(staticHtml, /slzb-logo\.png|slzb-v3\//);
+  const withoutLogo = createPodiumScreenHtml(moving);
+  assert.doesNotMatch(withoutLogo, /class="wipe-logo"/);
+  assert.match(withoutLogo, /class="wipe-fallback">SLZB<\/span>/);
 });
 
 test('split-screen broadcast is viewport responsive and uses the complete timed sequence', () => {
