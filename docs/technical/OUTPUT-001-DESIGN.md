@@ -710,3 +710,39 @@ Acceptance-Tests definieren überprüfbare Fakten-, UX-, Format-, Datenschutz-
 und Adapterkriterien. Die Schemafrage `achievements.result_id` ist autoritativ
 geschlossen; es besteht kein fachlicher Blocker. Dieses Ergebnis autorisiert
 weder Implementierung noch Migration oder Staging-/Production-Mutation.
+
+# OUTPUT-005F.2 – gemeinsame Broadcast-Referenzlayouts
+
+Die Veranstaltungsdialoge „Aktuelle Ergebnisse“ und „Athlet vorstellen“
+verwendeten bisher eigene Vorschau-Markups in `broadcast-studio.js`; ihre
+Zielausgabe in `sports-broadcast.html` verwendete `render` beziehungsweise
+`renderAthlete`. Die aus den Vorschauen herausgelösten Komponenten
+`sportsStoryReferenceResultHtml` und `sportsStoryReferenceAthleteHtml` und
+deren gemeinsame Styles werden nun von beiden Dialogen, den betreffenden
+Zielmodi und den Sports-Story-Monitorszenen verwendet. Das Standalone-HTML
+enthält dieselben Komponenten und Styles. `achievement-layout-renderers.js`
+und `athlete-renderers.js` sind Canvas-Renderer anderer Ausgabewege und waren
+für diese beiden Broadcast-Dialoge nicht die Referenzrenderer.
+
+Ergebnisse bleiben über ihre kanonischen IDs gebunden; Profilinformationen
+werden nur über die ausgewählte Profil-ID ergänzt. Die vorhandene
+Foto-Freigabe und die formatbezogenen Ausschnitte bleiben maßgeblich.
+Mehrere Ergebnisse werden in den bestehenden Sports-Story-Seiten angezeigt.
+Die Szenensteuerung einschließlich Logo-Wipe und Reduced Motion bleibt
+unverändert.
+
+Abweichungen: Die Veranstaltungsdialoge zeigen eine einzelne Ergebnisvorschau
+beziehungsweise die verfügbaren Ergebnisse einer Person; Sports Stories
+zeigen die explizite Auswahl und paginieren diese. PODIUM, Social-Feed,
+A3 und die übrigen Modi von `sports-broadcast.html` behalten ihre bisherigen
+Renderer. Die direkte Athletenausgabe zeigt die vorhandenen zugeordneten
+Ergebnisse; sie bietet keine separate Ergebnisauswahl. Bei übergroßem
+Sports-Story-Inhalt blockiert die bestehende Überlaufprüfung den Export;
+die direkte Athletenausgabe paginiert dagegen nicht und kann bei sehr vielen
+Ergebnissen scrollbaren Inhalt zeigen. Bei mehreren gewählten Fotos dient
+das erste als Hintergrund, weitere erscheinen am jeweiligen Ergebnis.
+
+Prüfungen: `node --test tests/output/podium-output.test.mjs
+tests/output/sports-story-output.test.mjs tests/output/result-media.test.mjs`
+und die gezielten Playwright-Tests in `tests/e2e/output-layout-polish.spec.mjs`
+und `tests/e2e/podium-workspace.spec.mjs`.

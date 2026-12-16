@@ -688,3 +688,72 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   assert.doesNotMatch(html, /class="wipe-logo"/);
   assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
 });
+
+test('athlete reference layout uses only the selected canonical profile and results', () => {
+  const event = {
+    ...competition,
+    participants: [
+      { id: 'p1', name: 'Person Eins', sportart: 'Schwimmen', klasse: '11', kader: 'Landeskader' },
+      { id: 'p2', name: 'Person Zwei', sportart: 'Radsport' }
+    ]
+  };
+  const rows = [
+    result('one', { profileId: 'p1', name: 'Person Eins', discipline: '100 m' }),
+    result('two', { profileId: 'p1', name: 'Person Eins', discipline: '200 m' })
+  ];
+  const story = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['one', 'two'], { profileId: 'p1', format: 'screen-split' }),
+    rows,
+    event,
+    { approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' } }
+  );
+  assert.deepEqual(story.athlete, {
+    id: 'p1', name: 'Person Eins', sportart: 'Schwimmen', klasse: '11',
+    kader: 'Landeskader', photo: 'data:image/png;base64,UE5H'
+  });
+  assert.deepEqual(story.resultIds, ['one', 'two']);
+  const html = window.sportsStoryReferenceAthleteHtml(story.athlete, story.competition, story.results, story.athlete.photo);
+  assert.match(html, /Schwimmen · 11 · Landeskader/);
+  assert.match(html, /data-result-id="one"/);
+  assert.match(html, /data-result-id="two"/);
+  assert.doesNotMatch(html, /Person Zwei|Radsport/);
+  const withoutPhoto = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['one', 'two'], {
+      profileId: 'p1', format: 'screen-split', media: { mode: 'none' }
+    }),
+    rows,
+    event,
+    { approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' } }
+  );
+  assert.equal(withoutPhoto.athlete.photo, null);
+});
+
+test('shared reference result renderer preserves IDs, team members, crops and escaped values', () => {
+  const html = window.sportsStoryReferenceResultHtml({
+    id: 'team-1',
+    discipline: '<Finale>',
+    isTeam: true,
+    participants: [{ name: 'Alex & Kim', role: 'athlete' }, { name: 'Sam', role: 'Reserve', isReserve: true }],
+    resultText: '12,34 s',
+    placement: 2
+  }, competition, 'data:image/png;base64,UE5H', { x: .3, y: .2, zoom: 1.5 });
+  assert.match(html, /data-result-id="team-1"/);
+  assert.match(html, /&lt;Finale&gt;/);
+  assert.match(html, /Alex &amp; Kim · Sam/);
+  assert.match(html, /Sam · Reserve/);
+  assert.match(html, /data-crop-x="0.3" data-crop-y="0.2" data-crop-zoom="1.5"/);
+});
+
+test('athlete reference results retain status, category and selected media', () => {
+  const results = [
+    { id: 'one', discipline: '100 m', category: 'U18', resultText: '12 s', medal: 'Gold', placement: 1,
+      selectedMedia: { url: 'data:image/png;base64,QUJD' }, crop: { x: .3, y: .4, zoom: 1.5 } },
+    { id: 'two', discipline: '200 m', sportingStatus: 'DNF', mediaSelection: 'none',
+      selectedMedia: { url: 'data:image/png;base64,REVG' } }
+  ];
+  const html = window.sportsStoryReferenceAthleteHtml({ name: 'Alex' }, competition, results, null);
+  assert.match(html, /100 m · U18 · 12 s · Gold · 1\. Platz/);
+  assert.match(html, /200 m · DNF/);
+  assert.match(html, /data-crop-src="data:image\/png;base64,QUJD" data-crop-x="0.3" data-crop-y="0.4" data-crop-zoom="1.5"/);
+  assert.doesNotMatch(html, /REVG/);
+});
