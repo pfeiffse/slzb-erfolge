@@ -237,6 +237,29 @@ function formatiereSammelergebnisseFuerAusgabe(results) {
 }
 
 // ── Erfolge (Supabase) ───────────────────────────────────────
+function ergebnisVerknuepfungStatus(error, linkTable = false) {
+  if (linkTable && ['42P01', 'PGRST205'].includes(error?.code)) {
+    return 'erweiterung_fehlt';
+  }
+  if (error?.code === '42501' || [401, 403].includes(error?.status)) {
+    return 'berechtigung_fehlt';
+  }
+  return 'nicht_verfuegbar';
+}
+
+function ergebnisVerknuepfungHinweis(status) {
+  if (status === 'erweiterung_fehlt') {
+    return 'Ergebnisverknüpfungen sind nicht verfügbar: Die optionale Datenbankerweiterung fehlt.';
+  }
+  if (status === 'berechtigung_fehlt') {
+    return 'Ergebnisverknüpfungen sind nicht verfügbar: Die erforderliche Leseberechtigung fehlt.';
+  }
+  if (status === 'nicht_verfuegbar') {
+    return 'Ergebnisverknüpfungen sind derzeit nicht verfügbar.';
+  }
+  return '';
+}
+
 const DB = {
 
   // Nächste Erfolg-Nummer via PostgreSQL-Sequenz (garantiert eindeutig)
@@ -416,62 +439,107 @@ const DB = {
   async ladeVerknuepfteErgebnisse(erfolge) {
     if (!erfolge.length) return;
 
-    const meldungIds = erfolge.map(e => e.id);
-    const { data: links, error: linkError } = await Backend.client
-      .from('achievement_result_links')
-      .select('achievement_id,result_id,sort_order,grouping_mode')
-      .in('achievement_id', meldungIds)
-      .order('sort_order');
-    if (linkError) throw new Error('Verknüpfte Ergebnisse konnten nicht geladen werden: ' + linkError.message);
-
     for (const achievement of erfolge) {
       achievement.achievementResults = [];
+      achievement.ergebnisVerknuepfungenStatus = 'verfuegbar';
+      achievement.ergebnisVerknuepfungenHinweis = '';
       if (achievement.meldungsart === 'Sammelmeldung') {
         achievement.beschreibungGemeinsam = achievement.kurzinfo;
       }
     }
+
     const reportById = new Map(erfolge.map(achievement => [achievement.id, achievement]));
+    const markUnavailable = (achievementIds, error, linkTable = false) => {
+      const status = ergebnisVerknuepfungStatus(error, linkTable);
+      for (const achievementId of achievementIds) {
+        const achievement = reportById.get(achievementId);
+        if (!achievement) continue;
+        achievement.ergebnisVerknuepfungenStatus = status;
+        achievement.ergebnisVerknuepfungenHinweis = ergebnisVerknuepfungHinweis(status);
+      }
+    };
 
-    const resultIds = [...new Set((links || []).map(link => link.result_id))];
-    if (!resultIds.length) return;
+    const meldungIds = erfolge.map(e => e.id);
+    let linkResponse;
+    try {
+      linkResponse = await Backend.client
+        .from('achievement_result_links')
+        .select('achievement_id,result_id,sort_order,grouping_mode')
+        .in('achievement_id', meldungIds)
+        .order('sort_order');
+    } catch (error) {
+      markUnavailable(meldungIds, error, true);
+      return;
+    }
+    if (linkResponse.error) {
+      markUnavailable(meldungIds, linkResponse.error, true);
+      return;
+    }
+    const links = linkResponse.data || [];
+    const linkedReportIds = [...new Set(links.map(link => link.achievement_id))];
+    if (!links.length) return;
 
-    const [
-      resultResponse,
-      participantResponse
-    ] = await Promise.all([
-      Backend.client
-        .from('competition_results')
-        .select('id,competition_id,competition_name,event_date,location,sport_id,discipline,placement,medal,result_text,title,short_info,result_type,athlete_profile_id')
-        .in('id', resultIds),
-      Backend.client
-        .from('competition_result_participants')
-        .select('result_id,athlete_profile_id,participant_role,position,is_reserve')
-        .in('result_id', resultIds)
-        .order('position')
-    ]);
-    if (resultResponse.error) throw new Error('Ausgewählte Ergebnisse konnten nicht geladen werden: ' + resultResponse.error.message);
-    if (participantResponse.error) throw new Error('Ergebnisteilnehmer konnten nicht geladen werden: ' + participantResponse.error.message);
+    const resultIds = [...new Set(links.map(link => link.result_id))];
+    let resultResponse;
+    let participantResponse;
+    try {
+      [resultResponse, participantResponse] = await Promise.all([
+        Backend.client
+          .from('competition_results')
+          .select('id,competition_id,competition_name,event_date,location,sport_id,discipline,placement,medal,result_text,title,short_info,result_type,athlete_profile_id')
+          .in('id', resultIds),
+        Backend.client
+          .from('competition_result_participants')
+          .select('result_id,athlete_profile_id,participant_role,position,is_reserve')
+          .in('result_id', resultIds)
+          .order('position')
+      ]);
+    } catch (error) {
+      markUnavailable(linkedReportIds, error);
+      return;
+    }
+    if (resultResponse.error) {
+      markUnavailable(linkedReportIds, resultResponse.error);
+      return;
+    }
 
     const resultMap = new Map((resultResponse.data || []).map(result => [result.id, result]));
-    const participantRows = participantResponse.data || [];
-    for (const result of resultResponse.data || []) {
-      if (result.athlete_profile_id && !participantRows.some(row => row.result_id === result.id)) {
-        participantRows.push({
-          result_id: result.id,
-          athlete_profile_id: result.athlete_profile_id,
-          participant_role: 'athlete',
-          position: 1,
-          is_reserve: false
-        });
+    const participantRows = participantResponse.error ? [] : [...(participantResponse.data || [])];
+    if (participantResponse.error) {
+      markUnavailable(linkedReportIds, participantResponse.error);
+    } else {
+      for (const result of resultResponse.data || []) {
+        if (result.athlete_profile_id && !participantRows.some(row => row.result_id === result.id)) {
+          participantRows.push({
+            result_id: result.id,
+            athlete_profile_id: result.athlete_profile_id,
+            participant_role: 'athlete',
+            position: 1,
+            is_reserve: false
+          });
+        }
       }
     }
     const profileIds = [...new Set(participantRows.map(row => row.athlete_profile_id).filter(Boolean))];
-    const { data: profiles, error: profileError } = profileIds.length
-      ? await Backend.client.from('athleten_profile').select('id,name').in('id', profileIds)
-      : { data: [], error: null };
-    if (profileError) throw new Error('Ergebnisprofile konnten nicht geladen werden: ' + profileError.message);
+    let profiles = [];
+    if (profileIds.length) {
+      let profileResponse;
+      try {
+        profileResponse = await Backend.client
+          .from('athleten_profile')
+          .select('id,name')
+          .in('id', profileIds);
+      } catch (error) {
+        markUnavailable(linkedReportIds, error);
+      }
+      if (profileResponse?.error) {
+        markUnavailable(linkedReportIds, profileResponse.error);
+      } else {
+        profiles = profileResponse?.data || [];
+      }
+    }
 
-    const profileMap = new Map((profiles || []).map(profile => [profile.id, profile]));
+    const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
     const participantsByResult = new Map();
     for (const participant of participantRows) {
       if (!participantsByResult.has(participant.result_id)) {
@@ -485,7 +553,10 @@ const DB = {
 
     for (const link of links || []) {
       const result = resultMap.get(link.result_id);
-      if (!result) throw new Error('Ein ausgewähltes Ergebnis ist nicht mehr verfügbar.');
+      if (!result) {
+        markUnavailable([link.achievement_id], { code: 'RESULT_UNAVAILABLE' });
+        continue;
+      }
       const achievement = reportById.get(link.achievement_id);
       if (!achievement) continue;
       achievement.achievementResults.push({
@@ -535,6 +606,7 @@ const DB = {
       p_result_ids: resultIds
     });
     if (error) throw new Error(error.message);
+    if (!data) throw new Error('Sammelmeldung wurde nicht gespeichert: Die Datenbank hat keine Meldungs-ID zurückgegeben.');
     return { ok: true, id: data };
   },
 

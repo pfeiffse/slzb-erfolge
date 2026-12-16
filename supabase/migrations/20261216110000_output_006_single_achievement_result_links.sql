@@ -30,7 +30,8 @@ BEGIN
     FROM public.competition_results result
    WHERE result.id = NEW.result_id;
 
-  IF v_report_type NOT IN ('Sammelmeldung', 'Einzelerfolg', 'Teamerfolg')
+  IF v_report_type IS NULL
+     OR v_report_type NOT IN ('Sammelmeldung', 'Einzelerfolg', 'Teamerfolg')
      OR v_report_competition_id IS NULL
      OR v_result_competition_id IS DISTINCT FROM v_report_competition_id
      OR NOT COALESCE(v_has_participant, false) THEN
@@ -43,6 +44,7 @@ BEGIN
          FROM public.achievement_result_links existing
         WHERE existing.achievement_id = NEW.achievement_id
           AND existing.result_id <> NEW.result_id
+          AND (TG_OP <> 'UPDATE' OR existing.result_id <> OLD.result_id)
      ) THEN
     RAISE EXCEPTION 'Einzelerfolg und Teamerfolg können genau ein kanonisches Ergebnis referenzieren';
   END IF;

@@ -24,3 +24,16 @@ Monitor poster workflows; Reel output remains available only through the
 existing direct Sports Story result workflow. Cross-source renderer parity,
 automated media/consent review, and full browser coverage remain outside this
 increment.
+
+## OUTPUT-006B design decision
+
+All dynamic outputs will use the original `Veranstaltungen → Athlet vorstellen`
+design system and its event-output variants, replacing the alternative
+Broadcast design. This applies to PODIUM, single and multiple results,
+team/relay and group reports, event overviews, Monitor Split 8:9, Monitor Full
+16:9, and Reel 9:16. Reel uses the same design system without a header.
+
+Transitions will reuse the original athlete-introduction wipe. The newer
+SLZB-logo wipe with its 700 ms hold will be replaced; no new logo animation is
+to be introduced. This is a binding input for OUTPUT-006B and is not
+implemented in OUTPUT-006A.

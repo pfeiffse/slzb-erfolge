@@ -11,6 +11,7 @@ async function renderMeineMeldungen() {
   const meldungen = await ladeErfolge();
   const gefiltert = r==='admin' ? meldungen : meldungen.filter(e=>e.melderId===Auth.id());
   const istTrainer = ['trainer','mitarbeiter','schueler'].includes(r);
+  const linkHinweis = gefiltert.find(e => e.ergebnisVerknuepfungenStatus !== 'verfuegbar')?.ergebnisVerknuepfungenHinweis;
   return `<div class="page">
     <div class="page-header">
       <h1>📋 Meine Meldungen</h1>
@@ -18,6 +19,7 @@ async function renderMeineMeldungen() {
         ${istTrainer ? ' · <span style="font-size:.8rem;color:var(--slzb-text-muted)">Klicke auf eine Meldung für Details</span>' : ''}
       </p>
     </div>
+    ${linkHinweis ? `<div class="alert alert-warning mb-3"><span class="alert-icon">⚠️</span><span>${esc(linkHinweis)} Die Meldungen selbst wurden geladen.</span></div>` : ''}
     ${istTrainer && gefiltert.filter(e=>e.status==='Rückfrage an Melder').length > 0 ? `
       <div class="alert alert-warning mb-3">
         <span class="alert-icon">💬</span>

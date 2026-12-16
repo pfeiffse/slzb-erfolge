@@ -76,6 +76,7 @@ async function renderErfolgDetail() {
     </div>
     ${e.dublettenhinweis?`<div class=\"datenschutz-warning\"><h4>🔄 Dublettenverdacht</h4><p>${esc(e.dublettenhinweisText)}</p><button class=\"btn btn-primary btn-sm mt-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Dubletten verwalten</button></div>`:''}
     ${e.status==='Dublettenverdacht'&&!e.dublettenhinweis?`<div class=\"alert alert-warning mt-2\" style=\"display:flex;align-items:center;gap:12px;flex-wrap:wrap\"><span>🔄 Dublettenverdacht</span><button class=\"btn btn-primary btn-sm ml-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Verwalten</button></div>`:''}
+    ${e.ergebnisVerknuepfungenStatus !== 'verfuegbar' ? `<div class="alert alert-warning mb-3">${esc(e.ergebnisVerknuepfungenHinweis)} Die Meldung selbst bleibt verfügbar.</div>` : ''}
 
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('kerndaten')">Kerndaten</button>
@@ -90,11 +91,13 @@ async function renderErfolgDetail() {
     </div>
 
     <div id="tab-kerndaten" class="tab-panel active">
-      ${e.meldungsart === 'Sammelmeldung' || e.achievementResults?.length ? `
+      ${e.meldungsart === 'Sammelmeldung' || e.achievementResults?.length || e.ergebnisVerknuepfungenStatus !== 'verfuegbar' ? `
         <div class="card mb-3">
-          <div class="card-header"><h2>📊 Verknüpfte Ergebnisse (${e.achievementResults?.length || 0})</h2></div>
+          <div class="card-header"><h2>📊 Verknüpfte Ergebnisse${e.ergebnisVerknuepfungenStatus === 'verfuegbar' ? ` (${e.achievementResults?.length || 0})` : ''}</h2></div>
           <div class="card-body">
-            ${(e.achievementResults || []).length ? `
+            ${e.ergebnisVerknuepfungenStatus !== 'verfuegbar'
+              ? `<div class="alert alert-warning">${esc(e.ergebnisVerknuepfungenHinweis)}</div>`
+              : (e.achievementResults || []).length ? `
               <p class="text-sm text-muted">${e.meldungsart === 'Sammelmeldung'
                 ? 'Diese Auswahl ist über kanonische Ergebnis-IDs gespeichert; Reihenfolge und Gruppierung bleiben Teil der Sammelmeldung.'
                 : 'Sportliche Fakten bleiben an den kanonischen Ergebnissen; die Meldung enthält die redaktionelle Aufbereitung.'}</p>

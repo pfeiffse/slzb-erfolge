@@ -513,6 +513,7 @@ async function sammelmeldungFormularInitialisieren() {
   if (!select) return;
 
   try {
+    window._sammelErgebnisLinksNichtVerfuegbar = false;
     if (!window._competitionsVerwaltung?.length) {
       await ladeCompetitionVerwaltung();
     }
@@ -531,6 +532,14 @@ async function sammelmeldungFormularInitialisieren() {
       existingReport = await DB.getErfolgById(editId);
       if (!existingReport || existingReport.meldungsart !== 'Sammelmeldung') {
         throw new Error('Die Sammelmeldung kann nicht geladen werden.');
+      }
+      if (existingReport.ergebnisVerknuepfungenStatus !== 'verfuegbar') {
+        window._sammelErgebnisLinksNichtVerfuegbar = true;
+        const errors = document.getElementById('sammel-report-errors');
+        if (errors) errors.innerHTML = `<div class="alert alert-warning">${esc(existingReport.ergebnisVerknuepfungenHinweis)} Die gespeicherte Auswahl bleibt unverändert; Bearbeiten ist bis zur Wiederherstellung der Erweiterung gesperrt.</div>`;
+        const saveButton = document.getElementById('sammel-save');
+        if (saveButton) saveButton.disabled = true;
+        return;
       }
       window._sammelReportVersion = existingReport.version ?? null;
     }
@@ -748,6 +757,10 @@ async function sammelCSVInAuswahl() {
 async function sammelmeldungSpeichern() {
   const errorContainer = document.getElementById('sammel-report-errors');
   const saveButton = document.getElementById('sammel-save');
+  if (window._sammelErgebnisLinksNichtVerfuegbar) {
+    if (errorContainer) errorContainer.innerHTML = '<div class="alert alert-warning">Die gespeicherte Ergebnis-Auswahl ist nicht verfügbar und kann daher nicht sicher bearbeitet werden.</div>';
+    return;
+  }
   const competitionId = document.getElementById('sammel-competition')?.value || '';
   const competition = (window._competitionsVerwaltung || [])
     .find(item => String(item.id) === String(competitionId));

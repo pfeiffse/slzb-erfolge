@@ -15,6 +15,10 @@ const migrationSource = await readFile(
   resolve(root, 'supabase/migrations/20261216093000_core_001b3_group_reports.sql'),
   'utf8'
 );
+const outputMigrationSource = await readFile(
+  resolve(root, 'supabase/migrations/20261216110000_output_006_single_achievement_result_links.sql'),
+  'utf8'
+);
 const context = vm.createContext({
   window: {},
   document: {
@@ -25,6 +29,47 @@ const context = vm.createContext({
   console
 });
 vm.runInContext(source, context);
+
+function queryResponse(response) {
+  let orderBy = null;
+  const query = {
+    select() { return this; },
+    eq() { return this; },
+    in() { return this; },
+    is() { return this; },
+    not() { return this; },
+    order(column) {
+      orderBy = column;
+      return this;
+    },
+    then(resolve, reject) {
+      const orderedResponse = orderBy && Array.isArray(response.data)
+        ? { ...response, data: [...response.data].sort((a, b) => (a[orderBy] ?? 0) - (b[orderBy] ?? 0)) }
+        : response;
+      return Promise.resolve(orderedResponse).then(resolve, reject);
+    }
+  };
+  return query;
+}
+
+function backendWithResponses(responses) {
+  const backendContext = vm.createContext({
+    window: {},
+    SLZB_DB: { getSportart: () => null },
+    console,
+    rpcStub: async () => ({ data: null, error: null }),
+    queryResponse,
+    responses
+  });
+  vm.runInContext(backendSource, backendContext);
+  vm.runInContext(`Backend.client = {
+    from(table) {
+      return queryResponse(responses[table] || { data: [], error: null });
+    },
+    rpc: rpcStub
+  }`, backendContext);
+  return backendContext;
+}
 
 function result(id, competitionId, profiles = ['profile-1'], discipline = '100 m') {
   return {
@@ -192,6 +237,154 @@ test('rejects invalid IDs, missing fields, and propagates save failures without 
   assert.equal(rpcCalls, 1);
 });
 
+test('missing RPC and version conflicts remain explicit save failures', async () => {
+  const backendContext = vm.createContext({
+    window: {},
+    crypto: { randomUUID: () => 'stable-report-id' },
+    rpcStub: async () => ({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find function save_achievement_group_report' }
+    })
+  });
+  vm.runInContext(backendSource, backendContext);
+  vm.runInContext('Backend.client = { rpc: rpcStub }', backendContext);
+  backendContext.saveInput = {
+    titel: 'Bericht',
+    wettbewerbId: 'event-1',
+    datum: '2026-06-01',
+    gruppierung: 'person',
+    ergebnisIds: ['result-a']
+  };
+  await assert.rejects(
+    vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext),
+    /Could not find function/
+  );
+  backendContext.rpcStub = async () => ({
+    data: null,
+    error: { code: 'P0001', message: 'Versionskonflikt: Bitte neu laden.' }
+  });
+  vm.runInContext('Backend.client = { rpc: rpcStub }', backendContext);
+  await assert.rejects(
+    vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext),
+    /Versionskonflikt/
+  );
+  backendContext.rpcStub = async () => ({ data: null, error: null });
+  vm.runInContext('Backend.client = { rpc: rpcStub }', backendContext);
+  await assert.rejects(
+    vm.runInContext('DB.speichereSammelmeldung(saveInput)', backendContext),
+    /keine Meldungs-ID zurückgegeben/
+  );
+});
+
+test('loads existing achievements when the optional link table is absent', async () => {
+  const backendContext = backendWithResponses({
+    achievements: {
+      data: [
+        { id: 'legacy-single', report_type: 'Einzelerfolg', title: 'Alt', status: 'Veröffentlicht' },
+        { id: 'legacy-team', report_type: 'Teamerfolg', title: 'Team', status: 'Freigegeben' },
+        { id: 'legacy-group', report_type: 'Sammelmeldung', title: 'Gruppe', status: 'Eingereicht' }
+      ],
+      error: null
+    },
+    achievement_result_links: {
+      data: null,
+      error: { code: 'PGRST205', message: 'table absent from schema cache' }
+    }
+  });
+  const rows = await vm.runInContext('DB.getErfolge()', backendContext);
+
+  assert.equal(rows.length, 3);
+  assert.deepEqual(Array.from(rows, row => row.id), [
+    'legacy-single',
+    'legacy-team',
+    'legacy-group'
+  ]);
+  assert.ok(rows.every(row => row.achievementResults.length === 0));
+  assert.ok(rows.every(row => row.ergebnisVerknuepfungenStatus === 'erweiterung_fehlt'));
+  assert.ok(rows.every(row => /optionale Datenbankerweiterung fehlt/.test(row.ergebnisVerknuepfungenHinweis)));
+});
+
+test('keeps missing permissions distinct from an absent optional table', async () => {
+  const backendContext = backendWithResponses({
+    achievements: { data: [{ id: 'report-1', report_type: 'Einzelerfolg' }], error: null },
+    achievement_result_links: {
+      data: null,
+      error: { code: '42501', message: 'permission denied' }
+    }
+  });
+  const rows = await vm.runInContext('DB.getErfolge()', backendContext);
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ergebnisVerknuepfungenStatus, 'berechtigung_fehlt');
+  assert.match(rows[0].ergebnisVerknuepfungenHinweis, /Leseberechtigung fehlt/);
+  assert.doesNotMatch(rows[0].ergebnisVerknuepfungenHinweis, /Erweiterung fehlt/);
+});
+
+test('loads stable result IDs in stored order while keeping unlinked single reports valid', async () => {
+  const backendContext = backendWithResponses({
+    achievements: {
+      data: [
+        { id: 'single-linked', report_type: 'Einzelerfolg' },
+        { id: 'single-unlinked', report_type: 'Einzelerfolg' },
+        { id: 'group-linked', report_type: 'Sammelmeldung' }
+      ],
+      error: null
+    },
+    achievement_result_links: {
+      data: [
+        { achievement_id: 'group-linked', result_id: 'result-b', sort_order: 1, grouping_mode: 'person' },
+        { achievement_id: 'single-linked', result_id: 'result-a', sort_order: 0, grouping_mode: 'discipline' },
+        { achievement_id: 'group-linked', result_id: 'result-a', sort_order: 0, grouping_mode: 'person' }
+      ],
+      error: null
+    },
+    competition_results: {
+      data: [
+        { id: 'result-a', title: 'Stable A', athlete_profile_id: 'profile-a' },
+        { id: 'result-b', title: 'Stable B', athlete_profile_id: 'profile-b' }
+      ],
+      error: null
+    },
+    competition_result_participants: { data: [], error: null },
+    athleten_profile: {
+      data: [
+        { id: 'profile-a', name: 'Same display name' },
+        { id: 'profile-b', name: 'Same display name' }
+      ],
+      error: null
+    }
+  });
+  const rows = await vm.runInContext('DB.getErfolge()', backendContext);
+  const byId = new Map(rows.map(row => [row.id, row]));
+
+  assert.equal(byId.get('single-linked').achievementResults[0].id, 'result-a');
+  assert.equal(byId.get('single-linked').ergebnisVerknuepfungenStatus, 'verfuegbar');
+  assert.deepEqual(
+    Array.from(byId.get('group-linked').achievementResults, linked => linked.id),
+    ['result-a', 'result-b']
+  );
+  assert.equal(byId.get('single-unlinked').achievementResults.length, 0);
+  assert.equal(byId.get('single-unlinked').ergebnisVerknuepfungenStatus, 'verfuegbar');
+});
+
+test('keeps a report visible and marks an unavailable linked result without inventing a match', async () => {
+  const backendContext = backendWithResponses({
+    achievements: { data: [{ id: 'report-1', report_type: 'Teamerfolg' }], error: null },
+    achievement_result_links: {
+      data: [{ achievement_id: 'report-1', result_id: 'missing-result', sort_order: 0, grouping_mode: 'discipline' }],
+      error: null
+    },
+    competition_results: { data: [], error: null },
+    competition_result_participants: { data: [], error: null }
+  });
+  const rows = await vm.runInContext('DB.getErfolge()', backendContext);
+
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Array.from(rows[0].achievementResults), []);
+  assert.equal(rows[0].ergebnisVerknuepfungenStatus, 'nicht_verfuegbar');
+  assert.match(rows[0].ergebnisVerknuepfungenHinweis, /derzeit nicht verfügbar/);
+});
+
 test('maps the persisted achievement version for edits', () => {
   const backendContext = vm.createContext({
     window: {},
@@ -238,6 +431,9 @@ test('migration keeps result links on existing achievements and retains row-leve
   const rpcBody = migrationSource.slice(migrationSource.indexOf('CREATE OR REPLACE FUNCTION public.save_achievement_group_report'));
   assert.match(migrationSource, /REFERENCES public\.achievements\(id\) ON DELETE CASCADE/);
   assert.match(migrationSource, /REFERENCES public\.competition_results\(id\) ON DELETE RESTRICT/);
+  assert.match(migrationSource, /PRIMARY KEY \(achievement_id, result_id\)/);
+  assert.doesNotMatch(migrationSource, /UNIQUE\s*\(\s*result_id\s*\)/);
+  assert.match(migrationSource, /UNIQUE \(achievement_id, sort_order\)/);
   assert.match(migrationSource, /ALTER TABLE public\.achievement_result_links ENABLE ROW LEVEL SECURITY/);
   assert.match(migrationSource, /slzb_can_view_achievement\(achievement_id\)/);
   assert.match(migrationSource, /slzb_can_edit_achievement\(achievement_id\)/);
@@ -260,4 +456,44 @@ test('migration keeps result links on existing achievements and retains row-leve
   assert.match(migrationSource, /Andere bestehende Schreibwege erhöhen achievements\.version teilweise nicht/);
   assert.match(migrationSource, /GRANT EXECUTE ON FUNCTION public\.save_achievement_group_report[\s\S]*TO authenticated/);
   assert.doesNotMatch(migrationSource, /SECURITY DEFINER|UPDATE public\.competition_results|INSERT INTO public\.competition_results/i);
+});
+
+test('OUTPUT-006 migration changes only the existing invoker validation function', () => {
+  assert.match(outputMigrationSource, /CREATE OR REPLACE FUNCTION public\.validate_achievement_result_link/);
+  assert.match(outputMigrationSource, /LANGUAGE plpgsql\s+SECURITY INVOKER/);
+  assert.match(outputMigrationSource, /'Sammelmeldung', 'Einzelerfolg', 'Teamerfolg'/);
+  assert.match(outputMigrationSource, /v_report_type IS NULL/);
+  assert.match(outputMigrationSource, /v_result_competition_id IS DISTINCT FROM v_report_competition_id/);
+  assert.match(outputMigrationSource, /participant\.athlete_profile_id IS NOT NULL/);
+  assert.match(outputMigrationSource, /existing\.achievement_id = NEW\.achievement_id/);
+  assert.match(outputMigrationSource, /existing\.result_id <> NEW\.result_id/);
+  assert.match(outputMigrationSource, /TG_OP <> 'UPDATE' OR existing\.result_id <> OLD\.result_id/);
+  assert.doesNotMatch(outputMigrationSource, /CREATE TABLE|DROP TABLE|ALTER TABLE|CREATE POLICY|GRANT .*authenticated|SECURITY DEFINER|UPDATE public\.competition_results|INSERT INTO public\.competition_results|Veröffentlicht|Freigegeben/i);
+});
+
+test('new report defaults and group saves do not automatically publish', async () => {
+  const backendContext = vm.createContext({
+    window: {},
+    Auth: { id: () => 'user-1', name: () => 'Reporter' },
+    SLZB_DB: { getSportart: () => null, getWettbewerb: () => null }
+  });
+  vm.runInContext(backendSource, backendContext);
+  const row = await vm.runInContext(
+    'DB.unmapErfolg({ titel: "Bericht", wettbewerbId: "event-1", datum: "2026-06-01" })',
+    backendContext
+  );
+  assert.equal(row.status, 'Entwurf');
+  assert.match(migrationSource, /'Eingereicht', auth\.uid\(\), v_reporter_name/);
+  assert.doesNotMatch(migrationSource, /'Veröffentlicht'|'Freigegeben'/);
+});
+
+test('OUTPUT-006 documentation fixes the OUTPUT-006B design without implementing it here', async () => {
+  const designDoc = await readFile(
+    resolve(root, 'docs/technical/OUTPUT-006_UNIFIED_PUBLISHING.md'),
+    'utf8'
+  );
+  assert.match(designDoc, /OUTPUT-006B design decision/);
+  assert.match(designDoc, /Veranstaltungen → Athlet vorstellen/);
+  assert.match(designDoc, /Reel.*without a header|Reel uses the same design system without a header/i);
+  assert.match(designDoc, /not\s+implemented in OUTPUT-006A/i);
 });
