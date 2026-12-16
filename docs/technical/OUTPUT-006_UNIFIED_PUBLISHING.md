@@ -33,22 +33,27 @@ Broadcast design. This applies to PODIUM, single and multiple results,
 team/relay and group reports, event overviews, Monitor Split 8:9, Monitor Full
 16:9, and Reel 9:16. Reel uses the same design system without a header.
 
-Transitions will reuse the original athlete-introduction wipe. The newer
-SLZB-logo wipe with its 700 ms hold will be replaced; no new logo animation is
-to be introduced. This is a binding input for OUTPUT-006B and is not
-implemented in OUTPUT-006A.
+The original athlete renderer produces static canvas posters and has no
+transition wipe. Dynamic output pages therefore change directly between
+scenes. The newer SLZB-logo wipe, its hold phase, and any replacement wipe are
+not used.
 
 ## OUTPUT-006B.1 implementation scope
 
 The dynamic `Athleten-Ergebnisse` outputs for Monitor Full 16:9, Monitor Split
 8:9, and Reel 9:16 now render through `zeichneAthletQuadrat`, the same original
 renderer used by the athlete-presentation preview. Standalone HTML embeds those
-renderer images; the Reel omits the original header. Other story and output
-formats are unchanged.
+renderer images; the Reel omits the original header. Other story content and
+output formats are unchanged.
 
-The baseline has no separate athlete-presentation wipe to reuse:
-`athlete-renderers.js` renders static canvas posters, while the available
-broadcast wipe is the newer SLZB logo wipe. To avoid introducing an animation
-or using that prohibited wipe, athlete-result pages advance without an
-animated transition. The requested original wipe therefore remains unimplemented
-and this increment is not ready for visual review.
+## OUTPUT-006B.1a layout and transition fix
+
+Monitor Full, Monitor Split, and Reel retain the original renderer and use
+their fixed 1920×1080, 1080×1215, and 1080×1920 canvas dimensions. The browser
+fits each output uniformly into the available viewport; preview and standalone
+HTML use the same rendered output. Renderer card positioning is adjusted per
+format without CSS zoom or a separate layout engine.
+
+Sports Story scenes switch directly in their existing order, without the
+legacy broadcast logo wipe or a substitute transition. Reduced-motion mode
+keeps the existing static-page behavior. PODIUM output layouts are unchanged.

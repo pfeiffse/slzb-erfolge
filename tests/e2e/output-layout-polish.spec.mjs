@@ -417,6 +417,35 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   const fastStoryHtml = html => html
     .replace(/dataset\.duration='(?:1800|3600|5000)'/g, "dataset.duration='1800'")
     .replace("scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900)", "scene.dataset.duration='1800'");
+  const checkDirectSceneSequence = async (html, phases, viewport) => {
+    const sequencePage = await page.context().newPage();
+    await sequencePage.setViewportSize(viewport);
+    await sequencePage.setContent(html);
+    await expect(sequencePage.locator(".broadcast-wipe, .wipe-logo, .wipe-fallback")).toHaveCount(0);
+    const expectedSequence = [...phases, phases[0]];
+    await sequencePage.evaluate(() => {
+      const root = document.querySelector("#story-scenes");
+      const activePhase = () => root.querySelector(".scene.active")?.dataset.phase || null;
+      window.__activeSceneSequence = [activePhase()];
+      new MutationObserver(() => {
+        const phase = activePhase();
+        if (phase && window.__activeSceneSequence.at(-1) !== phase) {
+          window.__activeSceneSequence.push(phase);
+        }
+      }).observe(root, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    });
+    await sequencePage.waitForFunction(expected =>
+      expected.every((phase, index) => window.__activeSceneSequence[index] === phase),
+    expectedSequence, { timeout: 10000 });
+    expect(await sequencePage.evaluate(() => ({
+      sequence: window.__activeSceneSequence.slice(0, document.querySelectorAll(".scene").length + 1),
+      activeCount: document.querySelectorAll(".scene.active").length
+    }))).toEqual({
+      sequence: expectedSequence,
+      activeCount: 1
+    });
+    await sequencePage.close();
+  };
   let reducedMotionHtml;
   for (const format of ["screen-split", "screen-16x9", "reel-9x16"]) {
     const story = await createViewModel(
@@ -430,7 +459,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     const screenHtml = await page.evaluate(({ viewModel, logo }) =>
       window.createSportsStoryScreenHtml(viewModel, logo),
     { viewModel: story, logo: assets.logoData });
-    expect(screenHtml).toContain(`class="wipe-logo" src="${assets.logoData}"`);
+    expect(screenHtml).not.toMatch(/broadcast-wipe|wipe-logo|wipe-fallback|storyWipe/);
     if (format === "screen-split") reducedMotionHtml = fastStoryHtml(screenHtml);
     const phases = [
       "intro",
@@ -439,16 +468,13 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     ];
     await page.setViewportSize(format === "reel-9x16"
       ? { width: 1080, height: 1920 }
-      : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 });
-    await checkTransitionSequence(
+      : format === "screen-split" ? { width: 1080, height: 1215 } : { width: 1920, height: 1080 });
+    await checkDirectSceneSequence(
       fastStoryHtml(screenHtml),
-      phases.map((phase, index) => [phase, phases[(index + 1) % phases.length]]),
-      "storyWipe",
+      phases,
       format === "reel-9x16"
         ? { width: 1080, height: 1920 }
-        : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 },
-      `story-${format}.png`,
-      `story-logo-wipe-${format}.png`
+        : format === "screen-split" ? { width: 1080, height: 1215 } : { width: 1920, height: 1080 }
     );
   }
 
@@ -515,12 +541,12 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     document.querySelector(".story-screen")?.classList.contains("static-paging")
   );
   await expect(reducedMotionPage.locator(".story-page[data-page='1'].active")).toBeVisible();
-  await expect(reducedMotionPage.locator(".broadcast-wipe.cover, .broadcast-wipe.reveal")).toHaveCount(0);
+  await expect(reducedMotionPage.locator(".broadcast-wipe, .wipe-logo, .wipe-fallback")).toHaveCount(0);
   await reducedMotionPage.locator(".story-page[data-page='1'] [data-page-action='next']").click();
   await expect(reducedMotionPage.locator(".story-page[data-page='2'].active")).toBeVisible();
   await reducedMotionPage.close();
 
-  for (const html of [reducedMotionHtml, reducedPodiumHtml]) {
+  for (const html of [reducedPodiumHtml]) {
     const interruptedPage = await page.context().newPage();
     await interruptedPage.setContent(html);
     await interruptedPage.waitForSelector(".broadcast-wipe.hold", { state: "attached" });
@@ -543,16 +569,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await motionOffPage.setContent(motionOffHtml);
   await expect(motionOffPage.locator(".scene.active")).toHaveCount(1);
   await expect(motionOffPage.locator(".scene.active")).toHaveAttribute("data-phase", "results-page-1");
-  await expect(motionOffPage.locator(".broadcast-wipe.cover, .broadcast-wipe.reveal")).toHaveCount(0);
-  await expect(motionOffPage.locator(".wipe-fallback")).toHaveText("SLZB");
-  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
-  const brokenLogoHtml = reducedMotionHtml.replace(
-    `class="wipe-logo" src="${assets.logoData}"`,
-    'class="wipe-logo" src="data:image/png;base64,UE5H"'
-  );
-  await motionOffPage.setContent(brokenLogoHtml);
-  await expect(motionOffPage.locator(".wipe-logo")).toHaveCount(0);
-  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
+  await expect(motionOffPage.locator(".broadcast-wipe, .wipe-logo, .wipe-fallback")).toHaveCount(0);
   await motionOffPage.close();
 });
 
@@ -858,7 +875,7 @@ test("dynamic athlete outputs reuse the original renderer in all monitor formats
       width,
       height,
       showHeader: format !== "reel-9x16",
-      cardTopRatio: format === "reel-9x16" ? 0.25 : undefined
+      cardTopRatio: format === "reel-9x16" ? 0.33 : 0.35
     }]);
     const screen = await page.context().newPage();
     await screen.setViewportSize({ width, height });
@@ -870,7 +887,31 @@ test("dynamic athlete outputs reuse the original renderer in all monitor formats
     screen.removeAllListeners("pageerror");
     await expect(rendered).toHaveJSProperty("naturalWidth", width);
     await expect(rendered).toHaveJSProperty("naturalHeight", height);
-    await expect(screen.locator(".brand, .story-label, .broadcast-wipe")).toHaveCount(0);
+    await expect(screen.locator(".brand, .story-label, .broadcast-wipe, .wipe-logo, .wipe-fallback")).toHaveCount(0);
+    await screen.setViewportSize({ width: width * 0.8, height: height * 0.8 });
+    await screen.waitForFunction(() =>
+      document.querySelector(".story-screen").style.transform.includes("scale(0.8)")
+    );
+    const scaledOutput = await screen.evaluate(() => {
+      const screenElement = document.querySelector(".story-screen");
+      const { x, y, width, height } = screenElement.getBoundingClientRect();
+      return {
+        viewport: [innerWidth, innerHeight],
+        transform: screenElement.style.transform,
+        bounds: { x, y, width, height }
+      };
+    });
+    expect(scaledOutput).toMatchObject({
+      viewport: [width * 0.8, height * 0.8],
+      bounds: {
+        x: 0,
+        y: 0,
+        width: width * 0.8,
+        height: height * 0.8
+      }
+    });
+    await expect(rendered).toHaveCSS("object-fit", "contain");
+    await screen.setViewportSize({ width, height });
     if (format === "reel-9x16") {
       await expect(rendered).toHaveJSProperty("alt", "Athletenvorstellung · Seite 1 von 1");
       const box = await rendered.boundingBox();
@@ -906,6 +947,30 @@ test("dynamic athlete outputs reuse the original renderer in all monitor formats
     }, rows, competition, { approvedProfileMediaById: { p1: photo } });
     return createSportsStoryScreenOutputHtml(model);
   }, { rows: reducedMotionRows, competition, photo: assets.photo });
+  const movingAthletePage = await page.context().newPage();
+  await movingAthletePage.setContent(reducedMotionHtml.replaceAll(
+    "dataset.duration='5000'",
+    "dataset.duration='1800'"
+  ));
+  await expect(movingAthletePage.locator(".broadcast-wipe, .wipe-logo, .wipe-fallback")).toHaveCount(0);
+  await movingAthletePage.evaluate(() => {
+    const root = document.querySelector("#story-scenes");
+    const activePhase = () => root.querySelector(".scene.active")?.dataset.phase || null;
+    window.__activeSceneSequence = [activePhase()];
+    new MutationObserver(() => {
+      const phase = activePhase();
+      if (phase && window.__activeSceneSequence.at(-1) !== phase) {
+        window.__activeSceneSequence.push(phase);
+      }
+    }).observe(root, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  });
+  await movingAthletePage.waitForFunction(() =>
+    window.__activeSceneSequence.length >= 3, null, { timeout: 5000 }
+  );
+  expect(await movingAthletePage.evaluate(() => window.__activeSceneSequence.slice(0, 3)))
+    .toEqual(["results-page-1", "results-page-2", "results-page-1"]);
+  await movingAthletePage.close();
+
   const reducedMotionPage = await page.context().newPage();
   await reducedMotionPage.emulateMedia({ reducedMotion: "reduce" });
   await reducedMotionPage.setContent(reducedMotionHtml);

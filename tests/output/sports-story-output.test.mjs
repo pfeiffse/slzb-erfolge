@@ -719,12 +719,12 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   assert.match(html, /staticScene\(\)/);
   assert.match(html, /dataset\.phase='selection'/);
   const branded = createSportsStoryScreenHtml(model, 'data:image/png;base64,UE5H');
-  assert.match(branded, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
-  assert.match(branded, /class="wipe-fallback">SLZB<\/span>/);
-  assert.match(branded, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
-  assert.doesNotMatch(branded, /\.wipe-logo\{[^}]*filter:/);
-  assert.doesNotMatch(html, /class="wipe-logo"/);
-  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
+  assert.match(branded, /class="brand-logo" src="data:image\/png;base64,UE5H"/);
+  assert.doesNotMatch(branded, /broadcast-wipe|wipe-logo|wipe-fallback|storyWipe/);
+  assert.doesNotMatch(html, /broadcast-wipe|wipe-logo|wipe-fallback|storyWipe/);
+  const social = createSportsStoryScreenHtml({ ...model, format: 'feed-4x5' }, 'data:image/png;base64,UE5H');
+  assert.match(social, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
+  assert.match(social, /storyWipeCover/);
 });
 
 test('athlete reference layout uses only the selected canonical profile and results', () => {
@@ -843,28 +843,44 @@ test('athlete monitor and reel outputs reuse the original renderer and embed its
       ]
     );
     assert.deepEqual(calls[0].crop, { x: 0.3, y: 0.4, zoom: 1.5 });
-    assert.equal(calls[0].options.cardTopRatio, undefined);
+    assert.equal(calls[0].options.cardTopRatio, 0.35);
 
     const splitHtml = createSportsStoryScreenHtml(selected, null, splitImages);
     assert.match(splitHtml, /class="story-screen[^"]*athlete-output"/);
     assert.match(splitHtml, /rendererImages/);
+    assert.match(splitHtml, /width:1080px;height:1215px/);
+    assert.match(splitHtml, /athlete-output-image\{[^}]*object-fit:contain/);
     assert.doesNotMatch(splitHtml, /class="brand"|class="story-label"|class="broadcast-wipe"/);
+    assert.doesNotMatch(splitHtml, /wipe-logo|wipe-fallback|storyWipe/);
     assert.match(splitHtml, /prefers-reduced-motion:reduce/);
     assert.match(splitHtml, /staticScene\(\)/);
+
+    const full = { ...selected, format: 'screen-16x9' };
+    const fullImages = await renderSportsStoryAthletePages(full);
+    assert.equal(fullImages.length, 3);
+    assert.deepEqual(
+      calls.slice(3, 6).map(({ width, height, options }) => [
+        width, height, options.showHeader, options.cardTopRatio
+      ]),
+      Array.from({ length: 3 }, () => [1920, 1080, true, 0.35])
+    );
+    const fullHtml = createSportsStoryScreenHtml(full, null, fullImages);
+    assert.match(fullHtml, /width:1920px;height:1080px/);
 
     const reel = { ...selected, format: 'reel-9x16' };
     const reelImages = await renderSportsStoryAthletePages(reel);
     assert.equal(reelImages.length, 2);
     assert.deepEqual(
-      calls.slice(3).map(({ width, height, options }) => [
+      calls.slice(6).map(({ width, height, options }) => [
         width, height, options.showHeader, options.cardTopRatio, options.name, options.erfolge.length
       ]),
       [
-        [1080, 1920, false, 0.25, profile.name, 3],
-        [1080, 1920, false, 0.25, profile.name, 2]
+        [1080, 1920, false, 0.33, profile.name, 3],
+        [1080, 1920, false, 0.33, profile.name, 2]
       ]
     );
     const standalone = await createSportsStoryScreenOutputHtml(reel);
+    assert.equal(standalone, createSportsStoryScreenHtml(reel, null, reelImages));
     assert.match(standalone, /data:image\/png;base64,UE5H/);
     assert.doesNotMatch(standalone, /class="brand"|class="story-label"|class="broadcast-wipe"/);
     assert.doesNotMatch(standalone, /<script\s+src=/i);
