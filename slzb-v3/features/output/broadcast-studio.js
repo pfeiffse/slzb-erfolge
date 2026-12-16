@@ -872,6 +872,27 @@ function broadcastErgebnisHatInhalt(
   );
 }
 
+function broadcastErgebnisseNachIdFiltern(
+  results,
+  resultId
+) {
+  const rows =
+    Array.isArray(results)
+      ? results
+      : [];
+
+  if (!resultId) {
+    return rows;
+  }
+
+  const selectedId =
+    String(resultId);
+
+  return rows.filter(result =>
+    String(result?.id || '') === selectedId
+  );
+}
+
 
 function broadcastErgebnisLabel(
   result
@@ -1889,7 +1910,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     broadcastResultMediaCanonicalId,
     broadcastResultMediaDateiZulaessig,
-    broadcastResultMediaPersistOne
+    broadcastResultMediaPersistOne,
+    broadcastErgebnisseNachIdFiltern
   };
 }
 
@@ -2325,8 +2347,9 @@ function broadcastAktuelleErgebnisseOeffnen(
           : 'Fuer diese Veranstaltung sind noch keine aktuellen Ergebnisse vorhanden.';
 
   const results =
-    (
-      competition.results || []
+    broadcastErgebnisseNachIdFiltern(
+      competition.results || [],
+      APP.resultId
     )
       .filter(
         broadcastErgebnisHatInhalt
@@ -2381,7 +2404,9 @@ function broadcastAktuelleErgebnisseOeffnen(
 
   if (!results.length) {
     toast(
-      emptyMessage,
+      APP.resultId
+        ? 'Das ausgewählte Ergebnis gehört nicht zur Veranstaltung oder ist nicht für diese Ausgabe verfügbar.'
+        : emptyMessage,
       'info'
     );
     return;
@@ -4315,7 +4340,14 @@ async function renderBroadcastStudio() {
         </div>
 
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          ${APP.returnToCompetitionWorkspace ? `
+          ${APP.resultReturnContext?.kind === 'result' ? `
+            <button
+              type="button"
+              class="btn btn-ghost"
+              onclick="competitionResultZurueck('${esc(APP.resultReturnContext.competitionId || '')}','${esc(APP.resultReturnContext.resultId || '')}')">
+              ← Zurück zum Ergebnis
+            </button>
+          ` : APP.returnToCompetitionWorkspace ? `
             <button
               type="button"
               class="btn btn-ghost"
