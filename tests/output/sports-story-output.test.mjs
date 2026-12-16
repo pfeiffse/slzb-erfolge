@@ -685,6 +685,8 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
   const branded = createSportsStoryScreenHtml(model, 'data:image/png;base64,UE5H');
   assert.match(branded, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
   assert.match(branded, /class="wipe-fallback">SLZB<\/span>/);
+  assert.match(branded, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
+  assert.doesNotMatch(branded, /\.wipe-logo\{[^}]*filter:/);
   assert.doesNotMatch(html, /class="wipe-logo"/);
   assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
 });

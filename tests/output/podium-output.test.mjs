@@ -880,6 +880,8 @@ test('screen output uses view-model values, contains the five-stage order and ho
   assert.match(html, /src="data:image\/png;base64,UE5H"/);
   assert.match(html, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
   assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
+  assert.match(html, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
+  assert.doesNotMatch(html, /\.wipe-logo\{[^}]*filter:/);
   assert.doesNotMatch(html, /\.stripe|class="stripe"/);
   assert.match(html, /linear-gradient\(135deg,#003366,#15171b 64%,#24151a\)/);
   assert.ok(

@@ -847,7 +847,7 @@ async function podiumLogoDataUrl() {
 
 function podiumBroadcastWipeStyles(prefix) {
   return `.broadcast-wipe{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#03152d,#003366);border-right:12px solid #e2001a;transform:translateX(-100%)}
-.broadcast-wipe .wipe-logo{display:none;width:32%;height:42%;object-fit:contain;filter:brightness(0) invert(1)}
+.broadcast-wipe .wipe-logo{display:none;width:32%;height:42%;object-fit:contain;transform:skewX(14deg)}
 .broadcast-wipe .wipe-fallback{color:#fff;font-size:clamp(36px,8vw,140px);font-weight:900;letter-spacing:.08em}
 .motion-enabled .broadcast-wipe.cover{animation:${prefix}Cover .45s cubic-bezier(.65,0,.8,.2) forwards}
 .motion-enabled .broadcast-wipe.hold{transform:translateX(0)}

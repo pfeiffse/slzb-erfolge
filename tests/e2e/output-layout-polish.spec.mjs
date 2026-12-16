@@ -275,7 +275,14 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await expect(page.locator(".story-sheet .story-result").last()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("a3-landscape-multi-page.png") });
 
-  const checkTransitionSequence = async (html, phases, animationPrefix, viewport, screenshotName) => {
+  const checkTransitionSequence = async (
+    html,
+    phases,
+    animationPrefix,
+    viewport,
+    screenshotName,
+    logoWipeScreenshotName
+  ) => {
     const transitionPage = await page.context().newPage();
     await transitionPage.setViewportSize(viewport);
     const pageErrors = [];
@@ -345,6 +352,9 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
           logoWidth: logoBounds.width / screen.width,
           logoVisible: getComputedStyle(logo).display !== "none",
           filter: getComputedStyle(logo).filter,
+          logoCounterSkew: Math.abs(
+            new DOMMatrix(getComputedStyle(logo).transform).c - Math.tan(14 * Math.PI / 180)
+          ) < 0.001,
           fallbackHidden: wipe.querySelector(".wipe-fallback").hidden
         };
       });
@@ -353,8 +363,12 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       expect(held.logoCentered).toBe(true);
       expect(held.logoWidth).toBeGreaterThan(0.25);
       expect(held.logoVisible).toBe(true);
-      expect(held.filter).toContain("invert(1)");
+      expect(held.filter).toBe("none");
+      expect(held.logoCounterSkew).toBe(true);
       expect(held.fallbackHidden).toBe(true);
+      if (logoWipeScreenshotName) {
+        await transitionPage.screenshot({ path: testInfo.outputPath(logoWipeScreenshotName) });
+      }
 
       await transitionPage.waitForFunction(() =>
         document.querySelector(".broadcast-wipe")?.classList.contains("reveal")
@@ -433,7 +447,8 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       format === "reel-9x16"
         ? { width: 1080, height: 1920 }
         : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 },
-      `story-${format}.png`
+      `story-${format}.png`,
+      `story-logo-wipe-${format}.png`
     );
   }
 
@@ -488,7 +503,8 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       format === "reel-9x16"
         ? { width: 1080, height: 1920 }
         : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 },
-      `podium-${format}.png`
+      `podium-${format}.png`,
+      `podium-logo-wipe-${format}.png`
     );
   }
 
