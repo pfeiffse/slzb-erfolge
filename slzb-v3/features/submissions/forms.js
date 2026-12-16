@@ -7,6 +7,9 @@
 // ============================================================
 // ── Neue Meldung ─────────────────────────────────────────────
 function renderNeueMeldung() {
+  if (!Auth.canDo('erfassen')) {
+    return `<div class="page"><div class="alert alert-warning">Du bist nicht berechtigt, Meldungen zu erstellen.</div></div>`;
+  }
   if (!APP.selectedMeldungsart) return renderMeldungsartAuswahl();
   const forms = {
     'Einzelerfolg':         renderEinzelerfolgForm,
@@ -20,24 +23,108 @@ function renderNeueMeldung() {
   return (forms[APP.selectedMeldungsart]||renderMeldungsartAuswahl)();
 }
 
-function competitionMessageContextPrefill() {
-  const hidden =
-    document.getElementById('f-wettbewerb-id');
-  if (hidden && APP.competitionId) {
-    hidden.value = APP.competitionId;
+function competitionMessageEventOptions() {
+  const competitions = [...(window._competitionsVerwaltung || [])];
+  const selectedId = String(
+    APP.resultPrefill?.competition_id ||
+    APP.competitionId ||
+    ''
+  );
+  if (
+    selectedId &&
+    !competitions.some(item => String(item.id) === selectedId)
+  ) {
+    competitions.unshift({
+      id: selectedId,
+      name: APP.resultPrefill?.competition_name || 'Ausgewählte Veranstaltung'
+    });
   }
+  return competitions;
+}
 
-  const competition =
-    (window._competitionsVerwaltung || [])
-      .find(c =>
-        String(c.id) === String(APP.competitionId)
-      );
+function competitionMessageEventOptionLabel(item, options) {
+  const name = item.name || item.id;
+  const duplicateName = options.some(other =>
+    String(other.id) !== String(item.id) &&
+    String(other.name || '').trim().toLocaleLowerCase() ===
+      String(item.name || '').trim().toLocaleLowerCase()
+  );
+  return duplicateName ? `${name} · ${item.id}` : name;
+}
 
+function competitionMessageEventField() {
+  const selectedId = String(
+    APP.resultPrefill?.competition_id ||
+    APP.competitionId ||
+    ''
+  );
+  const competitions = competitionMessageEventOptions();
+  const options = competitions
+    .map(item => `
+      <option value="${esc(item.id)}" data-name="${esc(item.name || '')}" ${String(item.id) === selectedId ? 'selected' : ''}>
+        ${esc(competitionMessageEventOptionLabel(item, competitions))}
+      </option>
+    `)
+    .join('');
+  const disabled = APP.resultId ? ' disabled' : '';
+  return `<div class="form-group">
+    <label>Veranstaltung</label>
+    <select id="f-wettbewerb-id" onchange="competitionMessageVeranstaltungWechsel(this.value)"${disabled}>
+      <option value="">Keine vorhandene Veranstaltung zuordnen</option>
+      ${options}
+    </select>
+    <input type="text" id="f-wettbewerb-text"
+      placeholder="Freitext nur wenn keine vorhandene Veranstaltung passt"
+      autocomplete="off" ${selectedId ? 'hidden' : ''}>
+  </div>`;
+}
+
+function competitionMessageVeranstaltungWechsel(competitionId) {
+  const textInput = document.getElementById('f-wettbewerb-text');
+  if (!textInput) return;
+  if (competitionId) textInput.value = '';
+  textInput.hidden = Boolean(competitionId);
+}
+
+function competitionMessageSelectVeranstaltung(competitionId) {
+  const select = document.getElementById('f-wettbewerb-id');
+  if (!select) return;
+  const selectedId = String(competitionId || '');
+  const options = competitionMessageEventOptions();
+  select.innerHTML = `
+    <option value="">Keine vorhandene Veranstaltung zuordnen</option>
+    ${options.map(item => `
+      <option value="${esc(item.id)}" data-name="${esc(item.name || '')}">${esc(competitionMessageEventOptionLabel(item, options))}</option>
+    `).join('')}
+  `;
+  select.value = selectedId;
+  if (selectedId && !select.value) {
+    select.add(new Option('Ausgewählte Veranstaltung', selectedId));
+    select.value = selectedId;
+  }
+  competitionMessageVeranstaltungWechsel(select.value);
+}
+
+function competitionMessageNavigationParams() {
+  return {
+    ...(APP.competitionId ? { competitionId: APP.competitionId } : {}),
+    ...(APP.returnToCompetitionWorkspace
+      ? { returnToCompetitionWorkspace: true }
+      : {}),
+    ...(APP.resultId ? { resultId: APP.resultId } : {}),
+    ...(APP.resultPrefill ? { resultPrefill: APP.resultPrefill } : {}),
+    ...(APP.resultReturnContext
+      ? { resultReturnContext: APP.resultReturnContext }
+      : {}),
+    ...(APP.messageReturnContext
+      ? { messageReturnContext: APP.messageReturnContext }
+      : {})
+  };
+}
+
+function competitionMessageContextPrefill() {
+  if (!document.getElementById('f-wettbewerb-id')) return;
   const apply = c => {
-    const nameInput = document.getElementById('f-wettbewerb-text');
-    if (nameInput && c?.name && !nameInput.value) {
-      nameInput.value = c.name;
-    }
     if (c?.sport_id) {
       const sport = (window._competitionSports || [])
         .find(s => String(s.id) === String(c.sport_id));
@@ -48,17 +135,29 @@ function competitionMessageContextPrefill() {
     }
   };
 
+  const selectedId = String(
+    APP.resultPrefill?.competition_id ||
+    APP.competitionId ||
+    ''
+  );
+  competitionMessageSelectVeranstaltung(selectedId);
+  let competition =
+    (window._competitionsVerwaltung || [])
+      .find(c => String(c.id) === selectedId);
+
   if (competition) {
     apply(competition);
-  } else if (
-    APP.competitionId &&
+  }
+
+  if (
+    (selectedId || !(window._competitionsVerwaltung || []).length) &&
     typeof ladeCompetitionVerwaltung === 'function'
   ) {
     ladeCompetitionVerwaltung().then(() => {
-      apply(
-        (window._competitionsVerwaltung || [])
-          .find(c => String(c.id) === String(APP.competitionId))
-      );
+      competitionMessageSelectVeranstaltung(selectedId);
+      competition = (window._competitionsVerwaltung || [])
+        .find(c => String(c.id) === selectedId);
+      apply(competition);
     }).catch(error => {
       console.error(
         '[Meldung] Veranstaltungskontext konnte nicht geladen werden:',
@@ -130,7 +229,10 @@ function competitionMessageResultPrefill(result, competition = null) {
       : ''
   );
   setSuggestedValue('f-wettbewerb-id', result.competition_id);
-  setSuggestedValue('f-wettbewerb-text', eventName);
+  competitionMessageSelectVeranstaltung(result.competition_id);
+  if (!result.competition_id) {
+    setSuggestedValue('f-wettbewerb-text', eventName);
+  }
   setSuggestedValue('f-datum', result.event_date);
   setSuggestedValue('f-disziplin', result.discipline);
   setSuggestedValue('f-platzierung', result.placement);
@@ -174,8 +276,8 @@ function competitionMessageAbbrechen() {
   const context =
     APP.resultReturnContext;
 
+  APP.selectedMeldungsart = null;
   if (context?.kind === 'result') {
-    APP.selectedMeldungsart = null;
     navigateTo('dashboard', {
       competitionId: context.competitionId || null,
       resultReturnContext: { ...context }
@@ -183,8 +285,63 @@ function competitionMessageAbbrechen() {
     return;
   }
 
+  if (APP.messageReturnContext?.kind === 'overview') {
+    const returnContext = APP.messageReturnContext;
+    navigateTo('meine-meldungen', {
+      ...(returnContext.competitionId
+        ? { competitionId: returnContext.competitionId }
+        : {}),
+      ...(returnContext.returnToCompetitionWorkspace
+        ? { returnToCompetitionWorkspace: true }
+        : {})
+    });
+    return;
+  }
+
+  if (APP.returnToCompetitionWorkspace) {
+    competitionWorkspaceReturn();
+    return;
+  }
+
+  navigateTo('neue-meldung', competitionMessageNavigationParams());
+}
+
+function competitionMessageNachSpeichern() {
   APP.selectedMeldungsart = null;
-  navigateTo('neue-meldung');
+  if (
+    APP.resultReturnContext?.kind === 'result' ||
+    APP.messageReturnContext?.kind === 'overview'
+  ) {
+    competitionMessageAbbrechen();
+    return;
+  }
+  if (APP.returnToCompetitionWorkspace) {
+    competitionWorkspaceReturn();
+    return;
+  }
+  navigateTo('meine-meldungen');
+}
+
+function competitionMessageAusUebersicht() {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Meldungen zu erstellen.', 'warning');
+    return;
+  }
+  APP.selectedMeldungsart = null;
+  const returnContext = {
+    kind: 'overview',
+    competitionId: APP.competitionId || null,
+    returnToCompetitionWorkspace: Boolean(APP.returnToCompetitionWorkspace)
+  };
+  navigateTo('neue-meldung', {
+    ...(returnContext.competitionId
+      ? { competitionId: returnContext.competitionId }
+      : {}),
+    ...(returnContext.returnToCompetitionWorkspace
+      ? { returnToCompetitionWorkspace: true }
+      : {}),
+    messageReturnContext: returnContext
+  });
 }
 
 
@@ -214,7 +371,7 @@ function zeigeSportmeldungsartAuswahl() {
           {art:'Mehrtitel-Athlet', icon:'&#127941;', desc:'Ein Athlet, mehrere Titel'},
           {art:'Veranstaltungs-Bilanz', icon:'&#127963;', desc:'Gesamtergebnis einer Veranstaltung'},
           {art:'Minimalmeldung',   icon:'&#9889;',   desc:'Schnellmeldung, Details folgen später'},
-        ].map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung');this.closest('.modal-overlay').remove()">
+        ].map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung',competitionMessageNavigationParams());this.closest('.modal-overlay').remove()">
           ${m.empfohlen?'<div style=\"position:absolute;top:6px;right:6px;background:#E2001A;color:#fff;font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:8px\">&#9733; Häufig</div>':''}
           <div class="meldungsart-icon">${m.icon}</div>
           <div class="meldungsart-title">${m.art}</div>
@@ -267,12 +424,12 @@ function zeigeMeldungsartAuswahl() {
         <p style="font-size:.75rem;font-weight:700;color:var(--slzb-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Spezielle Meldungsarten</p>
         <div style="display:flex;flex-direction:column;gap:8px">
           <button class="btn btn-outline" style="justify-content:flex-start;gap:12px;padding:12px 16px"
-            onclick="APP.selectedMeldungsart='Fertiger Artikel';navigateTo('neue-meldung');this.closest('.modal-overlay').remove()">
+            onclick="APP.selectedMeldungsart='Fertiger Artikel';navigateTo('neue-meldung',competitionMessageNavigationParams());this.closest('.modal-overlay').remove()">
             <span style="font-size:1.2rem">&#128240;</span>
             <div style="text-align:left"><div style="font-weight:700">Fertiger Artikel</div><div style="font-size:.75rem;color:var(--slzb-text-muted)">Text hochladen, KI extrahiert Daten</div></div>
           </button>
           <button class="btn btn-outline" style="justify-content:flex-start;gap:12px;padding:12px 16px"
-            onclick="APP.selectedMeldungsart='Minimalmeldung';navigateTo('neue-meldung');this.closest('.modal-overlay').remove()">
+            onclick="APP.selectedMeldungsart='Minimalmeldung';navigateTo('neue-meldung',competitionMessageNavigationParams());this.closest('.modal-overlay').remove()">
             <span style="font-size:1.2rem">&#9889;</span>
             <div style="text-align:left"><div style="font-weight:700">Minimalmeldung</div><div style="font-size:.75rem;color:var(--slzb-text-muted)">Schnellmeldung, Details folgen später</div></div>
           </button>
@@ -307,13 +464,15 @@ function renderMeldungsartAuswahl() {
         <h1>Neue Meldung</h1>
         ${APP.competitionId ? `<p class="text-muted">${competition?.name ? `<strong>Veranstaltung: ${esc(competition.name)}</strong><br>` : ''}Veranstaltungskontext wird für diese Meldung erhalten.</p>` : ''}
       </div>
-      ${APP.returnToCompetitionWorkspace ? `
-        <button class="btn btn-ghost btn-sm" onclick="competitionWorkspaceReturn()">← Zurück zur Veranstaltung</button>
-      ` : ''}
+      ${APP.messageReturnContext?.kind === 'overview'
+        ? '<button class="btn btn-ghost btn-sm" onclick="competitionMessageAbbrechen()">← Zurück zu Meldungen</button>'
+        : APP.returnToCompetitionWorkspace
+          ? '<button class="btn btn-ghost btn-sm" onclick="competitionMessageAbbrechen()">← Zurück zur Veranstaltung</button>'
+          : ''}
     </div>
     <h2 style="margin:0 0 12px;font-size:.85rem;color:#888;font-weight:700;letter-spacing:2px;text-transform:uppercase">Sportliche Erfolge</h2>
     <div class="meldungsart-grid">
-      ${sportArten.map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung',${APP.competitionId ? `{competitionId:'${esc(APP.competitionId)}',returnToCompetitionWorkspace:${Boolean(APP.returnToCompetitionWorkspace)}}` : '{}'})">
+      ${sportArten.map(m=>`<div class="meldungsart-card" onclick="APP.selectedMeldungsart='${m.art}';navigateTo('neue-meldung',competitionMessageNavigationParams())">
         <div class="meldungsart-icon">${m.icon}</div>
         <div class="meldungsart-title">${m.art}</div>
         <div class="meldungsart-desc">${m.desc}</div>
@@ -336,7 +495,7 @@ function renderMeldungsartAuswahl() {
 
 function formularKopf(titel, icon) {
   return `<div class="page-header flex items-center gap-3">
-    <button class="btn btn-ghost btn-sm" onclick="${APP.resultReturnContext?.kind === 'result' ? "competitionMessageAbbrechen()" : APP.returnToCompetitionWorkspace ? "competitionWorkspaceReturn()" : "APP.selectedMeldungsart=null;navigateTo('neue-meldung')"}">${APP.resultReturnContext?.kind === 'result' ? '← Zurück zum Ergebnis' : APP.returnToCompetitionWorkspace ? '← Zurück zur Veranstaltung' : '← Zurück'}</button>
+    <button class="btn btn-ghost btn-sm" onclick="competitionMessageAbbrechen()">${APP.resultReturnContext?.kind === 'result' ? '← Zurück zum Ergebnis' : APP.messageReturnContext?.kind === 'overview' ? '← Zurück zu Meldungen' : APP.returnToCompetitionWorkspace ? '← Zurück zur Veranstaltung' : '← Zurück'}</button>
     <div><h1>${icon} ${titel}</h1></div>
   </div>`;
 }
@@ -366,7 +525,6 @@ function bilderBlockKompakt() {
 
 function kerndatenFelder(extra='') {
   return `<div id="form-errors"></div>
-  <input type="hidden" id="f-wettbewerb-id" value="${esc(APP.competitionId || '')}">
 
   <!-- Pflichtfelder -->
   <div class="form-group">
@@ -384,8 +542,7 @@ function kerndatenFelder(extra='') {
   <div class="form-row cols-2">
     <div class="form-group"><label>Platzierung</label>
       <input type="number" id="f-platzierung" min="1" placeholder="1" oninput="syncPlatzMedaille(this.value)"></div>
-    <div class="form-group"><label>Wettbewerb / Veranstaltung</label>
-      <input type="text" id="f-wettbewerb-text" placeholder="z.B. Deutsche Meisterschaften 2026" autocomplete="off"></div>
+    ${competitionMessageEventField()}
   </div>
 
   <!-- Weitere Details ausklappbar -->

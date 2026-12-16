@@ -112,6 +112,11 @@ async function uploadBilderAusFormular(erfolgId) {
 }
 
 async function speichereErfolg(status, meldungsart) {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Meldungen zu erstellen.', 'warning');
+    return;
+  }
+
   const daten = leseDatenAusFormular(meldungsart);
   const athletText = document.getElementById('f-schueler-text')?.value?.trim()||'';
 
@@ -189,7 +194,7 @@ async function speichereErfolg(status, meldungsart) {
     if (athletText && status === 'Eingereicht') {
       erstelleProfilAusMeldungWennNoetig(athletText, daten.sportartText, result.id).catch(()=>{});
     }
-    navigateTo('erfolg-detail',{currentErfolgId:result.id});
+    competitionMessageNachSpeichern();
   } catch(e) {
     toast('Fehler: '+e.message,'danger');
     if(btn){btn.disabled=false;btn.textContent='📤 Einreichen';}
@@ -197,6 +202,11 @@ async function speichereErfolg(status, meldungsart) {
 }
 
 async function speichereTeamerfolg(status) {
+  if (!Auth.canDo('erfassen')) {
+    toast('Du bist nicht berechtigt, Meldungen zu erstellen.', 'warning');
+    return;
+  }
+
   const daten = leseDatenAusFormular('Teamerfolg');
   const teamText = document.getElementById('f-team-text')?.value?.trim()||'';
   const fehler = validiereFormular(daten,'Teamerfolg');
@@ -219,7 +229,7 @@ async function speichereTeamerfolg(status) {
     await uploadBilderAusFormular(result.id);
     APP._teamBeteiligte=[]; APP.selectedMeldungsart=null;
     toast(`Teamerfolg ${result.nr} ${status==='Entwurf'?'gespeichert':'eingereicht'}!`,'success');
-    navigateTo('meine-meldungen');
+    competitionMessageNachSpeichern();
   } catch(e) {
     toast('Fehler: '+e.message,'danger');
     if(btn){btn.disabled=false;btn.textContent='📤 Einreichen';}

@@ -11,6 +11,8 @@ const workspaceSource = fs.readFileSync(
 function loadWorkspace() {
   const sandbox = {
     console: { warn() {} },
+    Auth: { canDo: () => true },
+    APP: {},
     esc(value) {
       return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;",
@@ -98,6 +100,10 @@ test("canonical workspace dashboard renders with all direct helpers defined", ()
   assert.match(html, /Kommunikation/);
   assert.match(html, /Wettkampf/);
   assert.match(html, /Medien &amp; Meldungen/);
+  assert.match(html, /Meldung erstellen/);
+  assert.match(html, /Sammelmeldung erstellen/);
+  assert.match(html, /Vorhandene Meldungen anzeigen/);
+  assert.match(html, /competitionWorkspaceOpen\('message-create','event-1'\)/);
   assert.match(html, /competitionWorkspaceOpen\('message-new','event-1'\)/);
   for (const [area, label] of [
     ["participants", "Teilnehmende verwalten"],
@@ -214,7 +220,9 @@ test("all active workspace areas route without ReferenceError", async () => {
     ["starts", "starts"],
     ["result-new", "ergebnis-erfassen"],
     ["result-import", "result-import"],
+    ["message-create", "neue-meldung"],
     ["message-new", "neue-meldung"],
+    ["messages", "meine-meldungen"],
     ["outputs", "broadcast"],
     ["output-team", "broadcast"],
     ["output-starts", "broadcast"],
@@ -225,6 +233,8 @@ test("all active workspace areas route without ReferenceError", async () => {
   for (const [area, expected] of cases) {
     const events = [];
     const workspace = loadWorkspace();
+    workspace.Auth = { canDo: () => true };
+    workspace.APP = {};
     workspace._competitionsVerwaltung = [{ id: "event-1" }];
     workspace.document = {
       querySelectorAll() {
@@ -254,6 +264,9 @@ test("all active workspace areas route without ReferenceError", async () => {
         "output-results": "results"
       }[area];
       assert.equal(context.broadcastAction, expectedAction);
+      if (area === "message-new") {
+        assert.equal(workspace.APP.selectedMeldungsart, "Sammelmeldung");
+      }
     };
 
     await workspace.competitionWorkspaceOpen(area, "event-1");

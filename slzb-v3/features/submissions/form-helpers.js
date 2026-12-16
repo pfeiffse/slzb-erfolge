@@ -157,10 +157,13 @@ function bildDateiGewaehlt(input, id) {
 
 function leseDatenAusFormular(meldungsart) {
   const sportartText=document.getElementById('f-sportart-text')?.value?.trim()||'';
-  const wettbewerbText=document.getElementById('f-wettbewerb-text')?.value?.trim()||'';
-  const competitionId=document.getElementById('f-wettbewerb-id')?.value?.trim()||null;
+  const competitionSelect=document.getElementById('f-wettbewerb-id');
+  const competitionId=competitionSelect?.value?.trim()||null;
+  const wettbewerbText=competitionId
+    ? competitionSelect.selectedOptions?.[0]?.dataset?.name||
+      competitionSelect.selectedOptions?.[0]?.textContent?.trim()||''
+    : document.getElementById('f-wettbewerb-text')?.value?.trim()||'';
   const sp=SLZB_DB.sportarten.find(s=>s.name.toLowerCase()===sportartText.toLowerCase());
-  const wb=SLZB_DB.wettbewerbe.find(w=>w.name.toLowerCase()===wettbewerbText.toLowerCase());
   return {
     titel:           document.getElementById('f-titel')?.value?.trim()||'',
     sportartId:      sp?.id||null, sportartText,

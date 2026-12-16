@@ -9,15 +9,24 @@ async function renderMeineMeldungen() {
   const r = Auth.rolle();
   const filter = r==='admin' ? {} : { melderId: Auth.id() };
   const meldungen = await ladeErfolge();
-  const gefiltert = r==='admin' ? meldungen : meldungen.filter(e=>e.melderId===Auth.id());
+  const eigeneMeldungen = r==='admin' ? meldungen : meldungen.filter(e=>e.melderId===Auth.id());
+  const gefiltert = APP.competitionId
+    ? meldungen.filter(e => String(e.wettbewerbId || '') === String(APP.competitionId))
+    : eigeneMeldungen;
+  const competition = (window._competitionsVerwaltung || [])
+    .find(item => String(item.id) === String(APP.competitionId));
   const istTrainer = ['trainer','mitarbeiter','schueler'].includes(r);
   const linkHinweis = gefiltert.find(e => e.ergebnisVerknuepfungenStatus !== 'verfuegbar')?.ergebnisVerknuepfungenHinweis;
   return `<div class="page">
     <div class="page-header">
-      <h1>📋 Meine Meldungen</h1>
-      <p>${gefiltert.length} Meldung(en)
+      <h1>📋 ${APP.competitionId ? 'Meldungen der Veranstaltung' : 'Meine Meldungen'}</h1>
+      <p>${competition ? `Veranstaltung: ${esc(competition.name)} · ` : ''}${gefiltert.length} Meldung(en)
         ${istTrainer ? ' · <span style="font-size:.8rem;color:var(--slzb-text-muted)">Klicke auf eine Meldung für Details</span>' : ''}
       </p>
+      <div style="display:flex;gap:8px;align-items:center">
+        ${APP.returnToCompetitionWorkspace ? '<button class="btn btn-ghost btn-sm" onclick="competitionWorkspaceReturn()">← Zurück zur Veranstaltung</button>' : ''}
+        ${Auth.canDo('erfassen') ? '<button class="btn btn-primary btn-sm" onclick="competitionMessageAusUebersicht()">Meldung erstellen</button>' : ''}
+      </div>
     </div>
     ${linkHinweis ? `<div class="alert alert-warning mb-3"><span class="alert-icon">⚠️</span><span>${esc(linkHinweis)} Die Meldungen selbst wurden geladen.</span></div>` : ''}
     ${istTrainer && gefiltert.filter(e=>e.status==='Rückfrage an Melder').length > 0 ? `

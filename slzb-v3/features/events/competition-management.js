@@ -1167,7 +1167,7 @@ async function competitionResultDetailsOpen(
         ` : ''}
         ${Auth.canDo('erfassen') ? `
           <button type="button" class="btn btn-outline" onclick="competitionResultMeldungErstellen('${esc(effectiveCompetitionId)}','${esc(stableResultId)}')">
-            Aus Ergebnis Meldung erstellen
+            Meldung erstellen
           </button>
         ` : ''}
         ${typeof broadcastResultMediaOeffnenFuerResult === 'function' ? `

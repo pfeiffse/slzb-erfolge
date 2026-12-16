@@ -550,6 +550,7 @@ function navigateTo(page, params={}) {
     'resultId',
     'resultPrefill',
     'resultReturnContext',
+    'messageReturnContext',
     'athleteProfileId',
     'participantProfileIds',
     'startId',
@@ -668,6 +669,14 @@ function navigateTo(page, params={}) {
       main.innerHTML = result || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
       if (sequence === navigationSequence && APP.currentPage === page) {
         navigateToPostRender(page, competitionId, broadcastAction, sequence);
+      }
+      if (
+        sequence === navigationSequence &&
+        APP.currentPage === page &&
+        page === 'neue-meldung' &&
+        typeof competitionMessageContextPrefill === 'function'
+      ) {
+        competitionMessageContextPrefill();
       }
       if (
         sequence === navigationSequence &&

@@ -2786,12 +2786,28 @@ function competitionWorkspaceDashboardHtml(
             </div>
             <div class="card-body">
               <div>${q.achievements.total} Meldungen verknüpft</div>
-              <button
-                type="button"
-                class="btn btn-primary btn-sm"
-                onclick="competitionWorkspaceOpen('message-new','${esc(competition.id)}')">
-                Sammelmeldung erstellen
-              </button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                ${Auth.canDo('erfassen') ? `
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    onclick="competitionWorkspaceOpen('message-create','${esc(competition.id)}')">
+                    Meldung erstellen
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    onclick="competitionWorkspaceOpen('message-new','${esc(competition.id)}')">
+                    Sammelmeldung erstellen
+                  </button>
+                ` : ''}
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  onclick="competitionWorkspaceOpen('messages','${esc(competition.id)}')">
+                  Vorhandene Meldungen anzeigen
+                </button>
+              </div>
             </div>
           </div>
 
@@ -3541,6 +3557,43 @@ async function competitionWorkspaceOpen(
       }
     );
 
+    return;
+  }
+
+  if (
+    area === 'message-create' ||
+    area === 'message-new'
+  ) {
+    if (!Auth.canDo('erfassen')) {
+      toast('Du bist nicht berechtigt, Meldungen zu erstellen.', 'warning');
+      return;
+    }
+
+    competitionWorkspaceCloseOverlay();
+    APP.selectedMeldungsart =
+      area === 'message-new'
+        ? 'Sammelmeldung'
+        : null;
+
+    navigateTo(
+      'neue-meldung',
+      {
+        competitionId: id,
+        returnToCompetitionWorkspace: true
+      }
+    );
+    return;
+  }
+
+  if (area === 'messages') {
+    competitionWorkspaceCloseOverlay();
+    navigateTo(
+      'meine-meldungen',
+      {
+        competitionId: id,
+        returnToCompetitionWorkspace: true
+      }
+    );
     return;
   }
 

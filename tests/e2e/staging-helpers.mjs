@@ -158,7 +158,9 @@ export async function openWorkspaceArea(page, area, gates) {
     participants: "Teilnehmende verwalten",
     starts: "Starts verwalten",
     "result-new": "Ergebnis erfassen",
-    "message-new": "Meldung erstellen",
+    "message-create": "Meldung erstellen",
+    "message-new": "Sammelmeldung erstellen",
+    messages: "Vorhandene Meldungen anzeigen",
     outputs: "Ausgaben öffnen"
   };
   if (!actionButtons[area]) throw new Error(`Unknown workspace area: ${area}`);

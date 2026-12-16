@@ -46,10 +46,7 @@ function renderMinimalmeldungForm() {
           </summary>
           <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
             <div class="form-row cols-2">
-              <div class="form-group">
-                <label>Wettbewerb</label>
-                <input type="text" id="f-wettbewerb-text" placeholder="z.B. Berliner Landesmeisterschaften" autocomplete="off">
-              </div>
+              ${competitionMessageEventField()}
               <div class="form-group">
                 <label>Ort</label>
                 <input type="text" id="f-ort" placeholder="z.B. Berlin">
@@ -76,7 +73,7 @@ function renderMinimalmeldungForm() {
 
     <div class="card">
       <div class="card-footer">
-        <button class="btn btn-ghost" onclick="APP.selectedMeldungsart=null;navigateTo('neue-meldung')">Abbrechen</button>
+        <button class="btn btn-ghost" onclick="competitionMessageAbbrechen()">Abbrechen</button>
         <button class="btn btn-warning" onclick="speichereErfolg('Unvollständig','Minimalmeldung')">⚡ Schnell einreichen</button>
       </div>
     </div>
@@ -103,7 +100,7 @@ function renderArtikelForm() {
     ${bilderBlock()}
     <div class="card">
       <div class="card-footer">
-        <button class="btn btn-ghost" onclick="APP.selectedMeldungsart=null;navigateTo('neue-meldung')">Abbrechen</button>
+        <button class="btn btn-ghost" onclick="competitionMessageAbbrechen()">Abbrechen</button>
         <button class="btn btn-primary" onclick="speichereArtikel()">📤 Einreichen</button>
       </div>
     </div>

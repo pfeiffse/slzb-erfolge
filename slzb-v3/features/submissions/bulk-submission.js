@@ -809,6 +809,13 @@ async function sammelmeldungSpeichern() {
     APP._erfolgeCache = null;
     APP.selectedMeldungsart = null;
     toast('Sammelmeldung mit allen ausgewählten Ergebnissen gespeichert.', 'success');
+    if (
+      APP.returnToCompetitionWorkspace ||
+      APP.messageReturnContext?.kind === 'overview'
+    ) {
+      competitionMessageNachSpeichern();
+      return;
+    }
     navigateTo('erfolg-detail', {
       currentErfolgId: saved.id,
       competitionId: competition.id,

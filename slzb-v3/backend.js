@@ -611,12 +611,35 @@ const DB = {
   },
 
   async erstelleErfolg(daten, beteiligte = []) {
+    if (!Auth.canDo('erfassen')) {
+      throw new Error('Du bist nicht berechtigt, Meldungen zu erstellen.');
+    }
+
     // Backend-Validierung (einheitlich mit Frontend)
     if (!daten.titel?.trim()) throw new Error('Titel ist Pflichtfeld');
     if (!daten.sportartText && !daten.sportartId) throw new Error('Sportart ist Pflichtfeld');
     if (!daten.datum) throw new Error('Datum ist Pflichtfeld');
     if (daten.platzierung !== null && daten.platzierung !== undefined && daten.platzierung < 1)
       throw new Error('Platzierung muss mindestens 1 sein');
+
+    const resultId = APP.resultPrefill?.id &&
+      String(APP.resultPrefill.id) === String(APP.resultId)
+      ? String(APP.resultId)
+      : '';
+    if (resultId) {
+      const { error: linkSchemaError } = await Backend.client
+        .from('achievement_result_links')
+        .select('achievement_id')
+        .limit(0);
+      if (linkSchemaError) {
+        const detail = ['42P01', 'PGRST205'].includes(linkSchemaError.code)
+          ? 'Die optionale Datenbankmigration für Ergebnisreferenzen ist nicht installiert.'
+          : linkSchemaError.message;
+        throw new Error(
+          `Ergebnisreferenz nicht verfügbar; die Meldung wurde nicht gespeichert: ${detail}`
+        );
+      }
+    }
 
     const nr = await this.naechsteErfolgNr();
     const row = await this.unmapErfolg({ ...daten, erfolgNr: nr });
@@ -641,25 +664,21 @@ const DB = {
       if (betError) console.warn('Beteiligungen speichern:', betError.message);
     }
 
-      const resultId = APP.resultPrefill?.id &&
-        String(APP.resultPrefill.id) === String(APP.resultId)
-        ? String(APP.resultId)
-        : '';
-      if (resultId) {
-        const { error: linkError } = await Backend.client
-          .from('achievement_result_links')
-          .insert([{
-            achievement_id: data.id,
-            result_id: resultId,
-            sort_order: 0,
-            grouping_mode: 'discipline'
-          }]);
-        if (linkError) {
-          throw new Error(
-            `Die Meldung wurde gespeichert, aber die Ergebnisverknüpfung konnte nicht gespeichert werden: ${linkError.message}`
-          );
-        }
+    if (resultId) {
+      const { error: linkError } = await Backend.client
+        .from('achievement_result_links')
+        .insert([{
+          achievement_id: data.id,
+          result_id: resultId,
+          sort_order: 0,
+          grouping_mode: 'discipline'
+        }]);
+      if (linkError) {
+        throw new Error(
+          `Die Meldung wurde gespeichert, aber die Ergebnisverknüpfung konnte nicht gespeichert werden: ${linkError.message}`
+        );
       }
+    }
 
     // Protokolleintrag
     await this.protokolliere(data.id, '', daten.status || 'Entwurf', 'Meldung erstellt');
