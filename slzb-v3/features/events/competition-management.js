@@ -48,6 +48,16 @@ function competitionSportName(sportId) {
 
 
 async function ladeCompetitionVerwaltung() {
+  const mediaSchema = typeof competitionResultMediaSchemaPruefen === 'function'
+    ? await competitionResultMediaSchemaPruefen(Backend.client)
+    : { available: false };
+  const mediaFields =
+    'id,result_id,storage_bucket,storage_path,' +
+    'media_type,caption,alt_text,sort_order,' +
+    'created_at' +
+    (mediaSchema.available
+      ? ',creator,source,copyright_holder,crop_settings'
+      : '');
   const [
     competitionsResult,
     sportsResult,
@@ -104,11 +114,7 @@ async function ladeCompetitionVerwaltung() {
 
     Backend.client
       .from('competition_result_media')
-      .select(
-        'id,result_id,storage_bucket,storage_path,' +
-        'media_type,caption,alt_text,sort_order,' +
-        'created_at'
-      )
+      .select(mediaFields)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true }),
 

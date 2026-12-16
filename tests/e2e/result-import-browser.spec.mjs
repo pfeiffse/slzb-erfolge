@@ -188,6 +188,9 @@ test("photo action appears only after a saved result returns a canonical result 
 test("profile gallery follows only stable profile/result links and deduplicates storage references", async ({ page }) => {
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({
+    path: path.join(root, "slzb-v3/features/media/result-media-schema.js")
+  });
+  await page.addScriptTag({
     path: path.join(root, "slzb-v3/features/athletes/profiles.js")
   });
   const gallery = await page.evaluate(async () => {
@@ -212,7 +215,7 @@ test("profile gallery follows only stable profile/result links and deduplicates 
       competitions: { name: "Synthetic Relay Meet" }
     };
     const media = [
-      { id: "media-one", result_id: resultOne, storage_bucket: "achievement-media", storage_path: "synthetic/one.webp", media_type: "image", caption: "Individual action" },
+      { id: "media-one", result_id: resultOne, storage_bucket: "achievement-media", storage_path: "synthetic/one.webp", media_type: "image", caption: "Individual action", alt_text: "Laufbahn", creator: "Synthetic Photographer", source: "Synthetic Archive", copyright_holder: "Synthetic Rights Holder" },
       { id: "media-one-duplicate", result_id: resultOne, storage_bucket: "achievement-media", storage_path: "synthetic/one.webp", media_type: "image", caption: "Duplicate reference" },
       { id: "media-team", result_id: resultTwo, storage_bucket: "achievement-media", storage_path: "synthetic/team.webp", media_type: "image", caption: "Relay action" }
     ];
@@ -225,6 +228,7 @@ test("profile gallery follows only stable profile/result links and deduplicates 
       },
       in(column, value) { this.filters.push({ column, value }); return this; },
       order() { return this; },
+      limit() { return Promise.resolve({ error: null }); },
       then(resolve, reject) {
         let data = [];
         const byColumn = column => this.filters.find(filter => filter.column === column);
@@ -288,7 +292,10 @@ test("profile gallery follows only stable profile/result links and deduplicates 
   expect((gallery.html.match(/<img /g) || []).length).toBe(2);
   expect(gallery.html).toContain("Synthetic Meet");
   expect(gallery.html).toContain("Team-/Staffelfoto");
-  expect(gallery.html).toContain("Fotograf/Urheber: nicht im Ergebnismedien-Schema erfasst");
+  expect(gallery.html).toContain("Fotograf/Urheber: Synthetic Photographer");
+  expect(gallery.html).toContain("Bildquelle: Synthetic Archive");
+  expect(gallery.html).toContain("Copyright-Inhaber: Synthetic Rights Holder");
+  expect(gallery.html).toContain("Alternativtext: Laufbahn");
 });
 
 test("valid selected rows can be previewed while another row is invalid", async ({ page }) => {

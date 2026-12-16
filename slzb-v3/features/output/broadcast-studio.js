@@ -1006,6 +1006,16 @@ function broadcastResultMediaAktualisieren(
 async function broadcastResultMediaNeuLaden(
   resultId
 ) {
+  const mediaSchema = typeof competitionResultMediaSchemaPruefen === 'function'
+    ? await competitionResultMediaSchemaPruefen(Backend.client)
+    : { available: false };
+  const mediaFields =
+    'id,result_id,storage_bucket,' +
+    'storage_path,media_type,caption,' +
+    'alt_text,sort_order,created_at' +
+    (mediaSchema.available
+      ? ',creator,source,copyright_holder,crop_settings'
+      : '');
   const {
     data,
     error
@@ -1015,9 +1025,7 @@ async function broadcastResultMediaNeuLaden(
         'competition_result_media'
       )
       .select(
-        'id,result_id,storage_bucket,' +
-        'storage_path,media_type,caption,' +
-        'alt_text,sort_order,created_at'
+        mediaFields
       )
       .eq(
         'result_id',
@@ -1257,6 +1265,33 @@ function broadcastResultMediaOeffnen() {
 
         <div class="form-row cols-2" style="margin-bottom:12px">
           <label class="text-sm">
+            Fotograf / Urheber
+            <input
+              id="broadcast-result-media-upload-creator"
+              type="text"
+              style="display:block;width:100%;margin-top:5px"
+              placeholder="Name des Fotografen oder Urhebers">
+          </label>
+          <label class="text-sm">
+            Bildquelle
+            <input
+              id="broadcast-result-media-upload-source"
+              type="text"
+              style="display:block;width:100%;margin-top:5px"
+              placeholder="Agentur, Archiv oder Einsender">
+          </label>
+        </div>
+
+        <div class="form-row cols-2" style="margin-bottom:12px">
+          <label class="text-sm">
+            Copyright-Inhaber (optional)
+            <input
+              id="broadcast-result-media-upload-copyright"
+              type="text"
+              style="display:block;width:100%;margin-top:5px"
+              placeholder="Rechteinhaber">
+          </label>
+          <label class="text-sm">
             Bildunterschrift (optional)
             <textarea
               id="broadcast-result-media-upload-caption"
@@ -1264,6 +1299,9 @@ function broadcastResultMediaOeffnen() {
               style="display:block;width:100%;margin-top:5px"
               placeholder="Kurze Bildunterschrift"></textarea>
           </label>
+        </div>
+
+        <div class="form-row cols-2" style="margin-bottom:12px">
           <label class="text-sm">
             Alternativtext
             <input
@@ -1282,10 +1320,8 @@ function broadcastResultMediaOeffnen() {
           Hochladen
         </button>
 
-        <div class="alert alert-warning" style="margin-bottom:12px">
-          Fotograf/Urheber und Bildquelle können mit dem vorhandenen
-          Ergebnismedien-Schema nicht dauerhaft erfasst werden.
-          Dieses Foto erhält durch den Upload keine Ausgabefreigabe.
+        <div id="broadcast-result-media-schema-status" class="alert alert-info" style="margin-bottom:12px">
+          Datenbankschema wird geprüft ...
         </div>
 
         <div
@@ -1319,7 +1355,25 @@ function broadcastResultMediaOeffnen() {
     overlay
   );
 
+  broadcastResultMediaMetadatenSchemaAnzeigen();
   broadcastResultMediaRendern();
+}
+
+async function broadcastResultMediaMetadatenSchemaAnzeigen() {
+  const schema = typeof competitionResultMediaSchemaPruefen === 'function'
+    ? await competitionResultMediaSchemaPruefen(Backend.client)
+    : { available: false, error: 'Die Schema-Prüfung ist nicht verfügbar.' };
+  const status = document.getElementById('broadcast-result-media-schema-status');
+  const creator = document.getElementById('broadcast-result-media-upload-creator');
+  const source = document.getElementById('broadcast-result-media-upload-source');
+  if (creator) creator.required = Boolean(schema.available);
+  if (source) source.required = Boolean(schema.available);
+  if (!status) return schema.available;
+  status.className = `alert ${schema.available ? 'alert-info' : 'alert-warning'}`;
+  status.textContent = schema.available
+    ? 'Urheber und Bildquelle sind bei neuen Uploads erforderlich. Das Foto erhält dadurch keine Ausgabefreigabe.'
+    : `Die Medienmigration ist noch nicht verfügbar (${schema.error || 'Schema nicht bestätigt'}). Uploads bleiben nutzbar, aber Urheber- und Quelldaten werden nicht gespeichert. Bitte Migration anwenden und Seite neu laden. Dieses Foto erhält keine Ausgabefreigabe.`;
+  return schema.available;
 }
 
 function broadcastResultMediaStatus(
@@ -1443,6 +1497,40 @@ async function broadcastResultMediaRendern() {
               </div>
 
               <div style="padding:12px">
+                ${!String(item.creator || '').trim() || !String(item.source || '').trim()
+                  ? '<div class="alert alert-warning" style="margin-bottom:8px">Bildrechte unvollständig: Fotograf/Urheber und Bildquelle ergänzen.</div>'
+                  : ''
+                }
+                <label class="text-xs text-muted" for="result-media-creator-${esc(item.id)}">
+                  Fotograf / Urheber
+                </label>
+                <input
+                  id="result-media-creator-${esc(item.id)}"
+                  type="text"
+                  value="${esc(item.creator || '')}"
+                  placeholder="Nicht hinterlegt"
+                  style="width:100%;margin-top:5px">
+
+                <label class="text-xs text-muted" for="result-media-source-${esc(item.id)}" style="display:block;margin-top:8px">
+                  Bildquelle
+                </label>
+                <input
+                  id="result-media-source-${esc(item.id)}"
+                  type="text"
+                  value="${esc(item.source || '')}"
+                  placeholder="Nicht hinterlegt"
+                  style="width:100%;margin-top:5px">
+
+                <label class="text-xs text-muted" for="result-media-copyright-${esc(item.id)}" style="display:block;margin-top:8px">
+                  Copyright-Inhaber (optional)
+                </label>
+                <input
+                  id="result-media-copyright-${esc(item.id)}"
+                  type="text"
+                  value="${esc(item.copyright_holder || '')}"
+                  placeholder="Nicht hinterlegt"
+                  style="width:100%;margin-top:5px">
+
                 <label
                   class="text-xs text-muted"
                   for="result-media-caption-${esc(item.id)}">
@@ -1610,6 +1698,17 @@ async function broadcastResultMediaHochladen(
     document.getElementById('broadcast-result-media-upload-caption')?.value?.trim() || null;
   const altText =
     document.getElementById('broadcast-result-media-upload-alt')?.value?.trim() || null;
+  const schemaAvailable = await broadcastResultMediaMetadatenSchemaAnzeigen();
+  const creator =
+    document.getElementById('broadcast-result-media-upload-creator')?.value?.trim() || '';
+  const source =
+    document.getElementById('broadcast-result-media-upload-source')?.value?.trim() || '';
+  const copyrightHolder =
+    document.getElementById('broadcast-result-media-upload-copyright')?.value?.trim() || null;
+  if (schemaAvailable && (!creator || !source)) {
+    broadcastResultMediaStatus('Fotograf/Urheber und Bildquelle sind für neue Uploads erforderlich.', 'warning');
+    return;
+  }
 
   broadcastResultMediaStatus(
     'Bilder werden hochgeladen ...',
@@ -1640,7 +1739,8 @@ async function broadcastResultMediaHochladen(
           existing.length + index,
           index,
           caption,
-          altText
+          altText,
+          schemaAvailable ? { creator, source, copyrightHolder } : null
         );
         uploaded++;
 
@@ -1675,9 +1775,11 @@ async function broadcastResultMediaHochladen(
 
     } else {
       broadcastResultMediaStatus(
-        uploaded +
-        ' Bild(er) erfolgreich hochgeladen.',
-        'success'
+        uploaded + ' Bild(er) erfolgreich hochgeladen.' +
+          (schemaAvailable
+            ? ''
+            : ' Urheber- und Quelldaten wurden wegen der fehlenden Migration nicht gespeichert.'),
+        schemaAvailable ? 'success' : 'warning'
       );
     }
 
@@ -1701,10 +1803,14 @@ async function broadcastResultMediaPersistOne(
   sortOrder,
   index = 0,
   caption = null,
-  altText = null
+  altText = null,
+  rights = null
 ) {
   if (!broadcastResultMediaCanonicalId(resultId)) {
     throw new Error('Für den Foto-Upload wird eine gespeicherte Ergebnis-ID benötigt.');
+  }
+  if (rights && (!String(rights.creator || '').trim() || !String(rights.source || '').trim())) {
+    throw new Error('Fotograf/Urheber und Bildquelle sind für neue Uploads erforderlich.');
   }
 
   const storagePath =
@@ -1731,18 +1837,24 @@ async function broadcastResultMediaPersistOne(
   }
 
   const storedPath = uploadData?.path || storagePath;
+  const metadata = {
+    result_id: resultId,
+    storage_bucket: 'achievement-media',
+    storage_path: storedPath,
+    media_type: 'image',
+    caption: caption || null,
+    alt_text: altText || null,
+    sort_order: sortOrder,
+    created_by: Auth.id()
+  };
+  if (rights) {
+    metadata.creator = String(rights.creator).trim();
+    metadata.source = String(rights.source).trim();
+    metadata.copyright_holder = String(rights.copyrightHolder || '').trim() || null;
+  }
   const { error: insertError } = await Backend.client
     .from('competition_result_media')
-    .insert([{
-      result_id: resultId,
-      storage_bucket: 'achievement-media',
-      storage_path: storedPath,
-      media_type: 'image',
-      caption: caption || null,
-      alt_text: altText || null,
-      sort_order: sortOrder,
-      created_by: Auth.id()
-    }]);
+    .insert([metadata]);
 
   if (insertError) {
     let cleanupError = null;
@@ -1926,6 +2038,24 @@ async function broadcastResultMediaTextSpeichern(
     )?.value.trim() || null;
 
   try {
+    const schema = typeof competitionResultMediaSchemaPruefen === 'function'
+      ? await competitionResultMediaSchemaPruefen(Backend.client)
+      : { available: false };
+    const update = {
+      caption,
+      alt_text: altText
+    };
+    if (schema.available) {
+      update.creator = document.getElementById(
+        'result-media-creator-' + mediaId
+      )?.value?.trim() || null;
+      update.source = document.getElementById(
+        'result-media-source-' + mediaId
+      )?.value?.trim() || null;
+      update.copyright_holder = document.getElementById(
+        'result-media-copyright-' + mediaId
+      )?.value?.trim() || null;
+    }
     const {
       error
     } =
@@ -1933,11 +2063,7 @@ async function broadcastResultMediaTextSpeichern(
         .from(
           'competition_result_media'
         )
-        .update({
-          caption,
-          alt_text:
-            altText
-        })
+        .update(update)
         .eq(
           'id',
           mediaId
@@ -1958,9 +2084,12 @@ async function broadcastResultMediaTextSpeichern(
       );
     }
 
+    await broadcastResultMediaRendern();
     broadcastResultMediaStatus(
-      'Bildtexte wurden gespeichert.',
-      'success'
+      schema.available
+        ? 'Bildtexte und Bildrechte wurden gespeichert.'
+        : 'Bildtexte wurden gespeichert. Bildrechte-Metadaten sind wegen der fehlenden Migration nicht verfügbar.',
+      schema.available ? 'success' : 'warning'
     );
 
   } catch (error) {

@@ -1383,6 +1383,7 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
       resultId,
       mediaId: String(selected.id),
       mediaType: 'image',
+      cropSettings: selected.crop_settings || null,
       position: null,
       url
     };
@@ -1543,22 +1544,37 @@ function openPodiumOutput(competitionId) {
   let currentViewModel = null;
   let screenHtml = '';
   const cropState = new Map();
-  const cropKey = result => {
+  const cropKey = (result, format = formatSelect.value) => {
     const media = result.selectedMedia || {};
-    return `${result.id}|${media.source || ''}|${media.mediaId || media.profileId || media.url || ''}`;
+    return `${result.id}|${media.source || ''}|${media.mediaId || media.profileId || media.url || ''}|${format}`;
   };
   const restoreCrops = viewModel => {
     for (const result of viewModel.results) {
-      result.crop = outputBildCropNormalisieren(cropState.get(cropKey(result)));
+      const saved = typeof outputBildCropFormatLaden === 'function'
+        ? outputBildCropFormatLaden(
+          result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings,
+          viewModel.format
+        )
+        : null;
+      result.crop = outputBildCropNormalisieren(
+        cropState.has(cropKey(result, viewModel.format))
+          ? cropState.get(cropKey(result, viewModel.format))
+          : saved
+      );
     }
   };
   const renderCropControls = async () => {
     if (typeof outputBildCropControls !== 'function' || !currentViewModel) return;
-    await outputBildCropControls(cropArea, currentViewModel.results, (result, crop, options = {}) => {
+    await outputBildCropControls(cropArea, currentViewModel.results, currentViewModel.format, (result, crop, options = {}) => {
       if (options.mediaChanged) {
-        result.crop = outputBildCropNormalisieren();
+        result.crop = outputBildCropNormalisieren(
+          outputBildCropFormatLaden(
+            result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings,
+            currentViewModel.format
+          )
+        );
       }
-      cropState.set(cropKey(result), result.crop);
+      cropState.set(cropKey(result, currentViewModel.format), result.crop);
       renderCurrentPreview();
     });
   };

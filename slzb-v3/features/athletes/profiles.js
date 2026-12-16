@@ -382,6 +382,12 @@ async function ladeZentraleProfilMedien(profilId) {
     return { results: [], participants: [], media: [] };
   }
 
+  const mediaSchema = typeof competitionResultMediaSchemaPruefen === 'function'
+    ? await competitionResultMediaSchemaPruefen(Backend.client)
+    : { available: false };
+  const mediaFields =
+    'id,result_id,storage_bucket,storage_path,media_type,caption,alt_text,created_at' +
+    (mediaSchema.available ? ',creator,source,copyright_holder' : '');
   const [resultsQuery, participantsQuery, mediaQuery] = await Promise.all([
     Backend.client
       .from('competition_results')
@@ -393,7 +399,7 @@ async function ladeZentraleProfilMedien(profilId) {
       .in('result_id', resultIds),
     Backend.client
       .from('competition_result_media')
-      .select('id,result_id,storage_bucket,storage_path,media_type,caption,alt_text,created_at')
+      .select(mediaFields)
       .in('result_id', resultIds)
       .eq('media_type', 'image')
       .order('sort_order', { ascending: true })
@@ -495,7 +501,12 @@ async function ladeUndZeigeProfilMedien(profilId, containerId) {
         <div class="text-xs text-muted">${esc(eventName)} · ${esc(date)}</div>
         <div class="text-xs text-muted">${esc(discipline)}</div>
         <div class="text-xs text-muted">${esc(item.caption || 'Keine Bildunterschrift')}</div>
-        <div class="text-xs text-muted">Fotograf/Urheber: nicht im Ergebnismedien-Schema erfasst</div>
+        <div class="text-xs text-muted">Alternativtext: ${esc(item.alt_text || 'Nicht hinterlegt')}</div>
+        <div class="text-xs text-muted">Fotograf/Urheber: ${esc(item.creator || 'Nicht hinterlegt')}</div>
+        <div class="text-xs text-muted">Bildquelle: ${esc(item.source || 'Nicht hinterlegt')}</div>
+        ${item.copyright_holder
+          ? `<div class="text-xs text-muted">Copyright-Inhaber: ${esc(item.copyright_holder)}</div>`
+          : ''}
         <div class="text-xs text-muted">Ausgabefreigabe: nicht im Ergebnismedien-Schema erfasst</div>
       </article>`;
     }).join('');

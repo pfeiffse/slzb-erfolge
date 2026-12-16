@@ -6,6 +6,11 @@ const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
 require('./../../slzb-v3/features/events/competition-result-view-model.js');
 const {
+  OUTPUT_BILD_CROP_FORMATS,
+  outputBildCropEinstellungenNormalisieren,
+  outputBildCropFormatLaden,
+  outputBildCropFormatSpeichern,
+  outputBildCropMedienIdGueltig,
   outputBildCropGeometrie,
   outputBildCropNormalisieren
 } = require('../../slzb-v3/features/media/image-crop.js');
@@ -173,6 +178,64 @@ test('shared crop math clamps zoom and offsets and preserves positioning for HTM
   });
   const print = createPodiumPrintHtml({ ...viewModel, format: 'print-a3-landscape' });
   assert.match(print, /data-crop-x="0\.8" data-crop-y="0\.2" data-crop-zoom="1\.5"/);
+});
+
+test('stored crops validate values and remain isolated by image and output format', () => {
+  assert.deepEqual(OUTPUT_BILD_CROP_FORMATS, [
+    'screen-split',
+    'screen-16x9',
+    'reel-9x16',
+    'feed-4x5',
+    'print-a3-landscape'
+  ]);
+  let settings = { default: { x: 0.5, y: 0.5, zoom: 1 } };
+  for (const [index, format] of OUTPUT_BILD_CROP_FORMATS.entries()) {
+    settings = outputBildCropFormatSpeichern(settings, format, {
+      x: 0.2 + index / 10,
+      y: 0.3,
+      zoom: 1 + index / 10
+    });
+  }
+  assert.deepEqual(outputBildCropFormatLaden(settings, 'reel-9x16'), {
+    x: 0.4,
+    y: 0.3,
+    zoom: 1.2
+  });
+  assert.deepEqual(outputBildCropFormatLaden(settings, 'feed-4x5'), {
+    x: 0.5,
+    y: 0.3,
+    zoom: 1.3
+  });
+  assert.deepEqual(outputBildCropFormatLaden({ ...settings, reel_9_16: { x: 0, y: 0, zoom: 3 } }, 'reel_9_16'), {
+    x: 0.5,
+    y: 0.5,
+    zoom: 1
+  });
+  assert.deepEqual(outputBildCropEinstellungenNormalisieren({
+    social_4_5: { x: 0.4, y: 0.4, zoom: 1 },
+    'screen-16x9': { x: 1.1, y: 0.4, zoom: 1 },
+    'reel-9x16': { x: 0.2, y: 0.3, zoom: Infinity }
+  }), {});
+  assert.throws(
+    () => outputBildCropFormatSpeichern(settings, 'unknown-format', { x: 0.5, y: 0.5, zoom: 1 }),
+    /Ausgabeformat/
+  );
+  assert.throws(
+    () => outputBildCropFormatSpeichern(settings, 'feed-4x5', { x: NaN, y: 0.5, zoom: 1 }),
+    /ungültige Werte/
+  );
+  assert.equal(outputBildCropMedienIdGueltig({
+    source: 'event-result',
+    mediaId: '00000000-0000-4000-8000-000000000001'
+  }), true);
+  assert.equal(outputBildCropMedienIdGueltig({
+    source: 'profile',
+    mediaId: '00000000-0000-4000-8000-000000000001'
+  }), false);
+  assert.equal(outputBildCropMedienIdGueltig({
+    source: 'event-result',
+    mediaId: ''
+  }), false);
 });
 
 test('all output formats share the same canonical podium and declared dimensions', () => {
@@ -415,6 +478,7 @@ test('result-linked media requires explicit channel photo permission and an exac
     storage_bucket: 'achievement-media',
     storage_path: 'event/result-1.jpg',
     media_type: 'image',
+    crop_settings: { 'feed-4x5': { x: 0.7, y: 0.2, zoom: 1.4 } },
     sort_order: 0
   }];
   const vm = createPodiumOutputViewModel(
@@ -466,6 +530,7 @@ test('result-linked media requires explicit channel photo permission and an exac
     );
     assert.equal(approved[row.id].resultId, row.id);
     assert.equal(approved[row.id].mediaId, 'media-1');
+    assert.deepEqual(approved[row.id].cropSettings, row.media[0].crop_settings);
     assert.equal(approved[row.id].url, 'https://media.example/achievement-media/event/result-1.jpg');
 
     const teamRow = result('team-photo-result', 1, 'Relay Member A', {

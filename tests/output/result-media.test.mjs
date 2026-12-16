@@ -85,7 +85,7 @@ test('failed storage upload creates no metadata reference', async () => {
   assert.deepEqual(calls.map(call => call.operation), ['upload']);
 });
 
-test('successful upload stores supported caption and alt text on the result reference', async () => {
+test('successful upload stores rights metadata, caption, and alt text on the result reference', async () => {
   const calls = installBackend();
   await broadcastResultMediaPersistOne(
     resultId,
@@ -93,7 +93,12 @@ test('successful upload stores supported caption and alt text on the result refe
     0,
     0,
     'Synthetic caption',
-    'Athlet auf der Laufbahn'
+    'Athlet auf der Laufbahn',
+    {
+      creator: 'Synthetic Photographer',
+      source: 'Synthetic Archive',
+      copyrightHolder: 'Synthetic Rights Holder'
+    }
   );
   const metadataCall = calls.find(call => call.operation === 'insert');
   assert.deepEqual(metadataCall.rows[0], {
@@ -101,8 +106,46 @@ test('successful upload stores supported caption and alt text on the result refe
     storage_bucket: 'achievement-media',
     storage_path: calls[0].path,
     media_type: 'image',
+    creator: 'Synthetic Photographer',
+    source: 'Synthetic Archive',
+    copyright_holder: 'Synthetic Rights Holder',
     caption: 'Synthetic caption',
     alt_text: 'Athlet auf der Laufbahn',
+    sort_order: 0,
+    created_by: 'synthetic-user'
+  });
+});
+
+test('missing rights details reject a new upload before storage writes', async () => {
+  const calls = installBackend();
+  await assert.rejects(
+    broadcastResultMediaPersistOne(resultId, file, 0, 0, null, null, {
+      creator: 'Photographer',
+      source: ' '
+    }),
+    /Fotograf\/Urheber und Bildquelle/
+  );
+  assert.deepEqual(calls, []);
+});
+
+test('legacy upload persists existing fields without adding unavailable metadata columns', async () => {
+  const calls = installBackend();
+  await broadcastResultMediaPersistOne(
+    resultId,
+    file,
+    0,
+    0,
+    'Legacy caption',
+    'Legacy alt text'
+  );
+  const metadataCall = calls.find(call => call.operation === 'insert');
+  assert.deepEqual(metadataCall.rows[0], {
+    result_id: resultId,
+    storage_bucket: 'achievement-media',
+    storage_path: calls[0].path,
+    media_type: 'image',
+    caption: 'Legacy caption',
+    alt_text: 'Legacy alt text',
     sort_order: 0,
     created_by: 'synthetic-user'
   });

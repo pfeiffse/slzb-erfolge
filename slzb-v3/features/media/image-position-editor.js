@@ -221,8 +221,12 @@ async function outputBildCropAnwenden(element, url, crop = {}) {
   }
 }
 
-async function outputBildCropControls(container, results, onChange) {
+async function outputBildCropControls(container, results, format, onChange) {
   if (!container) return;
+  if (typeof format === 'function') {
+    onChange = format;
+    format = null;
+  }
   container.replaceChildren();
   const photoResults = (results || []).filter(result =>
     result?.mediaChoices?.length || result?.selectedMedia?.url
@@ -272,9 +276,16 @@ async function outputBildCropControls(container, results, onChange) {
         result.selectedMedia = sourceSelect.value === 'auto'
           ? result.mediaChoices[0] || null
           : result.mediaChoices.find(choice => choice.source === sourceSelect.value) || null;
-        result.crop = outputBildCropNormalisieren();
+        result.crop = outputBildCropNormalisieren(
+          typeof outputBildCropFormatLaden === 'function'
+            ? outputBildCropFormatLaden(
+              result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings,
+              format
+            )
+            : null
+        );
         onChange?.(result, result.crop, { mediaChanged: true });
-        outputBildCropControls(container, results, onChange);
+        outputBildCropControls(container, results, format, onChange);
       });
       sourceLabel.append(sourceSelect);
       fieldset.append(sourceLabel);
@@ -285,7 +296,13 @@ async function outputBildCropControls(container, results, onChange) {
       section.append(fieldset);
       continue;
     }
-    const crop = outputBildCropNormalisieren(result.crop);
+    const savedCrop = typeof outputBildCropFormatLaden === 'function'
+      ? outputBildCropFormatLaden(
+        result.selectedMedia.cropSettings || result.selectedMedia.crop_settings,
+        format
+      )
+      : null;
+    const crop = outputBildCropNormalisieren(result.crop || savedCrop);
     result.crop = crop;
     const canvas = document.createElement('canvas');
     canvas.width = 240;
@@ -361,6 +378,79 @@ async function outputBildCropControls(container, results, onChange) {
       presets.append(button);
     }
     fieldset.append(presets);
+    const persistentMedia = typeof outputBildCropMedienIdGueltig === 'function' &&
+      outputBildCropMedienIdGueltig(result.selectedMedia);
+    const canSaveFormat = typeof OUTPUT_BILD_CROP_FORMATS !== 'undefined' &&
+      OUTPUT_BILD_CROP_FORMATS.includes(format);
+    if (persistentMedia && canSaveFormat) {
+      const saveStatus = document.createElement('div');
+      saveStatus.className = 'text-xs text-muted';
+      saveStatus.setAttribute('role', 'status');
+      saveStatus.style.cssText = 'margin-top:8px';
+      const saveButton = document.createElement('button');
+      saveButton.type = 'button';
+      saveButton.className = 'btn btn-primary btn-sm';
+      saveButton.style.cssText = 'margin-top:8px';
+      const formatLabel = {
+        'screen-split': 'Monitor Split 8:9',
+        'screen-16x9': 'Monitor Full 16:9',
+        'reel-9x16': 'Reel / Story 9:16',
+        'feed-4x5': 'Social 4:5',
+        'print-a3-landscape': 'A3 quer'
+      }[format];
+      saveButton.textContent = `Ausschnitt für ${formatLabel} speichern`;
+      saveButton.addEventListener('click', async () => {
+        const selectedMedia = result.selectedMedia;
+        const mediaId = selectedMedia?.mediaId;
+        const cropToSave = { ...result.crop };
+        saveButton.disabled = true;
+        saveStatus.textContent = 'Ausschnitt wird gespeichert ...';
+        try {
+          if (
+            selectedMedia !== result.selectedMedia ||
+            !outputBildCropMedienIdGueltig(selectedMedia)
+          ) throw new Error('Das ausgewählte Foto hat keine sichere Ergebnismedien-ID.');
+          if (typeof competitionResultMediaSchemaPruefen !== 'function') {
+            throw new Error('Die Medienmigration konnte nicht geprüft werden.');
+          }
+          const schema = await competitionResultMediaSchemaPruefen(Backend.client);
+          if (!schema.available) {
+            throw new Error(
+              `Dauerhafte Ausschnitte sind noch nicht verfügbar: ${schema.error || 'Migration fehlt.'}`
+            );
+          }
+          if (selectedMedia !== result.selectedMedia) {
+            throw new Error('Das Foto wurde gewechselt. Bitte den Ausschnitt erneut speichern.');
+          }
+          const cropSettings = outputBildCropFormatSpeichern(
+            selectedMedia.cropSettings || selectedMedia.crop_settings,
+            format,
+            cropToSave
+          );
+          const { error } = await Backend.client
+            .from('competition_result_media')
+            .update({ crop_settings: cropSettings })
+            .eq('id', mediaId);
+          if (error) throw new Error(`Ausschnitt konnte nicht gespeichert werden: ${error.message}`);
+          selectedMedia.cropSettings = cropSettings;
+          selectedMedia.crop_settings = cropSettings;
+          saveStatus.textContent = 'Ausschnitt für dieses Foto und Ausgabeformat gespeichert.';
+        } catch (error) {
+          saveStatus.textContent = error.message || 'Ausschnitt konnte nicht gespeichert werden.';
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+      fieldset.append(saveButton, saveStatus);
+    } else {
+      const saveNote = document.createElement('div');
+      saveNote.className = 'text-xs text-muted';
+      saveNote.style.cssText = 'margin-top:8px';
+      saveNote.textContent = persistentMedia
+        ? 'Für dieses Ausgabeformat ist keine dauerhafte Speicherung vorgesehen.'
+        : 'Ausschnitt bleibt temporär: Das Foto hat keine eindeutige Ergebnismedien-ID.';
+      fieldset.append(saveNote);
+    }
     section.append(fieldset);
   }
   container.append(section);

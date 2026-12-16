@@ -33,20 +33,49 @@ test("full-screen motion respects reduced-motion changes", async ({ page }) => {
 test("crop controls isolate image state, update zoom and position, and reset on image changes", async ({ page }) => {
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/result-media-schema.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-position-editor.js") });
   const state = await page.evaluate(async () => {
     window.ladeBild = async () => ({ width: 200, height: 100 });
     window.drawCover = () => {};
+    const writes = [];
+    window.Backend = {
+      client: {
+        from(table) {
+          return {
+            select() {
+              return { limit: async () => ({ error: null }) };
+            },
+            update(values) {
+              writes.push({ table, values });
+              return { eq: async (_column, id) => ({ error: null, id }) };
+            }
+          };
+        }
+      }
+    };
     const first = {
       id: "result-one",
       participants: [{ name: "Alex" }],
-      selectedMedia: { source: "event-result", url: "data:image/png;base64,ONE" },
+      selectedMedia: {
+        source: "event-result",
+        mediaId: "00000000-0000-4000-8000-000000000001",
+        cropSettings: {
+          "screen-16x9": { x: 0.4, y: 0.2, zoom: 1.2 },
+          "feed-4x5": { x: 0.65, y: 0.4, zoom: 1.4 }
+        },
+        url: "data:image/png;base64,ONE"
+      },
       mediaChoices: [
-        { source: "event-result", url: "data:image/png;base64,ONE" },
+        {
+          source: "event-result",
+          mediaId: "00000000-0000-4000-8000-000000000001",
+          url: "data:image/png;base64,ONE"
+        },
         { source: "profile", profileId: "profile-one", url: "data:image/png;base64,TWO" }
       ],
       mediaSelection: "auto",
-      crop: { x: 0.5, y: 0.5, zoom: 1 }
+      crop: undefined
     };
     const second = {
       id: "result-two",
@@ -57,10 +86,11 @@ test("crop controls isolate image state, update zoom and position, and reset on 
     const changes = [];
     const container = document.createElement("div");
     document.body.append(container);
-    await outputBildCropControls(container, [first, second], (result, crop, options = {}) => {
+    await outputBildCropControls(container, [first, second], "feed-4x5", (result, crop, options = {}) => {
       changes.push({ id: result.id, crop: { ...crop }, mediaChanged: Boolean(options.mediaChanged) });
     });
     const firstFieldset = container.querySelector("fieldset");
+    const loaded = { ...first.crop };
     const [zoom, x, y] = firstFieldset.querySelectorAll('input[type="range"]');
     zoom.value = "150";
     zoom.dispatchEvent(new Event("input", { bubbles: true }));
@@ -70,6 +100,11 @@ test("crop controls isolate image state, update zoom and position, and reset on 
     y.dispatchEvent(new Event("input", { bubbles: true }));
     const adjusted = { ...first.crop };
     const otherBeforeReset = { ...second.crop };
+    const save = [...firstFieldset.querySelectorAll("button")]
+      .find(button => button.textContent.includes("Social 4:5"));
+    save.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const saved = writes[0];
     firstFieldset.querySelector('button').click();
     const reset = { ...first.crop };
     const source = firstFieldset.querySelector("select");
@@ -77,21 +112,31 @@ test("crop controls isolate image state, update zoom and position, and reset on 
     source.dispatchEvent(new Event("change", { bubbles: true }));
     return {
       adjusted,
+      loaded,
       otherBeforeReset,
       reset,
       selectedSource: first.selectedMedia.source,
       switchedCrop: first.crop,
       otherAfterSwitch: second.crop,
-      lastChange: changes.at(-1)
+      lastChange: changes.at(-1),
+      saved
     };
   });
   expect(state.adjusted).toEqual({ x: 0.75, y: 0.35, zoom: 1.5 });
+  expect(state.loaded).toEqual({ x: 0.65, y: 0.4, zoom: 1.4 });
   expect(state.otherBeforeReset).toEqual({ x: 0.25, y: 0.75, zoom: 2 });
   expect(state.reset).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
   expect(state.selectedSource).toBe("profile");
   expect(state.switchedCrop).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
   expect(state.otherAfterSwitch).toEqual({ x: 0.25, y: 0.75, zoom: 2 });
   expect(state.lastChange).toMatchObject({ id: "result-one", mediaChanged: true });
+  expect(state.saved.table).toBe("competition_result_media");
+  expect(state.saved.values).toEqual({
+    crop_settings: {
+      "screen-16x9": { x: 0.4, y: 0.2, zoom: 1.2 },
+      "feed-4x5": { x: 0.75, y: 0.35, zoom: 1.5 }
+    }
+  });
 });
 
 test("broadcast photo choices require exact result links and channel-approved individual profiles", async ({ page }) => {
