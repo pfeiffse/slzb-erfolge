@@ -690,3 +690,142 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   expect(await page.locator("#root .reference-athlete").evaluate(node => node.outerHTML))
     .toBe(fixture.athletePreview);
 });
+
+test("team broadcast displays the original athlete renderer output pixel-identically", async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 1350 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=pixel-reuse-fixture");
+
+  await page.evaluate(async () => {
+    await ladeMontserrat();
+    await ladeLogo();
+    const photoCanvas = document.createElement("canvas");
+    photoCanvas.width = 320;
+    photoCanvas.height = 240;
+    const photoContext = photoCanvas.getContext("2d");
+    const photoGradient = photoContext.createLinearGradient(0, 0, 320, 240);
+    photoGradient.addColorStop(0, "#e2001a");
+    photoGradient.addColorStop(1, "#0b63ce");
+    photoContext.fillStyle = photoGradient;
+    photoContext.fillRect(0, 0, 320, 240);
+    photoContext.fillStyle = "#fff";
+    photoContext.fillRect(35, 40, 90, 150);
+    photoContext.fillStyle = "#003366";
+    photoContext.beginPath();
+    photoContext.arc(235, 120, 55, 0, Math.PI * 2);
+    photoContext.fill();
+    const photo = new Image();
+    photo.src = photoCanvas.toDataURL("image/png");
+    await photo.decode();
+    const options = {
+      name: "Synthetic Athlete",
+      vorname: "Synthetic",
+      nachname: "Athlete",
+      sportart: "Schwimmen",
+      kader: "Landeskader",
+      klasse: "U18",
+      akzent: "blau",
+      bild: photo
+    };
+    window._bildOffset = { x: 0.5, y: 0.5 };
+    window._bildZoom = 1;
+    const original = document.createElement("canvas");
+    original.width = 1080;
+    original.height = 1350;
+    await zeichneAthletQuadrat(
+      original.getContext("2d"),
+      original.width,
+      original.height,
+      options
+    );
+    window.__originalAthletePixels = new Uint8ClampedArray(
+      original.getContext("2d").getImageData(0, 0, 1080, 1350).data
+    );
+    const rendererOutput = await athletAusgabeAlsBild(options);
+    localStorage.setItem("pixel-reuse-fixture", JSON.stringify({
+      version: 1,
+      mode: "team",
+      format: "events",
+      competition: { name: "Synthetic Competition" },
+      athletes: [{
+        id: "profile-1",
+        name: options.name,
+        renderer_output: rendererOutput
+      }],
+      results: []
+    }));
+    loadBroadcastManifestMode();
+    broadcastTeamWiedergabeStoppen();
+    teamSceneIndex = 1;
+    renderTeamScene(teamScenes[teamSceneIndex]);
+    await document.querySelector("#root img").decode();
+  });
+
+  const comparison = await page.locator("#root img").evaluate(image => {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const actual = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const expected = window.__originalAthletePixels;
+    let differingPixels = 0;
+    for (let index = 0; index < actual.length; index += 4) {
+      if (
+        actual[index] !== expected[index] ||
+        actual[index + 1] !== expected[index + 1] ||
+        actual[index + 2] !== expected[index + 2] ||
+        actual[index + 3] !== expected[index + 3]
+      ) {
+        differingPixels += 1;
+      }
+    }
+    const rect = image.getBoundingClientRect();
+    return {
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      displayed: [rect.x, rect.y, rect.width, rect.height],
+      differingPixels,
+      rootChildren: document.querySelector("#root").children.length,
+      wipeActive: document.querySelector("#wipe").classList.contains("go"),
+      broadcastMode: document.body.dataset.broadcastMode
+    };
+  });
+
+  expect(comparison).toEqual({
+    width: 1080,
+    height: 1350,
+    displayed: [0, 0, 1080, 1350],
+    differingPixels: 0,
+    rootChildren: 1,
+    wipeActive: false,
+    broadcastMode: "team"
+  });
+  await expect(page.locator("#root .athlete-content, #root .athlete-kicker")).toHaveCount(0);
+
+  const reducedMotionAnimation = await page.evaluate(() => {
+    teamSceneIndex = 0;
+    renderTeamScene(teamScenes[teamSceneIndex]);
+    return getComputedStyle(document.querySelector("#root .headline")).animationName;
+  });
+  expect(reducedMotionAnimation).toBe("none");
+  await page.evaluate(() => nextTeamScene());
+  await expect(page.locator("#wipe")).not.toHaveClass(/go/);
+
+  const standaloneHtml = await page.evaluate(() =>
+    athletAusgabeStandaloneHtml([
+      teamScenes[1].athlete.renderer_output
+    ])
+  );
+  expect(standaloneHtml).not.toMatch(/https?:\/\//);
+  const standalonePage = await page.context().newPage();
+  await standalonePage.route("**/*", route => route.abort());
+  await standalonePage.emulateMedia({ reducedMotion: "reduce" });
+  await standalonePage.setContent(standaloneHtml);
+  const standaloneOutput = standalonePage.locator("#athlete-output");
+  await expect(standaloneOutput).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect.poll(() => standaloneOutput.evaluate(image =>
+    [image.naturalWidth, image.naturalHeight]
+  )).toEqual([1080, 1350]);
+  await standalonePage.close();
+});

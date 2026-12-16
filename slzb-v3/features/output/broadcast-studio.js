@@ -732,7 +732,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload1&' +
+    'sports-broadcast.html?v=floatingdownload2&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -3060,7 +3060,7 @@ async function broadcastErgebnisAusgabeStarten() {
   );
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload1&' +
+    'sports-broadcast.html?v=floatingdownload2&' +
       new URLSearchParams({
         mode:
           'manifest',
@@ -3263,7 +3263,7 @@ async function broadcastProgrammAusgabeStarten(){
   localStorage.setItem(manifestId,JSON.stringify(manifest));
   console.log('[Broadcast Programm] Manifest:',manifest);
   const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
-  window.open('sports-broadcast.html?v=floatingdownload1&'+params.toString(),'_blank','noopener');
+  window.open('sports-broadcast.html?v=floatingdownload2&'+params.toString(),'_blank','noopener');
 }
 
 function broadcastTeamVorstellenOeffnen() {
@@ -3625,6 +3625,15 @@ function broadcastTeamVorstellenOeffnen() {
 
       <button
         type="button"
+        class="btn btn-outline"
+        onclick="
+          broadcastTeamAusgabeErzeugen(true)
+        ">
+        Standalone herunterladen
+      </button>
+
+      <button
+        type="button"
         class="btn btn-primary"
         onclick="
           broadcastTeamAusgabeErzeugen()
@@ -3683,7 +3692,37 @@ function broadcastTeamVorstellenOeffnen() {
 }
 
 
-async function broadcastTeamAusgabeErzeugen() {
+function broadcastTeamStandaloneHerunterladen(manifest) {
+  const athletes = manifest.athletes || [];
+  if (!athletes.length || athletes.some(athlete => !athlete.renderer_output?.dataUrl)) {
+    throw new Error('Standalone enthält keine vollständigen Originalausgaben.');
+  }
+
+  const count = athletes.length;
+  const reel = manifest.format === 'story';
+  const duration = reel
+    ? count >= 31 ? 1800 : count >= 21 ? 2300 : count >= 13 ? 3000 : count >= 7 ? 4000 : 5000
+    : count >= 31 ? 3500 : count >= 21 ? 4000 : count >= 13 ? 5000 : count >= 7 ? 6000 : 7000;
+  const html = athletAusgabeStandaloneHtml(
+    athletes.map(athlete => athlete.renderer_output),
+    duration
+  );
+  const url = URL.createObjectURL(
+    new Blob([html], { type: 'text/html;charset=utf-8' })
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'slzb-athletenvorstellung-standalone.html';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+    link.remove();
+  }, 1000);
+}
+
+
+async function broadcastTeamAusgabeErzeugen(standalone = false) {
   const competitionId =
     String(
       window._broadcastTeamCompetitionId ||
@@ -4118,6 +4157,12 @@ async function broadcastTeamAusgabeErzeugen() {
         name:
           profile.name,
 
+        vorname:
+          profile.vorname || '',
+
+        nachname:
+          profile.nachname || '',
+
         sportart:
           profile.sportart || '',
 
@@ -4247,10 +4292,75 @@ async function broadcastTeamAusgabeErzeugen() {
         }))
   };
 
-  localStorage.setItem(
-    manifestId,
-    JSON.stringify(manifest)
-  );
+  if (typeof athletAusgabeAlsBild !== 'function') {
+    toast(
+      'Originalrenderer für die Athletenvorstellung nicht verfügbar. Ausgabe abgebrochen.',
+      'danger'
+    );
+    return;
+  }
+
+  try {
+    for (const athlete of manifest.athletes) {
+      const profile = outputParticipants.find(item =>
+        String(item.id) === String(athlete.id)
+      );
+      const imageUrl = profile?.bild_url || '';
+      const bild = imageUrl ? await ladeBild(imageUrl) : null;
+      if (imageUrl && !bild) {
+        throw new Error(
+          `Profilfoto für ${athlete.name || 'Athlet'} konnte nicht geladen werden.`
+        );
+      }
+
+      athlete.renderer_output = await athletAusgabeAlsBild({
+        veranstaltung: competition.name || '',
+        ort: competition.location || '',
+        sportart: profile?.sportart || '',
+        akzent: 'blau',
+        name: profile?.name || '',
+        vorname: profile?.vorname || '',
+        nachname: profile?.nachname || '',
+        kader: profile?.kader || '',
+        klasse: profile?.klasse || '',
+        bild
+      });
+    }
+  } catch (error) {
+    console.error('[Broadcast Team] Originalausgabe fehlgeschlagen:', error);
+    toast(
+      error?.message || 'Originalausgabe konnte nicht erzeugt werden.',
+      'danger'
+    );
+    return;
+  }
+
+  if (standalone) {
+    try {
+      broadcastTeamStandaloneHerunterladen(manifest);
+      document.querySelector('.modal-overlay')?.remove();
+    } catch (error) {
+      toast(
+        error?.message || 'Standalone konnte nicht erstellt werden.',
+        'danger'
+      );
+    }
+    return;
+  }
+
+  try {
+    localStorage.setItem(
+      manifestId,
+      JSON.stringify(manifest)
+    );
+  } catch (error) {
+    console.error('[Broadcast Team] Renderer-Ausgabe konnte nicht zwischengespeichert werden:', error);
+    toast(
+      'Originalausgaben sind für den Browser-Speicher zu groß. Bitte die Standalone-Ausgabe herunterladen.',
+      'danger'
+    );
+    return;
+  }
 
   const params =
     new URLSearchParams({
@@ -4276,7 +4386,7 @@ async function broadcastTeamAusgabeErzeugen() {
   );
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload1&' +
+    'sports-broadcast.html?v=floatingdownload2&' +
       params.toString(),
     '_blank',
     'noopener'

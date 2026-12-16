@@ -285,6 +285,77 @@ async function zeichneAthletQuadrat(ctx, W, H, opts) {
   if (opts.nr && opts.gesamt) zeichneCarouselBadge(ctx, W, H, opts.nr, opts.gesamt);
 }
 
+async function athletAusgabeAlsBild(opts, W = 1080, H = 1350, bildSettings = { x: 0.5, y: 0.5, zoom: 1 }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas-Kontext für Athletenausgabe nicht verfügbar.');
+
+  const previousOffset = window._bildOffset;
+  const previousZoom = window._bildZoom;
+  try {
+    window._bildOffset = { x: bildSettings.x, y: bildSettings.y };
+    window._bildZoom = bildSettings.zoom;
+    await zeichneAthletQuadrat(ctx, W, H, opts);
+    return {
+      width: W,
+      height: H,
+      dataUrl: canvas.toDataURL('image/png')
+    };
+  } finally {
+    if (previousOffset === undefined) delete window._bildOffset;
+    else window._bildOffset = previousOffset;
+    if (previousZoom === undefined) delete window._bildZoom;
+    else window._bildZoom = previousZoom;
+  }
+}
+
+function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000) {
+  if (
+    !Array.isArray(outputs) ||
+    !outputs.length ||
+    outputs.some(output =>
+      output?.width !== 1080 ||
+      output?.height !== 1350 ||
+      !output.dataUrl
+    )
+  ) {
+    throw new Error('Standalone enthält keine gültigen Originalausgaben.');
+  }
+  if (!Number.isFinite(sceneDuration) || sceneDuration <= 0) {
+    throw new Error('Ungültige Szenendauer für die Standalone-Ausgabe.');
+  }
+
+  const images = JSON.stringify(
+    outputs.map(output => output.dataUrl)
+  ).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SLZB Athletenvorstellung</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{display:grid;place-items:center}
+img{display:block;width:auto;height:auto;max-width:100vw;max-height:100vh;object-fit:contain}
+</style>
+</head>
+<body>
+<img id="athlete-output" width="1080" height="1350" alt="">
+<script>
+const images=${images};
+let index=0;
+const output=document.getElementById('athlete-output');
+output.src=images[index];
+if(images.length>1)setInterval(()=>{index=(index+1)%images.length;output.src=images[index]},${sceneDuration});
+</script>
+</body>
+</html>`;
+}
+
 // ── Twitter/X-Banner (1500×500) ──────────────────────────────
 async function zeichneTwitterBanner(ctx, W, H, opts) {
   // opts: { veranstaltung, sportart, athleten[], bild, akzent }
