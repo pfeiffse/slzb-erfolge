@@ -21,6 +21,10 @@ export default defineConfig({
       testMatch: "**/result-import-browser.spec.mjs"
     },
     {
+      name: "achievement-number-browser",
+      testMatch: "**/achievement-number.spec.mjs"
+    },
+    {
       name: "podium-workspace",
       testMatch: ["**/podium-workspace.spec.mjs", "**/output-layout-polish.spec.mjs"]
     },

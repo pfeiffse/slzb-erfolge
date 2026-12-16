@@ -304,10 +304,13 @@ async function dupliziereMeldung(erfolgId) {
         submitted_at:   new Date().toISOString(),
         consent_checked: false,
       }])
-      .select('id')
+      .select('id, achievement_no')
       .single();
 
     if (error) throw new Error(error.message);
+    if (!neu?.achievement_no) {
+      throw new Error('Meldung wurde dupliziert, aber die Datenbank hat keine Meldungsnummer zurückgegeben.');
+    }
 
     // Beteiligte kopieren
     if (original.beteiligte?.length) {
@@ -325,7 +328,7 @@ async function dupliziereMeldung(erfolgId) {
     await DB.protokolliere(neu.id, 'Entwurf', 'Entwurf', `Dupliziert von Meldung ${erfolgId}`);
 
     APP._erfolgeCache = null;
-    toast('✅ Meldung dupliziert – Entwurf geöffnet', 'success');
+    toast(`✅ Meldung ${neu.achievement_no} dupliziert – Entwurf geöffnet`, 'success');
     navigateTo('erfolg-detail', { currentErfolgId: neu.id });
   } catch(err) {
     toast('Fehler beim Duplizieren: ' + err.message, 'danger');

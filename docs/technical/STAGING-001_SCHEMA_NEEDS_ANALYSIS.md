@@ -40,7 +40,16 @@ Abgleich mit der vorhandenen Schema-Baseline
 - `achievements.achievement_no` verwendet als Default `achievement_no_seq`;
   `next_achievement_no()` verwendet `erfolg_seq`. Beide Namen und ihre
   unterschiedlichen Aufrufpfade sind eine bestätigte Produktionsabweichung.
-  Beide Sequenzen bleiben getrennt bestehen und werden nicht vereinheitlicht.
+  Neue Einzel-, Mannschafts- und Duplikatmeldungen über die App überlassen die
+  Nummer jetzt dem Spalten-Default; die Sammelmeldungs-RPC setzt die Spalte
+  ebenfalls nicht und verwendet damit denselben Default. Die RPC
+  `next_achievement_no()` bleibt unverändert, wird von diesen Schreibwegen
+  aber nicht mehr aufgerufen.
+  Die Staging-Replay-Migration enthält denselben `achievement_no`-Default wie
+  die bestätigte Produktionsmetadatenquelle. Ein Live-Abgleich mit dem
+  Staging-Projekt war in dieser Sitzung nicht möglich; die Replay-Definition
+  ist daher kein Nachweis für dessen aktuellen Remote-Zustand. Beide Sequenzen
+  bleiben getrennt bestehen; es gibt keine Migration oder Sequenzänderung.
 
 Es besteht **kein offener struktureller Schema-Blocker** für die sechs Flows.
 Die vorhandene Migrationskette muss im agentischen Implementierungsschritt
@@ -67,11 +76,11 @@ Abweichungen sichtbar, wird vor einer Staging-Anwendung erneut bei
   `student_id = NULL` und dem Namen in `participant_role`. Es gibt keinen
   `students`-Fixture und keine nicht-null `student_id`. Die Tabelle und der
   bestätigte FK bleiben in der Schema-Baseline erhalten.
-- E2E-05 ruft `next_achievement_no()` auf, das `erfolg_seq` verwendet. Der
-  separate Spalten-Default bleibt an `achievement_no_seq` gebunden. Die Tests
-  dürfen den bestehenden Timestamp-Fallback der App bei fehlgeschlagenem RPC
-  nicht als Erfolg werten; RPC-Aufruf/-Antwort und persistierte Meldung samt
-  NULL-Beteiligung müssen überprüft werden.
+- Neue Meldungsnummern werden nach erfolgreichem INSERT aus dem gespeicherten
+  Datensatz übernommen. Tests prüfen, dass bei Einzel- und
+  Mannschaftsmeldungen keine Nummer mitgesendet wird und dass die persistierte
+  Datenbanknummer zurückgegeben wird. Der UNIQUE-Constraint und vorhandene
+  Nummern bleiben unverändert.
 - Es werden ausschließlich synthetische, staging-eigene Daten verwendet:
   keine Produktions-IDs/-Namen/-Inhalte, keine Medien oder Storage-Objekte.
   Medien-/Storage-E2E-Tests und Import-E2E sind nicht Teil des Mindestumfangs.

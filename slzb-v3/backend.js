@@ -262,17 +262,6 @@ function ergebnisVerknuepfungHinweis(status) {
 
 const DB = {
 
-  // Nächste Erfolg-Nummer via PostgreSQL-Sequenz (garantiert eindeutig)
-  async naechsteErfolgNr() {
-    const { data, error } = await Backend.client
-      .rpc('next_achievement_no');
-    if (error || !data) {
-      // Fallback: Timestamp-basierte ID (immer eindeutig)
-      return 'ERF-' + Date.now().toString().slice(-8);
-    }
-    return data;
-  },
-
   // Alle Erfolge laden
   async getErfolge(filter = {}) {
     let q = Backend.client
@@ -641,14 +630,16 @@ const DB = {
       }
     }
 
-    const nr = await this.naechsteErfolgNr();
-    const row = await this.unmapErfolg({ ...daten, erfolgNr: nr });
+    const row = await this.unmapErfolg(daten);
     const { data, error } = await Backend.client
       .from('achievements')
       .insert([row])
       .select()
       .single();
     if (error) throw new Error(error.message);
+    if (!data?.achievement_no) {
+      throw new Error('Meldung wurde gespeichert, aber die Datenbank hat keine Meldungsnummer zurückgegeben.');
+    }
 
     // Beteiligungen speichern (student_id kann NULL sein bei Freitext-Namen)
     if (beteiligte.length > 0) {
@@ -683,7 +674,7 @@ const DB = {
     // Protokolleintrag
     await this.protokolliere(data.id, '', daten.status || 'Entwurf', 'Meldung erstellt');
 
-    return { ok: true, id: data.id, nr };
+    return { ok: true, id: data.id, nr: data.achievement_no };
   },
 
   // Status wechseln
@@ -922,7 +913,6 @@ const DB = {
       : await this.getOderErstelleWettbewerb(wbName, e.datum);
 
     return {
-      achievement_no:  e.erfolgNr,
       report_type:     e.meldungsart,
       title:           e.titel,
       sport_id:        sportId,
@@ -954,7 +944,6 @@ const DB = {
   _unmapErfolg(e) {
     // Wird nur noch intern genutzt – async Version bevorzugen
     return {
-      achievement_no:  e.erfolgNr,
       report_type:     e.meldungsart,
       title:           e.titel,
       sport_id:        e.sportartId || null,

@@ -44,7 +44,6 @@ function createBackendContext({ linkSchemaError = null, linkInsertError = null }
   vm.runInContext(`
     Auth._session = { user: { id: 'user-1' } };
     Auth._profile = { active: true, role: 'trainer' };
-    DB.naechsteErfolgNr = async () => 1;
     DB.unmapErfolg = async data => data;
     DB.protokolliere = async () => {};
     Backend.client = {
@@ -57,7 +56,7 @@ function createBackendContext({ linkSchemaError = null, linkInsertError = null }
               select() {
                 return {
                   single: async () => ({
-                    data: { id: 'achievement-1' },
+                    data: { id: 'achievement-1', achievement_no: 'ERF-00000041' },
                     error: null
                   })
                 };
@@ -190,7 +189,9 @@ test('single report saves the exact canonical result ID through the existing rel
   );
   const linkCall = calls.find(call => call.table === 'achievement_result_links');
   assert.equal(result.ok, true);
+  assert.equal(result.nr, 'ERF-00000041');
   assert.equal(linkCall.rows[0].result_id, 'result-b');
+  assert.equal(linkCall.rows[0].achievement_id, 'achievement-1');
 });
 
 test('single report without a result reference does not write a link row', async () => {
