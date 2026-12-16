@@ -158,12 +158,18 @@ async function zeichneTabellenLayout(canvasId, e) {
       ctx.fillText(`+ ${teilnehmer.length-maxZeilen} weitere Teilnehmer`, TX+10, restY);
     }
   } else {
-    // Kein Teilnehmer: Kurzinfo anzeigen
+    // Gruppenauswahlen bleiben auch ohne Einzelteilnehmerliste sichtbar.
     if (e.kurzinfo || e.ergebnisText) {
       ctx.fillStyle=SLZB_COLORS.gray1; ctx.font='18px Montserrat, Arial, sans-serif';
       ctx.textAlign='left'; ctx.textBaseline='top';
-      const info = e.kurzinfo || e.ergebnisText || '';
-      ctx.fillText(info, TX, y, TW);
+      const info = e.meldungsart === 'Sammelmeldung'
+        ? [e.kurzinfo, e.ergebnisText].filter(Boolean).join('\n')
+        : e.kurzinfo || e.ergebnisText || '';
+      const zeilen = slzbWrapText(ctx, info, TW);
+      const maxZeilen = Math.max(0, Math.floor((H - FOOTER_H - y - 10) / 26));
+      zeilen.slice(0, maxZeilen).forEach((zeile, index) => {
+        ctx.fillText(zeile, TX, y + index * 26, TW);
+      });
     }
   }
 

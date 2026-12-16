@@ -12,8 +12,8 @@ function renderNeueMeldung() {
     'Einzelerfolg':         renderEinzelerfolgForm,
     'Teamerfolg':           renderTeamerfolgForm,
     'Sammelmeldung':        renderSammelmeldungForm,
-    'Mehrtitel-Athlet':     renderMehrtitelAthlетForm,
-    'Veranstaltungs-Bilanz':renderVeranstaltungsBilanzForm,
+    'Mehrtitel-Athlet':     renderSammelmeldungForm,
+    'Veranstaltungs-Bilanz':renderSammelmeldungForm,
     'Fertiger Artikel':     renderArtikelForm,
     'Minimalmeldung':       renderMinimalmeldungForm,
   };

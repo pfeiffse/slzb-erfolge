@@ -593,6 +593,15 @@ function navigateTo(page, params={}) {
         ) {
           competitionMessageContextPrefill();
         }
+        if (
+          sequence === navigationSequence &&
+          APP.currentPage === page &&
+          page === 'neue-meldung' &&
+          APP.selectedMeldungsart &&
+          typeof sammelmeldungFormularInitialisieren === 'function'
+        ) {
+          sammelmeldungFormularInitialisieren();
+        }
 
         if (sequence === navigationSequence && APP.currentPage === page) {
           updateBadges();
@@ -607,6 +616,15 @@ function navigateTo(page, params={}) {
       main.innerHTML = result || `<div class="page"><p>Seite nicht gefunden.</p></div>`;
       if (sequence === navigationSequence && APP.currentPage === page) {
         navigateToPostRender(page, competitionId, broadcastAction, sequence);
+      }
+      if (
+        sequence === navigationSequence &&
+        APP.currentPage === page &&
+        page === 'neue-meldung' &&
+        APP.selectedMeldungsart &&
+        typeof sammelmeldungFormularInitialisieren === 'function'
+      ) {
+        sammelmeldungFormularInitialisieren();
       }
       if (sequence === navigationSequence && APP.currentPage === page) {
         updateBadges();

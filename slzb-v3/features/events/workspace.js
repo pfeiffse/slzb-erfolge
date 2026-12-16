@@ -2790,7 +2790,7 @@ function competitionWorkspaceDashboardHtml(
                 type="button"
                 class="btn btn-primary btn-sm"
                 onclick="competitionWorkspaceOpen('message-new','${esc(competition.id)}')">
-                Meldung erstellen
+                Sammelmeldung erstellen
               </button>
             </div>
           </div>
@@ -3188,12 +3188,14 @@ async function competitionWorkspaceOpenV2(
     case 'message-new':
 
       competitionWorkspaceCloseOverlay();
+      if (typeof APP !== 'undefined') APP.selectedMeldungsart = 'Sammelmeldung';
 
       navigateTo(
         'neue-meldung',
         {
           competitionId:
-            id
+            id,
+          returnToCompetitionWorkspace: true
         }
       );
 
@@ -3515,6 +3517,7 @@ async function competitionWorkspaceOpen(
     area === 'message-new'
   ) {
     competitionWorkspaceCloseOverlay();
+    if (typeof APP !== 'undefined') APP.selectedMeldungsart = 'Sammelmeldung';
 
     navigateTo(
       'neue-meldung',

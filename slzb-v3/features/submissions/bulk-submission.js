@@ -6,102 +6,71 @@
 // Klassische globale Funktionen bleiben erhalten.
 // ============================================================
 function renderSammelmeldungForm() {
-  // Sportart-Optionen für Datalist
-  const sportOptionen = SLZB_DB.sportarten.map(s=>`<option value="${esc(s.name)}">`).join('');
   return `<div class="page">
     ${formularKopf('Sammelmeldung','📊')}
-
-    <!-- Modus-Wähler -->
-    <div class="card mb-3" style="background:rgba(226,0,26,0.06);border-color:rgba(226,0,26,0.2)">
-      <div class="card-body" style="padding:12px">
-        <div style="font-size:.78rem;color:#888;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">Modus wählen</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="modus-einzel" class="btn btn-primary btn-sm" onclick="sammelModusWechsel('einzel')">🏅 Einzelne Meldungen</button>
-          <button id="modus-mehrtitel" class="btn btn-ghost btn-sm" onclick="sammelModusWechsel('mehrtitel')">🏆 Mehrtitel-Athlet</button>
-          <button id="modus-bilanz" class="btn btn-ghost btn-sm" onclick="sammelModusWechsel('bilanz')">🏟️ Veranstaltungs-Bilanz</button>
-        </div>
-        <div id="modus-hinweis" style="font-size:.78rem;color:#888;margin-top:6px">
-          Einzelne Meldungen: Jede Zeile wird als separate Meldung eingereicht.
-        </div>
-      </div>
+    <div class="alert alert-info mb-3">
+      <span class="alert-icon">ℹ️</span>
+      <span>Eine Sammelmeldung ist ein gemeinsamer redaktioneller Vorgang. Sie enthält ausschließlich die ausgewählten, gespeicherten Veranstaltungsergebnisse; Namen werden nicht zur Zuordnung verwendet.</span>
     </div>
-
-    <!-- Tabs -->
-    <div class="tabs mb-3" style="display:flex;gap:8px">
-      <button class="tab-btn active" id="tab-raster" onclick="sammelTabWechsel('raster')">📋 Raster-Eingabe</button>
-      <button class="tab-btn" id="tab-csv" onclick="sammelTabWechsel('csv')">📥 CSV-Import</button>
-    </div>
-
-    <!-- RASTER-TAB -->
-    <div id="sammel-raster-panel">
-      <div class="card mb-3">
-        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
-          <h2>📋 Schnelleingabe</h2>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost btn-sm" onclick="sammelRasterZeileHinzu()">+ Zeile</button>
-            <button class="btn btn-ghost btn-sm" onclick="sammelRasterLeeren()">🗑️ Leeren</button>
+    <div id="sammel-report-errors"></div>
+    <div class="card mb-3">
+      <div class="card-header"><h2>1. Veranstaltung und gemeinsame Angaben</h2></div>
+      <div class="card-body">
+        <div class="form-row cols-2">
+          <div class="form-group">
+            <label for="sammel-competition">Veranstaltung <span class="required">*</span></label>
+            <select id="sammel-competition" onchange="sammelVeranstaltungWechsel(this.value)" style="width:100%">
+              <option value="">Veranstaltungen werden geladen …</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sammel-title">Gemeinsamer Titel <span class="required">*</span></label>
+            <input id="sammel-title" type="text" maxlength="200" placeholder="z. B. Erfolgreicher Wettkampftag in …" style="width:100%" oninput="sammelVorschauAktualisieren()">
           </div>
         </div>
-        <div class="card-body" style="padding:0;overflow-x:auto">
-          <datalist id="sammel-sportarten">${sportOptionen}</datalist>
-          <table id="sammel-tabelle" style="width:100%;border-collapse:collapse;font-size:.85rem">
-            <thead>
-              <tr style="background:rgba(226,0,26,0.12);position:sticky;top:0;z-index:1">
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:180px">Titel <span class="required">*</span></th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:130px">Sportart <span class="required">*</span></th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:120px">Datum <span class="required">*</span></th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:120px">Wettbewerb</th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:80px">Platz</th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:80px">Medaille</th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:120px">Athlet/Team</th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:80px">Ebene</th>
-                <th style="padding:8px 6px;text-align:left;white-space:nowrap;min-width:120px">Kurzinfo</th>
-                <th style="padding:8px 4px;width:36px"></th>
-              </tr>
-            </thead>
-            <tbody id="sammel-tbody"></tbody>
-          </table>
-        </div>
-        <div class="card-footer" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="sammelRasterZeileHinzu()">+ Zeile hinzufügen</button>
-          <span id="sammel-zaehler" class="text-xs text-muted">0 Zeilen</span>
-          <div style="flex:1"></div>
-          <div id="sammel-fehler" style="color:#E2001A;font-size:.8rem"></div>
-          <button class="btn btn-outline btn-sm" onclick="sammelRasterVorschau()">👁️ Vorschau</button>
-          <button class="btn btn-primary" onclick="sammelRasterEinreichen()">📤 Alle einreichen</button>
+        <div class="form-group">
+          <label for="sammel-description">Gemeinsame Beschreibung</label>
+          <textarea id="sammel-description" rows="3" maxlength="4000" style="width:100%" oninput="sammelVorschauAktualisieren()"></textarea>
         </div>
       </div>
-
-      <!-- Bilder für Sammelmeldung -->
-      <div class="card mb-3">
-        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
-          <h2>📷 Bilder <span class="text-muted text-sm">(optional – werden allen eingereichten Meldungen zugeordnet)</span></h2>
-          <button class="btn btn-ghost btn-sm" onclick="addBildRow()">+ Bild hinzufügen</button>
-        </div>
-        <div class="card-body">
-          <div class="alert alert-info"><span class="alert-icon">ℹ️</span>
-            <span>Bilder werden nach dem Einreichen automatisch allen Meldungen dieser Sammlung zugeordnet. Urheber und Quelle sind Pflichtfelder.</span></div>
-          <div id="bilder-liste"></div>
-        </div>
-      </div>
-      <div id="sammel-vorschau"></div>
     </div>
-
-    <!-- CSV-TAB -->
-    <div id="sammel-csv-panel" style="display:none">
-      <div class="card mb-3">
-        <div class="card-header"><h2>📥 CSV-Import</h2></div>
-        <div class="card-body">
-          <div class="alert alert-info"><span class="alert-icon">ℹ️</span>
-            <span>Pflichtfelder: Titel, Sportart, Datum. Unterstützt <strong>Excel (.xlsx)</strong> und CSV. Einfach Vorlage herunterladen, ausfüllen und hochladen.</span></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-            <button class="btn btn-primary btn-sm" onclick="PDF.downloadExcelVorlage()">📥 Excel-Vorlage (.xlsx) herunterladen</button>
-            <button class="btn btn-ghost btn-sm" onclick="sammelCSVInRaster()">📋 In Raster übernehmen</button>
+    <div class="card mb-3">
+      <div class="card-header"><h2>2. Ergebnisse auswählen und sortieren</h2></div>
+      <div class="card-body">
+        <div class="form-row cols-2">
+          <div class="form-group">
+            <label for="sammel-search">Ergebnisse dieser Veranstaltung</label>
+            <input id="sammel-search" type="search" placeholder="Disziplin, Ergebnis oder Person suchen" oninput="sammelErgebnisseAnzeigen()" style="width:100%">
           </div>
-          <div class="form-group mt-3"><label>CSV-Datei hochladen</label>
-            <input type="file" id="import-file" accept=".csv,.xlsx" onchange="importDateiGewaehlt(this)"></div>
-          <div id="import-preview"></div>
+          <div class="form-group">
+            <label for="sammel-grouping">Gruppierung</label>
+            <select id="sammel-grouping" onchange="sammelVorschauAktualisieren()" style="width:100%">
+              <option value="person">Nach Person</option>
+              <option value="discipline">Nach Disziplin</option>
+            </select>
+          </div>
         </div>
+        <div id="sammel-available-results" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><h2>3. Ausgewählte Ergebnisse <span id="sammel-selected-count" class="text-sm text-muted"></span></h2></div>
+      <div class="card-body" id="sammel-selected-results"></div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><h2>Vollständige Vorschau</h2></div>
+      <div class="card-body" id="sammel-report-preview"></div>
+      <div class="card-footer" style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn btn-primary" id="sammel-save" onclick="sammelmeldungSpeichern()">📤 Sammelmeldung einreichen</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Ergebnis-IDs importieren (CSV)</h2></div>
+      <div class="card-body">
+        <p class="text-sm">CSV/XLSX-Import verwendet ausschließlich eine Spalte <code>result_id</code> mit kanonischen Ergebnis-IDs. Freitextnamen werden nicht zugeordnet.</p>
+        <input type="file" id="import-file" accept=".csv,.xlsx" onchange="importDateiGewaehlt(this)">
+        <button class="btn btn-outline btn-sm mt-2" onclick="sammelCSVInAuswahl()">IDs zur Auswahl hinzufügen</button>
+        <div id="import-preview"></div>
       </div>
     </div>
   </div>`;
@@ -508,3 +477,333 @@ async function importDateiGewaehlt(input) {
   }
 }
 // Video-URL Inline-Validierung im Formular
+
+window._sammelAuswahl = [];
+window._sammelVerfuegbareErgebnisse = [];
+
+function sammelergebnisPersonen(result) {
+  return (result?.participants || [])
+    .map(participant => ({
+      id: participant.athlete_profile_id || participant.profile?.id || '',
+      name: participant.profile?.name || '',
+      rolle: participant.participant_role || ''
+    }))
+    .filter(participant => participant.id);
+}
+
+function sammelergebnisHatPersonen(result) {
+  return sammelergebnisPersonen(result).length > 0;
+}
+
+function sammelergebnisLabel(result) {
+  const personen = sammelergebnisPersonen(result)
+    .map(person => person.name || `Profil ${person.id.slice(0, 8)}`)
+    .join(', ');
+  return [
+    result.discipline || result.title || 'Disziplin fehlt',
+    result.placement ? `${result.placement}. Platz` : '',
+    result.result_text || result.short_info || '',
+    personen
+  ].filter(Boolean).join(' · ');
+}
+
+async function sammelmeldungFormularInitialisieren() {
+  const select = document.getElementById('sammel-competition');
+  if (!select) return;
+
+  try {
+    if (!window._competitionsVerwaltung?.length) {
+      await ladeCompetitionVerwaltung();
+    }
+    if (!select.isConnected) return;
+
+    const competitions = window._competitionsVerwaltung || [];
+    select.innerHTML = '<option value="">Veranstaltung auswählen …</option>' +
+      competitions.map(competition =>
+        `<option value="${esc(competition.id)}">${esc(competition.name)}${competition.starts_on ? ` · ${esc(competition.starts_on)}` : ''}</option>`
+      ).join('');
+
+    const editId = window._sammelReportId || null;
+    let existingReport = null;
+    if (editId) {
+      existingReport = await DB.getErfolgById(editId);
+      if (!existingReport || existingReport.meldungsart !== 'Sammelmeldung') {
+        throw new Error('Die Sammelmeldung kann nicht geladen werden.');
+      }
+    }
+
+    const competitionId = existingReport?.wettbewerbId || APP.competitionId || '';
+    if (competitionId) select.value = String(competitionId);
+    if (existingReport) {
+      document.getElementById('sammel-title').value = existingReport.titel || '';
+      document.getElementById('sammel-description').value = existingReport.beschreibungGemeinsam || existingReport.kurzinfo || '';
+      const grouping = existingReport.achievementResults?.[0]?.grouping_mode;
+      if (grouping) document.getElementById('sammel-grouping').value = grouping;
+      window._sammelAuswahl = (existingReport.achievementResults || []).map(result => result.id);
+    } else {
+      window._sammelAuswahl = [...new Set(window._sammelVorbelegteErgebnisIds || [])];
+    }
+    window._sammelVorbelegteErgebnisIds = [];
+    sammelVeranstaltungWechsel(select.value);
+  } catch (error) {
+    const errors = document.getElementById('sammel-report-errors');
+    if (errors) errors.innerHTML = `<div class="alert alert-danger">Sammelmeldung konnte nicht vorbereitet werden: ${esc(error.message)}</div>`;
+  }
+}
+
+function sammelVeranstaltungWechsel(competitionId) {
+  const competition = (window._competitionsVerwaltung || [])
+    .find(item => String(item.id) === String(competitionId));
+  window._sammelVerfuegbareErgebnisse = competition?.results || [];
+
+  const missingIds = window._sammelAuswahl.filter(id =>
+    !window._sammelVerfuegbareErgebnisse.some(result => String(result.id) === String(id))
+  );
+  if (missingIds.length) {
+    window._sammelAuswahl = window._sammelAuswahl.filter(id => !missingIds.includes(id));
+    const errors = document.getElementById('sammel-report-errors');
+    if (errors) errors.innerHTML = `<div class="alert alert-warning">Ein oder mehrere vorab ausgewählte Ergebnisse gehören nicht zu dieser Veranstaltung und wurden aus der Auswahl entfernt.</div>`;
+  }
+  sammelErgebnisseAnzeigen();
+  sammelVorschauAktualisieren();
+}
+
+function sammelErgebnisseAnzeigen() {
+  const container = document.getElementById('sammel-available-results');
+  if (!container) return;
+  const search = (document.getElementById('sammel-search')?.value || '').trim().toLocaleLowerCase();
+  const selectedIds = new Set(window._sammelAuswahl.map(String));
+  const results = window._sammelVerfuegbareErgebnisse.filter(result =>
+    !selectedIds.has(String(result.id)) &&
+    sammelergebnisLabel(result).toLocaleLowerCase().includes(search)
+  );
+
+  if (!window._sammelVerfuegbareErgebnisse.length) {
+    container.innerHTML = '<p class="text-muted">Für diese Veranstaltung sind keine Ergebnisse verfügbar.</p>';
+    return;
+  }
+  if (!results.length) {
+    container.innerHTML = '<p class="text-muted">Keine weiteren passenden Ergebnisse.</p>';
+    return;
+  }
+
+  container.innerHTML = `<div style="display:grid;gap:8px">
+    ${results.map(result => {
+      const hasPeople = sammelergebnisHatPersonen(result);
+      return `<div class="card" style="padding:10px;display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><strong>${esc(result.discipline || result.title || 'Disziplin fehlt')}</strong>
+          <div class="text-sm text-muted">${esc(sammelergebnisLabel(result))}</div>
+          ${hasPeople ? '' : '<div class="text-xs" style="color:#c0392b">Keine explizit verknüpften Personen – nicht auswählbar</div>'}
+        </div>
+        <button class="btn btn-outline btn-sm" ${hasPeople ? '' : 'disabled'} onclick="sammelErgebnisHinzu('${esc(result.id)}')">Hinzufügen</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function sammelErgebnisHinzu(resultId) {
+  const result = window._sammelVerfuegbareErgebnisse.find(item => String(item.id) === String(resultId));
+  if (!result || !sammelergebnisHatPersonen(result)) {
+    toast('Ergebnis fehlt, gehört nicht zur Veranstaltung oder hat keine zugeordneten Personen.', 'danger');
+    return;
+  }
+  if (window._sammelAuswahl.some(id => String(id) === String(resultId))) {
+    toast('Dieses Ergebnis ist bereits ausgewählt.', 'warning');
+    return;
+  }
+  window._sammelAuswahl.push(result.id);
+  sammelErgebnisseAnzeigen();
+  sammelVorschauAktualisieren();
+}
+
+function sammelErgebnisEntfernen(resultId) {
+  window._sammelAuswahl = window._sammelAuswahl.filter(id => String(id) !== String(resultId));
+  sammelErgebnisseAnzeigen();
+  sammelVorschauAktualisieren();
+}
+
+function sammelErgebnisVerschieben(resultId, offset) {
+  const index = window._sammelAuswahl.findIndex(id => String(id) === String(resultId));
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= window._sammelAuswahl.length) return;
+  [window._sammelAuswahl[index], window._sammelAuswahl[target]] =
+    [window._sammelAuswahl[target], window._sammelAuswahl[index]];
+  sammelVorschauAktualisieren();
+}
+
+function sammelergebnisGruppen(results, groupingMode) {
+  const groups = new Map();
+  for (const result of results) {
+    if (groupingMode === 'discipline') {
+      const key = result.discipline || 'Disziplin nicht angegeben';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(result);
+      continue;
+    }
+    const people = sammelergebnisPersonen(result);
+    for (const person of people) {
+      const key = person.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ ...result, _groupPerson: person.name || `Profil ${key.slice(0, 8)}` });
+    }
+  }
+  return groups;
+}
+
+function validiereSammelmeldungAuswahl({ competitionId, title, resultIds, results }) {
+  const errors = [];
+  if (!competitionId) errors.push('Bitte eine Veranstaltung auswählen.');
+  if (!title?.trim()) errors.push('Bitte einen gemeinsamen Titel eingeben.');
+  if (!resultIds?.length || resultIds.some(id => !id)) errors.push('Bitte mindestens ein verfügbares Ergebnis auswählen.');
+  if (new Set((resultIds || []).map(String)).size !== (resultIds || []).length) {
+    errors.push('Doppelte Ergebnis-IDs sind nicht erlaubt.');
+  }
+  if (results.length !== (resultIds || []).length) errors.push('Bitte mindestens ein verfügbares Ergebnis auswählen.');
+  if (results.some(result => !sammelergebnisHatPersonen(result))) {
+    errors.push('Jedes Ergebnis benötigt mindestens eine explizit verknüpfte Person.');
+  }
+  if (results.some(result => String(result.competition_id) !== String(competitionId))) {
+    errors.push('Alle Ergebnisse müssen zur ausgewählten Veranstaltung gehören.');
+  }
+  return errors;
+}
+
+function sammelVorschauAktualisieren() {
+  const selectedContainer = document.getElementById('sammel-selected-results');
+  const preview = document.getElementById('sammel-report-preview');
+  const count = document.getElementById('sammel-selected-count');
+  if (!selectedContainer || !preview) return;
+  const resultsById = new Map(window._sammelVerfuegbareErgebnisse.map(result => [String(result.id), result]));
+  const selected = window._sammelAuswahl.map(id => resultsById.get(String(id))).filter(Boolean);
+  const grouping = document.getElementById('sammel-grouping')?.value || 'person';
+  const title = document.getElementById('sammel-title')?.value?.trim() || 'Titel fehlt';
+  const description = document.getElementById('sammel-description')?.value?.trim() || '';
+  if (count) count.textContent = `(${selected.length})`;
+
+  selectedContainer.innerHTML = selected.length
+    ? `<ol style="padding-left:22px">${selected.map((result, index) => `<li style="margin:8px 0">
+        <strong>${esc(sammelergebnisLabel(result))}</strong>
+        <span style="display:inline-flex;gap:4px;margin-left:8px">
+          <button class="btn btn-ghost btn-sm" aria-label="Nach oben" ${index === 0 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(result.id)}',-1)">↑</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Nach unten" ${index === selected.length - 1 ? 'disabled' : ''} onclick="sammelErgebnisVerschieben('${esc(result.id)}',1)">↓</button>
+          <button class="btn btn-ghost btn-sm" onclick="sammelErgebnisEntfernen('${esc(result.id)}')">Entfernen</button>
+        </span>
+      </li>`).join('')}</ol>`
+    : '<p class="text-muted">Noch keine Ergebnisse ausgewählt.</p>';
+
+  const groups = sammelergebnisGruppen(selected, grouping);
+  const previewGroups = [...groups.entries()].map(([key, groupResults]) => {
+    const groupTitle = grouping === 'discipline' ? key : groupResults[0]?._groupPerson;
+    return `<section class="mb-3"><h3>${esc(groupTitle || 'Person nicht verfügbar')}</h3>
+      <ol>${groupResults.map(result => `<li>${esc(sammelergebnisLabel(result))}</li>`).join('')}</ol></section>`;
+  }).join('');
+  preview.innerHTML = `<h3>${esc(title)}</h3>
+    ${description ? `<p style="white-space:pre-wrap">${esc(description)}</p>` : ''}
+    <p class="text-sm text-muted">${selected.length} ausgewählte Ergebnisse · gruppiert ${grouping === 'person' ? 'nach Person' : 'nach Disziplin'}</p>
+    ${previewGroups || '<p class="text-muted">Die Vorschau enthält aktuell keine Ergebnisse.</p>'}`;
+}
+
+async function sammelCSVInAuswahl() {
+  const file = document.getElementById('import-file')?.files?.[0];
+  if (!file) {
+    toast('Bitte zuerst eine CSV- oder XLSX-Datei auswählen.', 'warning');
+    return;
+  }
+  try {
+    const rows = await PDF.leseCSVFlexibel(file);
+    const ids = rows.map(row => row.result_id || row.Result_ID || row['Ergebnis-ID'] || row['Ergebnis ID'])
+      .map(value => String(value || '').trim()).filter(Boolean);
+    if (!ids.length) throw new Error('Die Datei enthält keine Spalte result_id mit Ergebnis-IDs.');
+    if (new Set(ids).size !== ids.length) {
+      throw new Error('Die Datei enthält doppelte Ergebnis-IDs.');
+    }
+    const resultsById = new Map(window._sammelVerfuegbareErgebnisse.map(result => [String(result.id), result]));
+    const selectedIds = new Set(window._sammelAuswahl.map(String));
+    const invalid = ids.filter(id =>
+      !resultsById.has(id) ||
+      selectedIds.has(id) ||
+      !sammelergebnisHatPersonen(resultsById.get(id))
+    );
+    if (invalid.length) {
+      throw new Error(`${invalid.length} Ergebnis-ID(s) sind doppelt, nicht verfügbar, ohne Personen oder gehören nicht zur Veranstaltung.`);
+    }
+    window._sammelAuswahl.push(...ids.map(id => resultsById.get(id).id));
+    sammelErgebnisseAnzeigen();
+    sammelVorschauAktualisieren();
+    toast(`${ids.length} Ergebnis-ID(s) geprüft.`, 'success');
+  } catch (error) {
+    toast('CSV-Import fehlgeschlagen: ' + error.message, 'danger');
+  }
+}
+
+async function sammelmeldungSpeichern() {
+  const errorContainer = document.getElementById('sammel-report-errors');
+  const saveButton = document.getElementById('sammel-save');
+  const competitionId = document.getElementById('sammel-competition')?.value || '';
+  const competition = (window._competitionsVerwaltung || [])
+    .find(item => String(item.id) === String(competitionId));
+  const resultsById = new Map(window._sammelVerfuegbareErgebnisse.map(result => [String(result.id), result]));
+  const selected = window._sammelAuswahl.map(id => resultsById.get(String(id)));
+  const title = document.getElementById('sammel-title')?.value?.trim() || '';
+  const errors = competition
+    ? validiereSammelmeldungAuswahl({
+        competitionId,
+        title,
+        resultIds: window._sammelAuswahl,
+        results: selected.filter(Boolean)
+      })
+    : ['Bitte eine Veranstaltung auswählen.'];
+  if (errors.length) {
+    if (errorContainer) errorContainer.innerHTML = `<div class="alert alert-danger"><ul>${errors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div>`;
+    return;
+  }
+  if (errorContainer) errorContainer.innerHTML = '';
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = 'Wird atomar gespeichert …';
+  }
+
+  try {
+    const reportId = window._sammelReportId || crypto.randomUUID();
+    window._sammelReportId = reportId;
+    const eventDate = competition.starts_on ||
+      selected.map(result => result.event_date).filter(Boolean).sort()[0];
+    if (!eventDate) throw new Error('Für die Veranstaltung und die ausgewählten Ergebnisse ist kein Datum verfügbar.');
+    const saved = await DB.speichereSammelmeldung({
+      meldungId: reportId,
+      titel: title,
+      beschreibung: document.getElementById('sammel-description')?.value?.trim() || '',
+      wettbewerbId: competition.id,
+      sportartId: competition.sport_id || selected[0]?.sport_id || null,
+      datum: eventDate,
+      gruppierung: document.getElementById('sammel-grouping')?.value || 'person',
+      ergebnisIds: window._sammelAuswahl
+    });
+    window._sammelReportId = null;
+    APP._erfolgeCache = null;
+    APP.selectedMeldungsart = null;
+    toast('Sammelmeldung mit allen ausgewählten Ergebnissen gespeichert.', 'success');
+    navigateTo('erfolg-detail', {
+      currentErfolgId: saved.id,
+      competitionId: competition.id,
+      returnToCompetitionWorkspace: Boolean(APP.returnToCompetitionWorkspace)
+    });
+  } catch (error) {
+    if (errorContainer) errorContainer.innerHTML = `<div class="alert alert-danger">Sammelmeldung wurde nicht gespeichert: ${esc(error.message)}</div>`;
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.textContent = '📤 Sammelmeldung einreichen';
+    }
+  }
+}
+
+function sammelmeldungBearbeiten(reportId) {
+  window._sammelReportId = reportId;
+  const competitionId = APP.competitionId || null;
+  APP.selectedMeldungsart = 'Sammelmeldung';
+  navigateTo('neue-meldung', {
+    currentErfolgId: null,
+    competitionId,
+    returnToCompetitionWorkspace: Boolean(APP.returnToCompetitionWorkspace)
+  });
+}

@@ -55,7 +55,7 @@ async function renderErfolgDetail() {
       ${renderStatusFortschritt(e.status)}
     </div>
     <div class="page-header flex items-center gap-3">
-      <button class="btn btn-ghost btn-sm" onclick="navigateTo('${Auth.canDo('bearbeiten')?'redaktion':'meine-meldungen'}')">← Zurück</button>
+      <button class="btn btn-ghost btn-sm" onclick="${APP.returnToCompetitionWorkspace ? 'competitionWorkspaceReturn()' : `navigateTo('${Auth.canDo('bearbeiten')?'redaktion':'meine-meldungen'}')`}">← Zurück</button>
       <div style="flex:1">
         <h1>${esc(e.titel)}</h1>
         <p class="text-muted text-sm">${esc(e.erfolgNr||e.id)} · ${esc(e.meldungsart)} · ${fmtDT(e.eingangsdatum)}</p>
@@ -67,6 +67,9 @@ async function renderErfolgDetail() {
           <button class="btn btn-outline btn-sm" onclick="zeigeMeldungZusammenfassen('${e.id}')" title="Meldung duplizieren">🔗 Zusammenfassen</button>
           <button class="btn btn-danger btn-sm" onclick="loescheMeldung('${e.id}','${esc(e.titel)}')" style="background:#c0392b;border-color:#c0392b;color:#fff">🗑️ Löschen</button>
         </div>` : ''}
+      ${e.meldungsart === 'Sammelmeldung' && kannErfolgBearbeiten(e)
+        ? `<button class="btn btn-outline btn-sm" onclick="sammelmeldungBearbeiten('${e.id}')">✏️ Ergebnisauswahl bearbeiten</button>`
+        : ''}
     </div>
     ${e.dublettenhinweis?`<div class=\"datenschutz-warning\"><h4>🔄 Dublettenverdacht</h4><p>${esc(e.dublettenhinweisText)}</p><button class=\"btn btn-primary btn-sm mt-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Dubletten verwalten</button></div>`:''}
     ${e.status==='Dublettenverdacht'&&!e.dublettenhinweis?`<div class=\"alert alert-warning mt-2\" style=\"display:flex;align-items:center;gap:12px;flex-wrap:wrap\"><span>🔄 Dublettenverdacht</span><button class=\"btn btn-primary btn-sm ml-2\" onclick=\"zeigeDublettenModal('${e.id}')\">Verwalten</button></div>`:''}
@@ -84,6 +87,24 @@ async function renderErfolgDetail() {
     </div>
 
     <div id="tab-kerndaten" class="tab-panel active">
+      ${e.meldungsart === 'Sammelmeldung' ? `
+        <div class="card mb-3">
+          <div class="card-header"><h2>📊 Ausgewählte Ergebnisse (${e.achievementResults?.length || 0})</h2></div>
+          <div class="card-body">
+            ${(e.achievementResults || []).length ? `
+              <p class="text-sm text-muted">Diese Auswahl ist über kanonische Ergebnis-IDs gespeichert; Reihenfolge und Gruppierung bleiben Teil der Sammelmeldung.</p>
+              <div class="table-wrap"><table>
+                <thead><tr><th>Reihenfolge</th><th>Disziplin</th><th>Ergebnis</th><th>Personen</th><th>Gruppe</th></tr></thead>
+                <tbody>${e.achievementResults.map((result, index) => `<tr>
+                  <td>${index + 1}</td>
+                  <td>${esc(result.discipline || '–')}</td>
+                  <td>${esc([result.placement ? `${result.placement}. Platz` : '', result.result_text || result.title || result.short_info || ''].filter(Boolean).join(' · ') || '–')}</td>
+                  <td>${esc(result.participants.map(item => item.profile?.name).filter(Boolean).join(', ') || 'Person nicht verfügbar')}</td>
+                  <td>${result.grouping_mode === 'person' ? 'Person' : 'Disziplin'}</td>
+                </tr>`).join('')}</tbody>
+              </table></div>` : '<div class="alert alert-warning">Für diese Sammelmeldung sind keine Ergebnis-IDs verknüpft.</div>'}
+          </div>
+        </div>` : ''}
       <div class="grid grid-2">
         <div class="card">
           <div class="card-header"><h2>📋 Kerndaten</h2></div>
@@ -121,7 +142,7 @@ async function renderErfolgDetail() {
           </div>
           <div class="card">
             <div class="card-header"><h2>📊 Kurzinfo</h2></div>
-            <div class="card-body"><p class="text-sm">${esc(e.kurzinfo||'–')}</p></div>
+            <div class="card-body"><p class="text-sm" style="white-space:pre-wrap">${esc(e.beschreibungGemeinsam||e.kurzinfo||'–')}</p></div>
           </div>
         </div>
       </div>
@@ -197,7 +218,7 @@ async function renderErfolgDetail() {
       <div class="card">
         <div class="card-header"><h2>📝 Texte</h2></div>
         <div class="card-body">
-          <div class="form-group"><label>Kurzinfo</label><p class="text-sm">${esc(e.kurzinfo||'–')}</p></div>
+          <div class="form-group"><label>Kurzinfo</label><p class="text-sm" style="white-space:pre-wrap">${esc(e.beschreibungGemeinsam||e.kurzinfo||'–')}</p></div>
           <hr class="divider">
           <div class="form-group"><label>Artikeltext (Redaktion)</label>
             ${Auth.canDo('bearbeiten')?`<textarea id="edit-artikel" rows="6">${esc(e.textArtikel||'')}</textarea>
@@ -254,7 +275,7 @@ async function renderErfolgDetail() {
           <div class="form-group mt-2"><label>Athlet / Team <span class="text-muted text-xs">(Name des/der Athleten)</span></label>
             <input type="text" id="edit-athlet" value="${esc((e.beteiligte||[]).map(b=>b.anzeigename||'').filter(Boolean).join(', '))}" placeholder="z.B. Max Mustermann" style="width:100%"></div>
           <div class="form-group mt-2"><label>Kurzinfo</label>
-            <textarea id="edit-kurzinfo" rows="3" style="width:100%">${esc(e.kurzinfo||'')}</textarea></div>
+            <textarea id="edit-kurzinfo" rows="3" style="width:100%">${esc(e.beschreibungGemeinsam||e.kurzinfo||'')}</textarea></div>
           <div class="form-group"><label>Artikeltext (Redaktion)</label>
             <textarea id="edit-artikel-text" rows="6" style="width:100%">${esc(e.textArtikel||'')}</textarea></div>\n          <div id=\"autosave-hint\" style=\"font-size:.75rem;color:#888;text-align:right;margin-bottom:6px;opacity:0;transition:opacity .5s\"></div>\n          <div class=\"card-footer mt-3\" style=\"display:flex;align-items:center;gap:8px\">\n            <button class=\"btn btn-ghost\" onclick=\"switchTab('kerndaten')\">Abbrechen</button>\n            <span class=\"text-xs text-muted\" style=\"flex:1\">Tipp: Strg+S</span>\n            <button class=\"btn btn-primary\" onclick=\"speichereKerndaten('${e.id}')\">💾 Änderungen speichern</button>\n          </div>
           

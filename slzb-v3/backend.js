@@ -217,6 +217,25 @@ const Auth = {
   },
 };
 
+function formatiereSammelergebnisseFuerAusgabe(results) {
+  const personGroups = new Map();
+  return results.map(result => {
+    const group = result.grouping_mode === 'discipline'
+      ? result.discipline || 'Disziplin nicht angegeben'
+      : [...new Set((result.participants || []).map(item => item.athlete_profile_id).filter(Boolean))]
+        .map(profileId => {
+          if (!personGroups.has(profileId)) personGroups.set(profileId, personGroups.size + 1);
+          return `Personengruppe ${personGroups.get(profileId)}`;
+        }).join(', ') || 'Person nicht verfügbar';
+    return [
+      group,
+      result.grouping_mode === 'discipline' ? '' : result.discipline,
+      result.placement ? `${result.placement}. Platz` : '',
+      result.medal && result.medal !== 'keine' ? result.medal : ''
+    ].filter(Boolean).join(' – ');
+  }).join('\n');
+}
+
 // ── Erfolge (Supabase) ───────────────────────────────────────
 const DB = {
 
@@ -249,7 +268,9 @@ const DB = {
     }
     const { data, error } = await q;
     if (error) throw new Error(error.message);
-    return (data || []).map(e => this._mapErfolg(e));
+    const erfolge = (data || []).map(e => this._mapErfolg(e));
+    await this.ladeVerknuepfteErgebnisse(erfolge);
+    return erfolge;
   },
 
   // Soft-Delete: deleted_at setzen (reversibel)
@@ -357,6 +378,7 @@ const DB = {
       .single();
     if (error) return null;
     const erfolg = this._mapErfolg(data);
+    await this.ladeVerknuepfteErgebnisse([erfolg]);
 
     // Beteiligungen laden
     const { data: bet } = await Backend.client
@@ -389,6 +411,124 @@ const DB = {
     erfolg.bilder = await this.getBilder(id);
 
     return erfolg;
+  },
+
+  async ladeVerknuepfteErgebnisse(erfolge) {
+    const sammelmeldungen = erfolge.filter(
+      e => e.meldungsart === 'Sammelmeldung'
+    );
+    if (!sammelmeldungen.length) return;
+
+    const meldungIds = sammelmeldungen.map(e => e.id);
+    const { data: links, error: linkError } = await Backend.client
+      .from('achievement_result_links')
+      .select('achievement_id,result_id,sort_order,grouping_mode')
+      .in('achievement_id', meldungIds)
+      .order('sort_order');
+    if (linkError) throw new Error('Sammelergebnisse konnten nicht geladen werden: ' + linkError.message);
+
+    const resultIds = [...new Set((links || []).map(link => link.result_id))];
+    if (!resultIds.length) {
+      sammelmeldungen.forEach(e => { e.achievementResults = []; });
+      return;
+    }
+
+    const [
+      resultResponse,
+      participantResponse
+    ] = await Promise.all([
+      Backend.client
+        .from('competition_results')
+        .select('id,competition_id,competition_name,event_date,location,sport_id,discipline,placement,medal,result_text,title,short_info,result_type,athlete_profile_id')
+        .in('id', resultIds),
+      Backend.client
+        .from('competition_result_participants')
+        .select('result_id,athlete_profile_id,participant_role,position,is_reserve')
+        .in('result_id', resultIds)
+        .order('position')
+    ]);
+    if (resultResponse.error) throw new Error('Ausgewählte Ergebnisse konnten nicht geladen werden: ' + resultResponse.error.message);
+    if (participantResponse.error) throw new Error('Ergebnisteilnehmer konnten nicht geladen werden: ' + participantResponse.error.message);
+
+    const resultMap = new Map((resultResponse.data || []).map(result => [result.id, result]));
+    const participantRows = participantResponse.data || [];
+    for (const result of resultResponse.data || []) {
+      if (result.athlete_profile_id && !participantRows.some(row => row.result_id === result.id)) {
+        participantRows.push({
+          result_id: result.id,
+          athlete_profile_id: result.athlete_profile_id,
+          participant_role: 'athlete',
+          position: 1,
+          is_reserve: false
+        });
+      }
+    }
+    const profileIds = [...new Set(participantRows.map(row => row.athlete_profile_id).filter(Boolean))];
+    const { data: profiles, error: profileError } = profileIds.length
+      ? await Backend.client.from('athleten_profile').select('id,name').in('id', profileIds)
+      : { data: [], error: null };
+    if (profileError) throw new Error('Ergebnisprofile konnten nicht geladen werden: ' + profileError.message);
+
+    const profileMap = new Map((profiles || []).map(profile => [profile.id, profile]));
+    const participantsByResult = new Map();
+    for (const participant of participantRows) {
+      if (!participantsByResult.has(participant.result_id)) {
+        participantsByResult.set(participant.result_id, []);
+      }
+      participantsByResult.get(participant.result_id).push({
+        ...participant,
+        profile: profileMap.get(participant.athlete_profile_id) || null
+      });
+    }
+
+    const linksByAchievement = new Map();
+    for (const link of links || []) {
+      const result = resultMap.get(link.result_id);
+      if (!result) throw new Error('Ein ausgewähltes Ergebnis ist nicht mehr verfügbar.');
+      if (!linksByAchievement.has(link.achievement_id)) {
+        linksByAchievement.set(link.achievement_id, []);
+      }
+      linksByAchievement.get(link.achievement_id).push({
+        ...result,
+        sort_order: link.sort_order,
+        grouping_mode: link.grouping_mode,
+        participants: participantsByResult.get(result.id) || []
+      });
+    }
+
+    for (const meldung of sammelmeldungen) {
+      meldung.achievementResults = linksByAchievement.get(meldung.id) || [];
+      meldung.beschreibungGemeinsam = meldung.kurzinfo;
+      if (meldung.achievementResults.length) {
+        meldung.ergebnisText = formatiereSammelergebnisseFuerAusgabe(meldung.achievementResults);
+      }
+    }
+  },
+
+  async speichereSammelmeldung(daten) {
+    const resultIds = daten.ergebnisIds || [];
+    if (new Set(resultIds).size !== resultIds.length) {
+      throw new Error('Doppelte Ergebnis-IDs sind nicht erlaubt.');
+    }
+    if (!resultIds.length) throw new Error('Bitte mindestens ein Ergebnis auswählen.');
+    if (!daten.wettbewerbId) throw new Error('Bitte eine Veranstaltung auswählen.');
+    if (!['person', 'discipline'].includes(daten.gruppierung)) {
+      throw new Error('Bitte eine gültige Gruppierung auswählen.');
+    }
+
+    const reportId = daten.meldungId || crypto.randomUUID();
+    const { data, error } = await Backend.client.rpc('save_achievement_group_report', {
+      p_report_id: reportId,
+      p_title: daten.titel,
+      p_sport_id: daten.sportartId || null,
+      p_competition_id: daten.wettbewerbId,
+      p_event_date: daten.datum,
+      p_description: daten.beschreibung || '',
+      p_grouping_mode: daten.gruppierung,
+      p_result_ids: resultIds
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, id: data };
   },
 
   async erstelleErfolg(daten, beteiligte = []) {
@@ -539,6 +679,7 @@ const DB = {
       ergebnisEinheit:      e.result_unit,
       ergebnisText:         e.result_text,
       kurzinfo:             e.short_info || '',
+      beschreibungGemeinsam:e.short_info || '',
       textArtikel:          e.article_text,
       textKIEntwurf:        e.ai_draft,
       quelleUrl:            e.source_url,
