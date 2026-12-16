@@ -546,6 +546,7 @@ function navigateTo(page, params={}) {
   const sequence = ++navigationSequence;
   APP.currentPage = page;
   for (const key of [
+    'achievementId',
     'resultId',
     'resultPrefill',
     'resultReturnContext',

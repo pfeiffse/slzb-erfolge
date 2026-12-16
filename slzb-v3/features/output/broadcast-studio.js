@@ -123,7 +123,6 @@ async function broadcastMeldungenLaden() {
   if (!select || !status) return;
   const selectedId = select.value ||
     APP.achievementId ||
-    APP.currentErfolgId ||
     '';
   status.innerHTML = '<div class="text-sm text-muted">Meldungen werden geladen …</div>';
   try {
@@ -4298,8 +4297,7 @@ async function renderBroadcastStudio() {
 
   const competitions =
     window._competitionsVerwaltung || [];
-  const initialAchievementId =
-    APP.achievementId || APP.currentErfolgId || '';
+  const initialAchievementId = APP.achievementId || '';
   const initialSource =
     initialAchievementId ? 'achievements' : 'results';
   let initialAchievement = null;
