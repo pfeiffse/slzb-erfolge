@@ -110,6 +110,20 @@ const eventResults = [
   result('r3', { profileId: 'p2', name: 'Jordan Strongfield', placement: 2 })
 ];
 
+test('athlete monitor presentation accepts one result without changing other formats', () => {
+  const story = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['r1'], { profileId: 'p1', format: 'screen-16x9' }),
+    eventResults,
+    competition
+  );
+  assert.deepEqual(story.resultIds, ['r1']);
+  assert.throws(() => createSportsStoryViewModel(
+    definition('athlete-selected-results', ['r1'], { profileId: 'p1', format: 'screen-split' }),
+    eventResults,
+    competition
+  ), /mindestens zwei/);
+});
+
 test('single, athlete and selected-event stories use neutral labels and canonical IDs', () => {
   const single = createSportsStoryViewModel(
     definition('single-result', ['r1']),

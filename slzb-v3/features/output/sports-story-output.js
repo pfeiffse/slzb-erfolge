@@ -168,7 +168,7 @@ function createSportsStoryViewModel(definition, results, competition, options = 
     if (!profileId) {
       throw new Error('Für ausgewählte Athleten-Ergebnisse wird eine Profil-ID benötigt.');
     }
-    if (selected.length < 2) {
+    if (selected.length < 2 && definition.format !== 'screen-16x9') {
       throw new Error('Für „Ausgewählte Ergebnisse“ müssen mindestens zwei Ergebnisse ausgewählt sein.');
     }
     if (selected.some(({ row, result }) =>

@@ -254,6 +254,13 @@ test('event workspace opens dynamic athlete results and exports the same offline
       assert.match(await automaticOffline.locator('#root').innerText(), new RegExp(text));
     }
     await automaticContext.close();
+    await page.locator('#sports-story-results input[value="result-2"]').uncheck();
+    await page.locator('#sports-story-preview-button').click();
+    await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+    const oneResultFrame = await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse')
+      .elementHandle().then(handle => handle.contentFrame());
+    assert.deepEqual(await oneResultFrame.evaluate(() => teamScenes.map(scene => scene.type)), ['athlete', 'intro', 'summary']);
+    assert.equal(await oneResultFrame.evaluate(() => teamScenes[1].presentation.result.id), 'result-1');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
