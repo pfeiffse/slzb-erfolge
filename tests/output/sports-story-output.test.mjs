@@ -221,12 +221,18 @@ test('result IDs deduplicate repeated direct and participant paths without mergi
   );
 });
 
-test('athlete identity is taken from direct and participant assignment, never from names', () => {
+test('athlete identity uses canonical IDs and fills only a missing single-participant assignment', () => {
   const direct = result('direct', {
-    profileId: 'unrelated',
     directProfileId: 'p1',
     name: 'Shared Name'
   });
+  direct.participants = [{
+    athlete_profile_id: null,
+    participant_role: 'athlete',
+    position: 1,
+    is_reserve: false,
+    profile: { name: 'Shared Name' }
+  }];
   const participant = result('participant', {
     profileId: 'p1',
     name: 'Shared Name',
@@ -238,10 +244,17 @@ test('athlete identity is taken from direct and participant assignment, never fr
     competition
   );
   assert.deepEqual(model.resultIds, ['direct', 'participant']);
+  assert.equal(model.results[0].participants[0].profileId, 'p1');
+
+  const conflicting = result('conflicting', {
+    profileId: 'p2',
+    directProfileId: 'p1',
+    name: 'Shared Name'
+  });
   assert.throws(
     () => createSportsStoryViewModel(
-      definition('athlete-selected-results', ['direct', 'participant'], { profileId: 'not-a-profile' }),
-      [direct, participant],
+      definition('athlete-selected-results', ['conflicting'], { profileId: 'p1' }),
+      [conflicting],
       competition
     ),
     /dieselbe identifizierte Person/

@@ -51,12 +51,14 @@ test('event workspace opens dynamic athlete results and exports the same offline
       const competition = {
         id: 'event-1', name: 'Berliner Meisterschaften', location: 'Berlin',
         participants: [profile],
-        results: ['100 m Freistil', '200 m Freistil'].map((discipline, index) => ({
+        results: ['1000 m', 'Mehrkampf 500m/1500m/1000m/3000m'].map((discipline, index) => ({
           id: `result-${index + 1}`, competition_id: 'event-1', athlete_profile_id: profile.id,
           result_type: 'individual', discipline, round: 'Finale', placement: index + 1,
-          result_text: index ? '2:04,12' : '58,42 s', status: 'bestaetigt',
+          result_text: index ? '170,228' : '15:42,18 min', status: 'bestaetigt',
           source_data: { _import: { category: 'U18', result_status: 'OK' } },
-          participants: [{ athlete_profile_id: profile.id, participant_role: 'athlete', position: 1, profile }]
+          participants: [index
+            ? { participant_role: 'athlete', position: 1, profile: { name: profile.name } }
+            : { athlete_profile_id: profile.id, participant_role: 'athlete', position: 1, profile }]
         }))
       };
       window._competitionsVerwaltung = [competition];
@@ -102,6 +104,8 @@ test('event workspace opens dynamic athlete results and exports the same offline
     await page.screenshot({ path: path.join(screenshots, 'a-dialog.png') });
     await page.locator('#sports-story-preview-button').click();
     await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+    assert.equal(await page.locator('#sports-story-error').evaluate(node => node.hidden), true);
+    assert.equal(await page.locator('#sports-story-error').isVisible(), false);
     const frameElement = page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse');
     const frame = await frameElement.elementHandle().then(handle => handle.contentFrame());
     assert.deepEqual(await frame.evaluate(() => teamScenes.map(scene => scene.type)), ['athlete', 'intro', 'summary', 'intro', 'summary']);
@@ -118,8 +122,8 @@ test('event workspace opens dynamic athlete results and exports the same offline
     const next = frame.locator('#native-scene-controls button').nth(1);
     const previewStyles = [];
     for (const [text, filename] of [
-      ['100 m Freistil', 'c-event-1.png'], ['58,42 s', 'd-result-1.png'],
-      ['200 m Freistil', 'e-event-2.png'], ['2:04,12', 'f-result-2.png']
+      ['1000 m', 'c-event-1.png'], ['15:42,18 min', 'd-result-1.png'],
+      ['Mehrkampf 500m/1500m/1000m/3000m', 'e-event-2.png'], ['170,228', 'f-result-2.png']
     ]) {
       await next.click();
       await frame.getByText(text, { exact: true }).waitFor();
@@ -149,7 +153,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
     await offline.setContent(html);
     assert.equal(await offline.locator('.athlete-scene').count(), 1);
     let index = 0;
-    for (const text of ['100 m Freistil', '58,42 s', '200 m Freistil', '2:04,12']) {
+    for (const text of ['1000 m', '15:42,18 min', 'Mehrkampf 500m/1500m/1000m/3000m', '170,228']) {
       await offline.locator('#next').click();
       await offline.getByText(text, { exact: true }).waitFor();
       const standaloneStyle = await offline.locator('.headline').evaluate(node => {
@@ -188,7 +192,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
     await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse').scrollIntoViewIfNeeded();
     await photoFrame.locator('#native-scene-controls button').nth(1).click();
     assert.equal(await photoFrame.locator('#wipe.go').count(), 0);
-    await photoFrame.getByText('100 m Freistil', { exact: true }).waitFor();
+    await photoFrame.getByText('1000 m', { exact: true }).waitFor();
     const photoDownloadPromise = page.waitForEvent('download');
     await page.locator('#sports-story-create-button').click();
     const photoHtml = await readFile(await (await photoDownloadPromise).path(), 'utf8');
@@ -246,8 +250,8 @@ test('event workspace opens dynamic athlete results and exports the same offline
     await automatic.clock.runFor(480);
     await automaticOffline.clock.runFor(480);
     assert.equal(await automatic.evaluate(() => teamSceneIndex), 1);
-    assert.match(await automaticOffline.locator('#root').innerText(), /100 m Freistil/);
-    for (const [index, text] of [[2, '58,42 s'], [3, '200 m Freistil'], [4, '2:04,12'], [0, 'ALEXANDRA']]) {
+    assert.match(await automaticOffline.locator('#root').innerText(), /1000 m/);
+    for (const [index, text] of [[2, '15:42,18 min'], [3, 'Mehrkampf 500m\/1500m\/1000m\/3000m'], [4, '170,228'], [0, 'ALEXANDRA']]) {
       await automatic.clock.runFor(4500);
       await automaticOffline.clock.runFor(4500);
       assert.equal(await automatic.evaluate(() => teamSceneIndex), index);

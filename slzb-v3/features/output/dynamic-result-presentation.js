@@ -8,7 +8,13 @@ function createDynamicResultPresentationModel(
   const resultId = String(canonicalResult?.id || '');
   const competitionId = String(competition?.id || '');
   const profileId = String(profile?.id || '');
-  const participants = canonicalResult?.participants || [];
+  const participants = Array.isArray(canonicalResult?.participants)
+    ? canonicalResult.participants
+    : [];
+  const resultLabel = String(
+    canonicalResult?.discipline || canonicalResult?.category || ''
+  ).trim() || 'ausgewähltes Ergebnis';
+  const resultPrefix = `Ergebnis „${resultLabel}“`;
 
   if (!resultId || !competitionId || !profileId) {
     throw new Error('Ergebnis, Veranstaltung und Athletenprofil benötigen stabile IDs.');
@@ -16,13 +22,20 @@ function createDynamicResultPresentationModel(
   if (String(canonicalResult.competition?.id || '') !== competitionId) {
     throw new Error('Das Ergebnis gehört nicht zur ausgewählten Veranstaltung.');
   }
-  if (
-    String(canonicalResult.resultType || '').toLowerCase() !== 'individual' ||
-    participants.length !== 1 ||
-    String(participants[0]?.profileId || '') !== profileId ||
-    participants[0]?.isReserve
-  ) {
-    throw new Error('Die dynamische Monitor-Ausgabe unterstützt nur ein identifiziertes Einzelergebnis.');
+  if (String(canonicalResult.resultType || '').toLowerCase() !== 'individual') {
+    throw new Error(`${resultPrefix} ist kein Einzelergebnis.`);
+  }
+  if (participants.length !== 1) {
+    throw new Error(`${resultPrefix} muss genau eine beteiligte Person enthalten.`);
+  }
+  if (!String(participants[0]?.profileId || '')) {
+    throw new Error(`${resultPrefix} ist keinem Athletenprofil zugeordnet.`);
+  }
+  if (String(participants[0].profileId) !== profileId) {
+    throw new Error(`${resultPrefix} gehört nicht zum ausgewählten Athletenprofil.`);
+  }
+  if (participants[0].isReserve) {
+    throw new Error(`${resultPrefix} ist als Reserve gekennzeichnet.`);
   }
   if (
     athleteOutput?.width !== 1920 ||

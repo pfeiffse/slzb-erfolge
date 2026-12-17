@@ -391,6 +391,7 @@ tbody tr.clickable { cursor: pointer; }
 .alert-success { background: #F0FDF4; border: 1px solid #BBF7D0; color: #166534; }
 .alert-warning { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
 .alert-danger  { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+#sports-story-error[hidden] { display: none; }
 
 /* ── Tabs ──────────────────────────────────────────────── */
 .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--slzb-border); margin-bottom: 20px; }

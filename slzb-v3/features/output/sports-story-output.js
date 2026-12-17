@@ -56,20 +56,37 @@ function sportsStorySourceStatus(row, result) {
 }
 
 function sportsStoryResultViewModel(row, competition) {
-  if (row?.viewModel?.id) return row.viewModel;
-  if (typeof competitionResultToViewModel !== 'function') {
+  const result = row?.viewModel?.id
+    ? row.viewModel
+    : typeof competitionResultToViewModel === 'function'
+      ? competitionResultToViewModel(row, competition)
+      : null;
+  if (!result) {
     throw new Error('Das kanonische Ergebnis-View-Model ist nicht verfügbar.');
   }
-  return competitionResultToViewModel(row, competition);
+  const participants = Array.isArray(result.participants) ? result.participants : [];
+  const directProfileId = String(row?.athlete_profile_id || '');
+  if (
+    String(result.resultType || row?.result_type || '').toLowerCase() !== 'individual' ||
+    participants.length !== 1 ||
+    !directProfileId ||
+    participants[0].profileId
+  ) {
+    return result;
+  }
+  return {
+    ...result,
+    participants: [{ ...participants[0], profileId: directProfileId }]
+  };
 }
 
 function sportsStoryParticipantIds(row, result) {
   const ids = new Set();
-  const directId = row?.athlete_profile_id || result?.participants?.[0]?.profileId;
-  if (directId) ids.add(String(directId));
   for (const participant of result?.participants || []) {
     if (participant.profileId) ids.add(String(participant.profileId));
   }
+  const directId = row?.athlete_profile_id;
+  if (directId && !ids.size) ids.add(String(directId));
   return ids;
 }
 

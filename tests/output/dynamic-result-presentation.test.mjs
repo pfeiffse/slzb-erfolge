@@ -69,10 +69,32 @@ test('presentation model retains canonical result and profile IDs and orders mon
   });
 });
 
-test('presentation model rejects mismatched IDs, team results and non-monitor outputs', () => {
+test('presentation model reports each invalid result assignment without exposing profile IDs', () => {
+  const invalidCases = [
+    [{ ...result, resultType: 'relay' }, /100 m Freistil.*kein Einzelergebnis/],
+    [{ ...result, participants: [] }, /100 m Freistil.*genau eine beteiligte Person/],
+    [{ ...result, participants: [result.participants[0], result.participants[0]] }, /100 m Freistil.*genau eine beteiligte Person/],
+    [{ ...result, participants: [{ ...result.participants[0], profileId: '' }] }, /100 m Freistil.*keinem Athletenprofil/],
+    [{ ...result, participants: [{ ...result.participants[0], profileId: 'profile-2' }] }, /100 m Freistil.*gehört nicht zum ausgewählten Athletenprofil/],
+    [{ ...result, participants: [{ ...result.participants[0], isReserve: true }] }, /100 m Freistil.*Reserve/]
+  ];
+
+  for (const [invalidResult, expected] of invalidCases) {
+    assert.throws(
+      () => createDynamicResultPresentationModel(invalidResult, competition, athlete, output),
+      error => {
+        assert.match(error.message, expected);
+        assert.doesNotMatch(error.message, /profile-[0-9]|Ada Beispiel/);
+        return true;
+      }
+    );
+  }
+});
+
+test('presentation model rejects mismatched event IDs and non-monitor outputs', () => {
   assert.throws(
     () => createDynamicResultPresentationModel(result, competition, { ...athlete, id: 'profile-2' }, output),
-    /Einzelergebnis/
+    /gehört nicht zum ausgewählten Athletenprofil/
   );
   assert.throws(
     () => createDynamicResultPresentationModel(result, { ...competition, id: 'event-2' }, athlete, output),
@@ -85,7 +107,7 @@ test('presentation model rejects mismatched IDs, team results and non-monitor ou
       athlete,
       output
     ),
-    /Einzelergebnis/
+    /kein Einzelergebnis/
   );
   assert.throws(
     () => createDynamicResultPresentationModel(result, competition, athlete, {
@@ -120,4 +142,17 @@ test('presentation models retain two and three distinct results for the same ath
   assert.deepEqual(models.map(model => model.resultId), ['result-1', 'result-2', 'result-3']);
   assert.deepEqual(models.map(model => model.result.placement), [1, 2, 3]);
   assert.ok(models.every(model => model.profileId === 'profile-1'));
+});
+
+test('presentation model accepts an identified individual multi-event result', () => {
+  const model = createDynamicResultPresentationModel({
+    ...result,
+    id: 'combined-result',
+    discipline: 'Mehrkampf 500m/1500m/1000m/3000m',
+    value: { text: '170,228', number: 170.228, unit: '' }
+  }, competition, athlete, output);
+
+  assert.equal(model.resultId, 'combined-result');
+  assert.equal(model.result.discipline, 'Mehrkampf 500m/1500m/1000m/3000m');
+  assert.equal(model.result.performance, '170,228');
 });
