@@ -207,11 +207,11 @@ test('dynamic result uses original scenes, full-frame output, timed playback and
       await autoPage.goto(`http://127.0.0.1:${server.address().port}/sports-broadcast.html?mode=manifest&manifestId=${fixtureId}`);
       await autoPage.waitForFunction(()=>teamScenes.length===3);
       assert.equal(await autoPage.evaluate(()=>teamSceneIndex),0);
-      await autoPage.clock.fastForward(7000);
+      await autoPage.clock.runFor(7480);
       assert.equal(await autoPage.evaluate(()=>teamSceneIndex),1);
-      await autoPage.clock.fastForward(4500);
+      await autoPage.clock.runFor(4500);
       assert.equal(await autoPage.evaluate(()=>teamSceneIndex),2);
-      await autoPage.clock.fastForward(4500);
+      await autoPage.clock.runFor(4500);
       assert.equal(await autoPage.evaluate(()=>teamSceneIndex),0);
     }finally{
       await autoContext.close();

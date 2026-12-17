@@ -10,6 +10,11 @@
 .result-standalone-scene.active{visibility:visible}
 body[data-broadcast-motion="off"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 body[data-broadcast-motion="off"] .detail{opacity:1!important;transform:none!important}
+body[data-broadcast-mode="result"] .athlete-name{overflow-wrap:anywhere;font-size:clamp(30px,5vw,96px)}
+body[data-broadcast-mode="result"] .athlete-photo.crop-photo{background-repeat:no-repeat}
+body[data-broadcast-mode="result"] #broadcast-video-export{display:none!important}
+body[data-broadcast-motion="off"] .athlete-meta{opacity:1!important;transform:none!important}
+@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="result"] .athlete-meta{opacity:1!important;transform:none!important}}
 
 .athlete-scene .athlete-photo{object-position:center 18%;filter:brightness(.86) saturate(1.08)}.athlete-scrim{background:linear-gradient(0deg,rgba(2,11,24,.95) 0%,rgba(2,11,24,.70) 32%,rgba(2,11,24,.08) 65%,transparent 82%),linear-gradient(90deg,rgba(2,11,24,.62),transparent 58%)}.athlete-kicker{animation:strip .45s .25s both}.athlete-name{animation:head .72s .55s both}.athlete-meta{opacity:0;animation:detail .55s 1.05s both}.athlete-text{opacity:0;animation:detail .55s 1.35s both}.athlete-wins{opacity:0;animation:detail .55s 1.65s both}.athlete-stat{display:inline-flex;align-items:center;gap:8px;margin-right:12px}.athlete-stat b{color:#78d5ff}.athlete-win small{display:block;color:#c9dfed;margin-top:3px}
 .scene{--medal-accent:#78D5FF;--medal-ink:#03152D;--medal-bg:#063A72AA}.scene.medal-gold{--medal-accent:#DDB84A;--medal-ink:#271B00;--medal-bg:#8C6A12CC}.scene.medal-silver{--medal-accent:#C7D0D9;--medal-ink:#18222B;--medal-bg:#66717DCC}.scene.medal-bronze{--medal-accent:#C47A44;--medal-ink:#2B1305;--medal-bg:#784324CC}.scene .sport{background:var(--medal-accent);color:var(--medal-ink)}.scene .result{border-left-color:var(--medal-accent);background:var(--medal-bg)}
@@ -926,7 +931,9 @@ function renderAthlete(a){
   root.innerHTML=`
     <section class="athlete-scene">
       ${img
-        ?`<img
+        ?a.dynamic_result&&a.image_crop
+          ?broadcastCropPhoto(img,a.image_crop,'athlete-photo')
+          :`<img
             class="athlete-photo"
             src="${esc(img)}"
             alt=""
@@ -962,6 +969,7 @@ function renderAthlete(a){
       </div>
     </section>
   `;
+  root.querySelectorAll('.athlete-photo.crop-photo').forEach(applyBroadcastPhotoCrop);
 }
 
 function broadcastParam(name){
@@ -1668,6 +1676,7 @@ function renderTeamScene(scene){
 
   const isOriginalOutput=
     scene.type==='athlete'&&
+    !scene.dynamicAthlete&&
     Boolean(scene.athlete?.renderer_output);
   document.body.dataset.originalAthleteOutput=
     isOriginalOutput?'true':'false';
@@ -1703,7 +1712,9 @@ function renderTeamScene(scene){
   }
 
   if(scene.type==='athlete'){
-    if(scene.athlete?.renderer_output){
+    if(scene.dynamicAthlete){
+      renderOriginalAthleteOutput(scene.athlete.renderer_output,scene.athlete);
+    }else if(scene.athlete?.renderer_output){
       renderOriginalAthleteOutput(
         scene.athlete.renderer_output
       );
@@ -1740,7 +1751,7 @@ function positionOriginalAthleteOutput(stage,image,output,width,height){
     'px;display:block';
 }
 
-function renderOriginalAthleteOutput(output){
+function renderOriginalAthleteOutput(output,athlete=null){
   if(
     !output?.dataUrl||
     !(
@@ -1749,6 +1760,13 @@ function renderOriginalAthleteOutput(output){
     )
   ){
     throw Error('Originalausgabe hat ein ungültiges Format.');
+  }
+
+  if(athlete&&document.body.dataset.broadcastMode==='result'){
+    document.body.style.background='#000';
+    root.style.background='#000';
+    renderAthlete({...athlete,dynamic_result:true});
+    return;
   }
 
   const format=document.body.dataset.broadcastFormat||'events';
@@ -1808,7 +1826,7 @@ function renderOriginalAthleteOutput(output){
 }
 
 function broadcastResultStandaloneHtml(){
-  if(document.body.dataset.broadcastMode!=='result'||teamScenes.length!==3){
+  if(document.body.dataset.broadcastMode!=='result'||teamScenes.length<3){
     throw new Error('Standalone-Export für die dynamische Einzelergebnis-Präsentation nicht verfügbar.');
   }
   const presentation=teamScenes[0]?.athlete?.presentation;
@@ -1841,38 +1859,48 @@ function broadcastResultStandaloneHtml(){
   return `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>SLZB · Ergebnis</title>
 <style>${css}
-#root{position:absolute;inset:0}
+#root{position:absolute;inset:0;background:#000}
 .result-standalone-scene{position:absolute;inset:0;visibility:hidden;overflow:hidden}
 .result-standalone-scene.active{visibility:visible}
 #controls{position:fixed;z-index:1100;bottom:0;left:50%;transform:translateX(-50%);opacity:0}
 #controls:hover,#controls:focus-within{opacity:1}
 #controls button{font:inherit;padding:.5em 1em}
-</style></head><body data-broadcast-mode="result" data-broadcast-format="events">
-<main id="root"></main><nav id="controls" class="scene-controls" aria-label="Szenen wechseln" hidden>
+</style></head><body data-broadcast-mode="result" data-broadcast-format="events" style="background:#000">
+<main id="root"></main><div id="wipe" class="wipe"></div><nav id="controls" class="scene-controls" aria-label="Szenen wechseln" hidden>
 <button type="button" id="previous">Zurück</button><button type="button" id="next">Weiter</button></nav>
 <script type="application/json" id="scene-data">${data}<\/script><script>
 ${athletAusgabeSzenenLayout.toString()}
 ${positionOriginalAthleteOutput.toString()}
+${outputBildCropNormalisieren.toString()}
+${outputBildCropGeometrie.toString()}
+${applyBroadcastPhotoCrop.toString()}
 ${ausgabeSzenenSteuerung.toString()}
+${broadcastResultWipe.toString()}
 const data=JSON.parse(document.getElementById('scene-data').textContent);
 if(!data.motionEnabled)document.body.dataset.broadcastMotion='off';
 const root=document.getElementById('root');
-const scenes=data.scenes.map(html=>{
+const scenes=data.scenes.map(()=>{
  const holder=document.createElement('section');
  holder.className='result-standalone-scene';
- holder.innerHTML=html;root.append(holder);return holder;
+ root.append(holder);return holder;
 });
 function render(index){
- scenes.forEach((scene,i)=>scene.classList.toggle('active',i===index));
+ scenes.forEach((scene,i)=>{
+  scene.classList.toggle('active',i===index);
+  scene.innerHTML=i===index?data.scenes[index]:'';
+ });
  const holder=scenes[index];
+ holder.querySelectorAll('.athlete-photo.crop-photo').forEach(applyBroadcastPhotoCrop);
  const stage=holder.querySelector('#original-athlete-stage');
  const image=holder.querySelector('#original-athlete-output');
  if(stage&&image)positionOriginalAthleteOutput(stage,image,data.athleteOutput,innerWidth,innerHeight);
 }
-window.addEventListener('resize',()=>render(scenes.findIndex(scene=>scene.classList.contains('active'))));
+let currentIndex=0;
+window.addEventListener('resize',()=>render(currentIndex));
 const controls=document.getElementById('controls');
-const controller=ausgabeSzenenSteuerung(scenes.length,index=>data.durations[index],
- data.motionEnabled,index=>render(index),paused=>{controls.hidden=!paused});
+const transition=broadcastResultWipe(document.getElementById('wipe'),data.motionEnabled,index=>{currentIndex=index;render(index)});
+const controller=ausgabeSzenenSteuerung(data.scenes.length,index=>data.durations[index],
+ data.motionEnabled,index=>transition.show(index),paused=>{controls.hidden=!paused});
 document.getElementById('previous').addEventListener('click',controller.previous);
 document.getElementById('next').addEventListener('click',controller.next);
 <\/script></body></html>`;
@@ -1991,6 +2019,10 @@ function broadcastTeamTotalDuration(){
 
 
 function broadcastTeamWiedergabeStoppen(){
+  if(window._resultWipe){
+    window._resultWipe.stop();
+    window._resultWipe=null;
+  }
   if(window._nativeSceneController){
     window._nativeSceneController.stop();
     window._nativeSceneController=null;
@@ -2008,6 +2040,54 @@ function broadcastTeamWiedergabeStoppen(){
 
     window._sceneTimer=null;
   }
+}
+
+function broadcastResultWipe(wipe, motionEnabled, render){
+  let first=true;
+  let changeTimer=null;
+  let endTimer=null;
+  let pending=null;
+  const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+  function clear(){
+    clearTimeout(changeTimer);
+    clearTimeout(endTimer);
+    changeTimer=endTimer=null;
+    wipe.classList.remove('go');
+  }
+  function applyPending(){
+    if(pending!==null){
+      const index=pending;
+      pending=null;
+      render(index);
+    }
+  }
+  function onPreferenceChange(){
+    if(preference.matches){
+      clear();
+      applyPending();
+    }
+  }
+  preference.addEventListener('change',onPreferenceChange);
+  return {
+    show(index){
+      clear();
+      pending=index;
+      if(first||!motionEnabled||preference.matches){
+        first=false;
+        applyPending();
+        return;
+      }
+      void wipe.offsetWidth;
+      wipe.classList.add('go');
+      changeTimer=setTimeout(applyPending,480);
+      endTimer=setTimeout(()=>wipe.classList.remove('go'),1050);
+    },
+    stop(){
+      clear();
+      pending=null;
+      preference.removeEventListener('change',onPreferenceChange);
+    }
+  };
 }
 
 
@@ -2059,11 +2139,19 @@ function broadcastTeamWiedergabeStarten(){
     const motionEnabled=document.body.dataset.broadcastMode==='result'
       ?teamScenes[0]?.presentation?.motionEnabled!==false
       :true;
+    if(document.body.dataset.broadcastMode==='result'){
+      window._resultWipe=broadcastResultWipe(
+        wipe,motionEnabled,index=>{teamSceneIndex=index;renderTeamScene(teamScenes[index])}
+      );
+    }
     window._nativeSceneController=ausgabeSzenenSteuerung(
       teamScenes.length,
       index=>broadcastTeamSceneDuration(teamScenes[index]),
       motionEnabled,
-      index=>{teamSceneIndex=index;renderTeamScene(teamScenes[index])},
+      index=>{
+        if(window._resultWipe)window._resultWipe.show(index);
+        else{teamSceneIndex=index;renderTeamScene(teamScenes[index])}
+      },
       paused=>{controls.hidden=!paused||teamScenes.length<2},
       {initialIndex:teamSceneIndex,onTimer:timer=>{window._sceneTimer=timer}}
     );
@@ -2426,15 +2514,17 @@ function loadBroadcastManifestMode(){
   }
 
   if(manifest.mode==='result'){
-    const presentation=manifest.presentation||null;
+    const presentations=Array.isArray(manifest.presentations)
+      ?manifest.presentations:[manifest.presentation];
+    const presentation=presentations[0]||null;
     if(
-      !presentation||
-      !presentation.resultId||
-      !presentation.profileId||
-      String(presentation.result.id||'')!==String(presentation.resultId)||
-      String(presentation.athlete.id||'')!==String(presentation.profileId)||
-      presentation.athleteOutput?.width!==1920||
-      presentation.athleteOutput?.height!==1080
+      !presentation||!presentations.length||
+      presentations.some(item=>!item||!item.resultId||!item.profileId||
+        String(item.result?.id||'')!==String(item.resultId)||
+        String(item.athlete?.id||'')!==String(item.profileId)||
+        item.profileId!==presentation.profileId||
+        item.competitionId!==presentation.competitionId)||
+      presentation.athleteOutput?.width!==1920||presentation.athleteOutput?.height!==1080
     ){
       throw Error('Das Manifest enthält keine gültige dynamische Einzelergebnis-Präsentation.');
     }
@@ -2449,7 +2539,8 @@ function loadBroadcastManifestMode(){
       presentation:presentation
     };
     teamScenes=[
-      {type:'athlete',athlete},
+      {type:'athlete',athlete,presentation,dynamicAthlete:manifest.dynamicAthlete===true},
+      ...presentations.flatMap(presentation=>[
       {
         type:'intro',
         competition:presentation.competition,
@@ -2463,7 +2554,7 @@ function loadBroadcastManifestMode(){
         athletes:[presentation.athlete],
         results:[presentation.result],
         presentation
-      }
+      }])
     ];
     teamSceneIndex=0;
     renderTeamScene(teamScenes[0]);

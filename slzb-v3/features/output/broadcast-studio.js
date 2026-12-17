@@ -2872,13 +2872,18 @@ async function broadcastErgebnisPresentationBauen(selection, photo, crop, motion
     placement: blocked ? null : canonical.placement,
     medal: blocked ? null : canonical.medal
   };
-  return createDynamicResultPresentationModel(
+  const presentation = createDynamicResultPresentationModel(
     presentationResult,
     competition,
     athlete,
     athleteOutput,
     { motionEnabled }
   );
+  presentation.athlete.bild_url = imageUrl
+    ? await sportsStoryEmbedApprovedImage(imageUrl) || ''
+    : '';
+  presentation.athlete.image_crop = outputBildCropNormalisieren(crop);
+  return presentation;
 }
 
 async function broadcastErgebnisVorschauAktualisieren() {
@@ -2915,6 +2920,7 @@ async function broadcastErgebnisVorschauAktualisieren() {
     const manifestId='slzb_result_preview_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
     localStorage.setItem(manifestId,JSON.stringify({
       mode:'result',
+      dynamicAthlete:true,
       format:'events',
       motion:{enabled:false},
       presentation
@@ -3089,6 +3095,7 @@ async function broadcastErgebnisManifestErstellen(motionEnabled = true) {
   return {
     version: 1,
     mode: 'result',
+    dynamicAthlete: true,
     format:'events',
     motion:{enabled:motionEnabled},
     presentation
