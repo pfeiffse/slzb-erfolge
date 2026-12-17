@@ -179,7 +179,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
       for (const row of window._competitionsVerwaltung[0].results) row.participants[0].profile.bild_url = photo;
       window.pruefeDatenschutzKanal = async names => ({
         allowed: true, decisions: names.map(name => ({
-          name, nameBlocked: false, photoBlocked: false, entry: { foto_events: false }
+          name, nameBlocked: false, photoBlocked: false, entry: { foto_events: false, foto_social: false }
         }))
       });
     });
@@ -277,6 +277,132 @@ test('event workspace opens dynamic athlete results and exports the same offline
       .elementHandle().then(handle => handle.contentFrame());
     assert.deepEqual(await reverseFrame.evaluate(() => teamScenes.slice(1).map(scene => scene.presentation.result.id)),
       ['result-2', 'result-2', 'result-1', 'result-1']);
+    await page.locator('#sports-story-results input[value="result-2"]').uncheck();
+    await page.locator('#sports-story-results input[value="result-2"]').check();
+    await page.locator('#sports-story-media').selectOption('auto');
+    await page.locator('#sports-story-motion').check();
+    for (const [format, broadcastFormat, width, height] of [
+      ['screen-split', 'split', 1080, 1215],
+      ['reel-9x16', 'reel', 1080, 1920]
+    ]) {
+      await page.locator('#sports-story-format').selectOption(format);
+      await page.locator('#sports-story-preview-button').click();
+      await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+      const element = page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse');
+      const preview = await element.elementHandle().then(handle => handle.contentFrame());
+      assert.equal(await preview.locator('body').getAttribute('data-broadcast-format'), broadcastFormat);
+      assert.deepEqual(await preview.evaluate(() => teamScenes.map(scene => scene.type)),
+        ['athlete', 'intro', 'summary', 'intro', 'summary']);
+      assert.deepEqual(await preview.evaluate(() => teamScenes.map(broadcastTeamSceneDuration)),
+        [7000, 4500, 4500, 4500, 4500]);
+      assert.deepEqual(await preview.evaluate(() => teamScenes.slice(1).map(scene => scene.presentation.result.id)),
+        ['result-1', 'result-1', 'result-2', 'result-2']);
+      assert.equal(await preview.locator('header, .reference-result').count(), 0);
+      assert.equal(await preview.locator('.athlete-photo').count(), 1, `${broadcastFormat}: missing approved photo`);
+      assert.equal(await preview.locator('.athlete-photo').getAttribute('data-crop-y'), '0.22');
+      await element.scrollIntoViewIfNeeded();
+      await preview.evaluate(() => window._nativeSceneController.next());
+      assert.equal(await preview.locator('#wipe.go').count(), 1);
+      await page.waitForTimeout(250);
+      await element.screenshot({ path: path.join(screenshots, `${broadcastFormat}-wipe.png`), animations: 'allow' });
+      await preview.waitForFunction(() => teamSceneIndex === 1);
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.locator('#sports-story-create-button').click();
+      const html = await readFile(await (await downloadPromise).path(), 'utf8');
+      assert.doesNotMatch(html, /<script[^>]+src=/i);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await preview.evaluate(() => window._nativeSceneController.previous());
+      const previewSize = await preview.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+      const parity = await context.newPage();
+      await parity.setViewportSize(previewSize);
+      await parity.emulateMedia({ reducedMotion: 'reduce' });
+      await parity.setContent(html);
+      const sceneSnapshot = () => {
+        const content = document.querySelector('.athlete-content, .result-presentation .content');
+        const title = content.querySelector('.athlete-name, .headline');
+        const style = getComputedStyle(title);
+        const rect = content.getBoundingClientRect();
+        return {
+          text: content.innerText, font: style.font, color: style.color,
+          bounds: [rect.x, rect.y, rect.width, rect.height],
+          photo: document.querySelector('.athlete-photo')?.getAttribute('style') || null
+        };
+      };
+      for (let index = 0; index < 5; index++) {
+        if (index) {
+          await preview.evaluate(() => window._nativeSceneController.next());
+          await parity.evaluate(() => document.getElementById('next').click());
+        }
+        assert.deepEqual(await preview.evaluate(sceneSnapshot), await parity.evaluate(sceneSnapshot),
+          `${broadcastFormat} scene ${index} differs from standalone`);
+      }
+      await parity.close();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const standalone = await context.newPage();
+      await standalone.setViewportSize({ width, height });
+      const requests = [];
+      await standalone.route('**/*', route => { requests.push(route.request().url()); return route.abort(); });
+      await standalone.emulateMedia({ reducedMotion: 'reduce' });
+      await standalone.setContent(html);
+      assert.equal(await standalone.locator('body').getAttribute('data-broadcast-format'), broadcastFormat);
+      assert.deepEqual(await standalone.evaluate(() => data.durations), [7000, 4500, 4500, 4500, 4500]);
+      assert.equal(await standalone.locator('header, .reference-result').count(), 0);
+      assert.equal(await standalone.locator('.athlete-photo').getAttribute('data-crop-y'), '0.22');
+      for (const [index, text] of [
+        [0, 'Alexandra Wilhelmine Maximiliane Beispielathletin'],
+        [1, '1000 m'], [2, '15:42,18 min'],
+        [3, 'Mehrkampf 500m/1500m/1000m/3000m'], [4, '170,228']
+      ]) {
+        if (index) await standalone.locator('#next').click();
+        await standalone.getByText(text, { exact: true }).waitFor();
+        const bounds = await standalone.locator(index ? '.result-presentation .content' : '.athlete-content').evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: innerWidth, height: innerHeight };
+        });
+        assert.ok(bounds.left >= 0 && bounds.top >= 0 && bounds.right <= bounds.width && bounds.bottom <= bounds.height,
+          `${broadcastFormat} scene ${index} exceeds the viewport: ${JSON.stringify(bounds)}`);
+        assert.deepEqual(await standalone.locator(index ? '.result-presentation .content' : '.athlete-content').evaluate(node =>
+          [...node.querySelectorAll('*')].filter(child => child.scrollWidth > child.clientWidth + 1)
+            .map(child => child.className)), [], `${broadcastFormat} scene ${index} clips text`);
+        if (index < 3) await standalone.screenshot({ path: path.join(screenshots, `${broadcastFormat}-scene-${index}.png`) });
+      }
+      assert.deepEqual(requests, []);
+      await standalone.close();
+
+      const auto = await context.newPage();
+      await auto.emulateMedia({ reducedMotion: 'no-preference' });
+      await auto.clock.install();
+      await auto.setContent(html);
+      await auto.clock.runFor(7000);
+      assert.equal(await auto.locator('#wipe.go').count(), 1);
+      await auto.clock.runFor(480);
+      assert.match(await auto.locator('#root').innerText(), /1000 m/);
+      await auto.clock.runFor(570);
+      assert.equal(await auto.locator('#wipe.go').count(), 0);
+      await auto.clock.runFor(3930);
+      assert.match(await auto.locator('#root').innerText(), /15:42,18 min/);
+      await auto.close();
+
+      await page.locator('#sports-story-motion').uncheck();
+      await page.locator('#sports-story-preview-button').click();
+      await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+      const still = await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse')
+        .elementHandle().then(handle => handle.contentFrame());
+      assert.equal(await still.locator('body').getAttribute('data-broadcast-motion'), 'off');
+      await still.evaluate(() => window._nativeSceneController.next());
+      assert.equal(await still.locator('#wipe.go').count(), 0);
+      assert.equal(await still.evaluate(() => teamSceneIndex), 1);
+      const stillHtml = await still.evaluate(() => broadcastResultStandaloneHtml());
+      const stillOffline = await context.newPage();
+      await stillOffline.clock.install();
+      await stillOffline.setContent(stillHtml);
+      await stillOffline.clock.runFor(12000);
+      assert.equal(await stillOffline.locator('body').getAttribute('data-broadcast-motion'), 'off');
+      assert.equal(await stillOffline.locator('.athlete-scene').count(), 1);
+      await stillOffline.close();
+      await page.locator('#sports-story-motion').check();
+    }
     const mismatchError = await page.evaluate(async () => {
       const competition = window._competitionsVerwaltung[0];
       const row = competition.results[1];

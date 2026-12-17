@@ -1486,17 +1486,21 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       if (version !== previewVersion) return;
       restoreCrops(currentViewModel);
       previewArea.replaceChildren();
-      if (storyType === 'athlete-selected-results' && format === 'screen-16x9') {
+      if (storyType === 'athlete-selected-results' && ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format)) {
         const presentations = await sportsStoryDynamicPresentations(currentViewModel, competition);
         if (version !== previewVersion) return;
         const manifestId = `slzb_story_preview_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         localStorage.setItem(manifestId, JSON.stringify({
-          mode: 'result', presentations, dynamicAthlete: true
+          mode: 'result', presentations, dynamicAthlete: true,
+          format: format === 'screen-split' ? 'split' : format === 'reel-9x16' ? 'reel' : 'events'
         }));
         pendingManifestId = manifestId;
         const frame = document.createElement('iframe');
         frame.title = 'Vorschau der dynamischen Athleten-Ergebnisse';
-        frame.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;border:0;background:#020b18';
+        const ratio = format === 'screen-split' ? '8/9' : format === 'reel-9x16' ? '9/16' : '16/9';
+        const width = format === 'screen-split' ? 'min(100%, 53.333vh)'
+          : format === 'reel-9x16' ? 'min(100%, 33.75vh)' : '100%';
+        frame.style.cssText = `display:block;width:${width};aspect-ratio:${ratio};margin:auto;border:0;background:#020b18`;
         frame.addEventListener('load', () => {
           localStorage.removeItem(manifestId);
           if (pendingManifestId === manifestId) pendingManifestId = null;
