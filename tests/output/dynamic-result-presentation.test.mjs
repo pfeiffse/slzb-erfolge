@@ -71,7 +71,7 @@ test('presentation model retains canonical result and profile IDs and orders mon
 
 test('presentation model reports each invalid result assignment without exposing profile IDs', () => {
   const invalidCases = [
-    [{ ...result, resultType: 'relay' }, /100 m Freistil.*kein Einzelergebnis/],
+    [{ ...result, resultType: 'relay' }, /100 m Freistil.*keine eindeutig individuelle Wertung/],
     [{ ...result, participants: [] }, /100 m Freistil.*genau eine beteiligte Person/],
     [{ ...result, participants: [result.participants[0], result.participants[0]] }, /100 m Freistil.*genau eine beteiligte Person/],
     [{ ...result, participants: [{ ...result.participants[0], profileId: '' }] }, /100 m Freistil.*keinem Athletenprofil/],
@@ -107,7 +107,7 @@ test('presentation model rejects mismatched event IDs and non-monitor outputs', 
       athlete,
       output
     ),
-    /kein Einzelergebnis/
+    /keine eindeutig individuelle Wertung/
   );
   assert.throws(
     () => createDynamicResultPresentationModel(result, competition, athlete, {
@@ -155,4 +155,47 @@ test('presentation model accepts an identified individual multi-event result', (
   assert.equal(model.resultId, 'combined-result');
   assert.equal(model.result.discipline, 'Mehrkampf 500m/1500m/1000m/3000m');
   assert.equal(model.result.performance, '170,228');
+});
+
+test('combined ranking is one individual result with its existing components and total', () => {
+  const combined = {
+    ...result, id: 'combined-1', resultType: 'ranking', family: 'combined',
+    resultTitle: 'Mehrkampf', discipline: '', components: ['500 m', '1500 m', '1000 m', '3000 m'],
+    placement: 2, value: { text: '170,228', number: 170.228, unit: '' }
+  };
+  const models = [result, combined, { ...combined, id: 'combined-2' }].map(item =>
+    createDynamicResultPresentationModel(item, competition, athlete, output)
+  );
+  assert.deepEqual(models.map(model => model.resultId), ['result-1', 'combined-1', 'combined-2']);
+  assert.equal(models[1].result.discipline, 'Mehrkampf · 500 m / 1500 m / 1000 m / 3000 m');
+  assert.equal(models[1].result.performance, '170,228');
+  assert.equal(models[1].result.placement, 2);
+  assert.equal(createDynamicResultPresentationModel({
+    ...combined, family: 'ranking', discipline: 'Mehrkampf 1500 m',
+    resultTitle: '', components: ['500 m', '1500 m']
+  }, competition, athlete, output).result.discipline, 'Mehrkampf 1500 m · 500 m');
+});
+
+test('combined results do not relax identity, team, relay or reserve validation', () => {
+  const combined = { ...result, resultType: 'ranking', family: 'combined' };
+  const invalid = [
+    { ...combined, id: '' },
+    { ...combined, resultType: 'team' },
+    { ...combined, resultType: 'relay' },
+    { ...combined, resultType: 'summary' },
+    { ...combined, family: 'ranking' },
+    { ...combined, family: 'team-relay' },
+    { ...combined, sourceTeamId: 'team-1' },
+    { ...combined, participants: [...combined.participants, combined.participants[0]] },
+    { ...combined, participants: [{ ...combined.participants[0], profileId: '' }] },
+    { ...combined, participants: [{ ...combined.participants[0], profileId: 'profile-2' }] },
+    { ...combined, participants: [{ ...combined.participants[0], role: 'team_member' }] },
+    { ...combined, participants: [{ ...combined.participants[0], isReserve: true }] },
+    { ...combined, directProfileId: 'profile-2' },
+    { ...combined, competition: { id: 'event-2' } }
+  ];
+  for (const item of invalid) {
+    assert.throws(() => createDynamicResultPresentationModel(item, competition, athlete, output),
+      error => !/profile-[0-9]/.test(error.message));
+  }
 });

@@ -22,8 +22,17 @@ function createDynamicResultPresentationModel(
   if (String(canonicalResult.competition?.id || '') !== competitionId) {
     throw new Error('Das Ergebnis gehört nicht zur ausgewählten Veranstaltung.');
   }
-  if (String(canonicalResult.resultType || '').toLowerCase() !== 'individual') {
-    throw new Error(`${resultPrefix} ist kein Einzelergebnis.`);
+  const resultType = String(canonicalResult.resultType || '').trim().toLowerCase();
+  const family = String(canonicalResult.family || '').trim().toLowerCase();
+  const isCombined = family === 'combined' || /\bmehrkampf\b/i.test(
+    `${canonicalResult.discipline || ''} ${canonicalResult.resultTitle || ''}`
+  );
+  if (
+    (resultType !== 'individual' && !(resultType === 'ranking' && isCombined)) ||
+    family === 'team-relay' ||
+    canonicalResult.sourceTeamId
+  ) {
+    throw new Error(`${resultPrefix} ist keine eindeutig individuelle Wertung.`);
   }
   if (participants.length !== 1) {
     throw new Error(`${resultPrefix} muss genau eine beteiligte Person enthalten.`);
@@ -33,6 +42,12 @@ function createDynamicResultPresentationModel(
   }
   if (String(participants[0].profileId) !== profileId) {
     throw new Error(`${resultPrefix} gehört nicht zum ausgewählten Athletenprofil.`);
+  }
+  if (canonicalResult.directProfileId && String(canonicalResult.directProfileId) !== profileId) {
+    throw new Error(`${resultPrefix} ist keiner einzelnen Person eindeutig zugeordnet.`);
+  }
+  if (participants[0].role && String(participants[0].role).trim().toLowerCase() !== 'athlete') {
+    throw new Error(`${resultPrefix} hat keine gültige individuelle Teilnehmerzuordnung.`);
   }
   if (participants[0].isReserve) {
     throw new Error(`${resultPrefix} ist als Reserve gekennzeichnet.`);
@@ -54,6 +69,15 @@ function createDynamicResultPresentationModel(
       !Number.isFinite(Number(resultValue.number))
       ? ''
       : `${resultValue.number}${resultValue.unit ? ` ${resultValue.unit}` : ''}`);
+  const discipline = String(canonicalResult.discipline || '');
+  const title = isCombined ? String(canonicalResult.resultTitle || '').trim() : '';
+  const label = title && !discipline.includes(title) ? [title, discipline].filter(Boolean).join(' · ') : discipline;
+  const labelParts = label.split(/\s*[/·]\s*/);
+  const components = isCombined && Array.isArray(canonicalResult.components)
+    ? canonicalResult.components.filter(component => typeof component === 'string')
+      .map(component => component.trim()).filter(component => component &&
+        !labelParts.some(part => part === component || part.endsWith(` ${component}`)))
+    : [];
 
   return {
     resultId,
@@ -76,7 +100,7 @@ function createDynamicResultPresentationModel(
     result: {
       id: resultId,
       resultType: String(canonicalResult.resultType || ''),
-      discipline: String(canonicalResult.discipline || ''),
+      discipline: [label, components.join(' / ')].filter(Boolean).join(' · '),
       category: String(canonicalResult.category || ''),
       round: String(canonicalResult.round || ''),
       placement: canonicalResult.placement ?? null,

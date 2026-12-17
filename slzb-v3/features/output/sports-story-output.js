@@ -65,17 +65,23 @@ function sportsStoryResultViewModel(row, competition) {
     throw new Error('Das kanonische Ergebnis-View-Model ist nicht verfügbar.');
   }
   const participants = Array.isArray(result.participants) ? result.participants : [];
-  const directProfileId = String(row?.athlete_profile_id || '');
+  const directProfileId = String(row?.athlete_profile_id || result.directProfileId || '');
+  const enriched = {
+    ...result,
+    directProfileId,
+    sourceTeamId: row?.source_data?._import?.source_team_id || result.sourceTeamId || null,
+    resultTitle: row?.title || result.resultTitle || ''
+  };
   if (
     String(result.resultType || row?.result_type || '').toLowerCase() !== 'individual' ||
     participants.length !== 1 ||
     !directProfileId ||
     participants[0].profileId
   ) {
-    return result;
+    return enriched;
   }
   return {
-    ...result,
+    ...enriched,
     participants: [{ ...participants[0], profileId: directProfileId }]
   };
 }
@@ -97,6 +103,10 @@ function sportsStoryResultSignature(row, result) {
     category: result.category || '',
     round: result.round || '',
     resultType: result.resultType || row?.result_type || '',
+    family: result.family || '',
+    sourceTeamId: result.sourceTeamId || null,
+    resultTitle: result.resultTitle || '',
+    components: result.components || [],
     resultText: result.value?.text || '',
     resultValue: result.value?.number ?? null,
     resultUnit: result.value?.unit || '',
@@ -1138,6 +1148,9 @@ function sportsStoryInitialSelection(options, storyType, context = {}) {
 
 async function sportsStoryDynamicPresentations(story, competition) {
   const selected = sportsStorySelectedResults(story.resultIds, competition.results || [], competition);
+  if (selected.some(({ row, result }) => String(row.id || result.id) !== String(result.id || ''))) {
+    throw new Error('Das ausgewählte Ergebnis ist nicht eindeutig zugeordnet.');
+  }
   const photo = story.athlete.photo
     ? { source: 'profile', profileId: story.profileId, url: story.athlete.photo }
     : null;

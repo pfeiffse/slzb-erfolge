@@ -52,12 +52,12 @@ test('event workspace opens dynamic athlete results and exports the same offline
         id: 'event-1', name: 'Berliner Meisterschaften', location: 'Berlin',
         participants: [profile],
         results: ['1000 m', 'Mehrkampf 500m/1500m/1000m/3000m'].map((discipline, index) => ({
-          id: `result-${index + 1}`, competition_id: 'event-1', athlete_profile_id: profile.id,
-          result_type: 'individual', discipline, round: 'Finale', placement: index + 1,
+          id: `result-${index + 1}`, competition_id: 'event-1', athlete_profile_id: index ? null : profile.id,
+          result_type: index ? 'ranking' : 'individual', discipline, round: 'Finale', placement: index + 1,
           result_text: index ? '170,228' : '15:42,18 min', status: 'bestaetigt',
-          source_data: { _import: { category: 'U18', result_status: 'OK' } },
+          source_data: { _import: { category: 'U18', result_status: 'OK', family: index ? 'combined' : 'time-speed' } },
           participants: [index
-            ? { participant_role: 'athlete', position: 1, profile: { name: profile.name } }
+            ? { athlete_profile_id: profile.id, participant_role: 'athlete', position: 1, profile: { id: profile.id, name: profile.name } }
             : { athlete_profile_id: profile.id, participant_role: 'athlete', position: 1, profile }]
         }))
       };
@@ -110,6 +110,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
     const frame = await frameElement.elementHandle().then(handle => handle.contentFrame());
     assert.deepEqual(await frame.evaluate(() => teamScenes.map(scene => scene.type)), ['athlete', 'intro', 'summary', 'intro', 'summary']);
     assert.deepEqual(await frame.evaluate(() => teamScenes.slice(1).map(scene => scene.presentation.result.id)), ['result-1', 'result-1', 'result-2', 'result-2']);
+    assert.equal(await frame.evaluate(() => teamScenes[4].presentation.result.placement), 2);
     assert.equal(await frame.locator('.athlete-scene').count(), 1);
     assert.equal(await frame.locator('.reference-result').count(), 0);
     await page.waitForTimeout(2200);
@@ -127,6 +128,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
     ]) {
       await next.click();
       await frame.getByText(text, { exact: true }).waitFor();
+      if (text === '170,228') await frame.getByText('2. Platz', { exact: true }).waitFor();
       previewStyles.push(await frame.locator('.headline').evaluate(node => {
         const style = getComputedStyle(node);
         return [node.textContent.trim(), style.fontFamily, style.fontSize, style.color, style.lineHeight];
@@ -156,6 +158,7 @@ test('event workspace opens dynamic athlete results and exports the same offline
     for (const text of ['1000 m', '15:42,18 min', 'Mehrkampf 500m/1500m/1000m/3000m', '170,228']) {
       await offline.locator('#next').click();
       await offline.getByText(text, { exact: true }).waitFor();
+      if (text === '170,228') await offline.getByText('2. Platz', { exact: true }).waitFor();
       const standaloneStyle = await offline.locator('.headline').evaluate(node => {
         const style = getComputedStyle(node);
         return [node.textContent.trim(), style.fontFamily, style.fontSize, style.color, style.lineHeight];
@@ -265,6 +268,30 @@ test('event workspace opens dynamic athlete results and exports the same offline
       .elementHandle().then(handle => handle.contentFrame());
     assert.deepEqual(await oneResultFrame.evaluate(() => teamScenes.map(scene => scene.type)), ['athlete', 'intro', 'summary']);
     assert.equal(await oneResultFrame.evaluate(() => teamScenes[1].presentation.result.id), 'result-1');
+    await page.locator('#sports-story-results input[value="result-1"]').uncheck();
+    await page.locator('#sports-story-results input[value="result-2"]').check();
+    await page.locator('#sports-story-results input[value="result-1"]').check();
+    await page.locator('#sports-story-preview-button').click();
+    await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+    const reverseFrame = await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse')
+      .elementHandle().then(handle => handle.contentFrame());
+    assert.deepEqual(await reverseFrame.evaluate(() => teamScenes.slice(1).map(scene => scene.presentation.result.id)),
+      ['result-2', 'result-2', 'result-1', 'result-1']);
+    const mismatchError = await page.evaluate(async () => {
+      const competition = window._competitionsVerwaltung[0];
+      const row = competition.results[1];
+      const viewModel = competitionResultToViewModel(row, competition);
+      try {
+        await broadcastErgebnisPresentationBauen(
+          { competition, result: { ...row, viewModel: { ...viewModel, id: 'other-result' } } },
+          null, {}, false
+        );
+        return '';
+      } catch (error) {
+        return error.message;
+      }
+    });
+    assert.match(mismatchError, /nicht eindeutig zugeordnet/);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

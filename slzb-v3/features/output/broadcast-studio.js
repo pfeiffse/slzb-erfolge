@@ -2825,14 +2825,11 @@ async function broadcastErgebnisPresentationBauen(selection, photo, crop, motion
     throw new Error('Die Originalkomponenten für die dynamische Ergebnispräsentation sind nicht verfügbar.');
   }
   const { competition, result } = selection;
-  const canonical = podiumResultViewModel(result, competition);
-  const participant = canonical.participants?.[0];
-  if (
-    String(canonical.resultType || '').toLowerCase() !== 'individual' ||
-    canonical.participants?.length !== 1
-  ) {
-    throw new Error('Die dynamische Monitor-Ausgabe unterstützt nur ein einzelnes Athletenergebnis.');
+  const canonical = sportsStoryResultViewModel(result, competition);
+  if (result.id && String(result.id) !== String(canonical.id || '')) {
+    throw new Error('Das ausgewählte Ergebnis ist nicht eindeutig zugeordnet.');
   }
+  const participant = canonical.participants?.[0];
   if (!participant?.profileId) {
     throw new Error('Das Ergebnis ist keinem Athletenprofil zugeordnet.');
   }
