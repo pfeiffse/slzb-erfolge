@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
+globalThis.ausgabeSzenenSteuerung = require('../../slzb-v3/features/athletes/athlete-renderers.js').ausgabeSzenenSteuerung;
 require('../../slzb-v3/features/events/competition-result-view-model.js');
 const podium = require('../../slzb-v3/features/output/podium-output.js');
 const {
@@ -657,19 +658,15 @@ test('more than three selected results are accepted and A3 output creates comple
   for (const row of rows) assert.ok(html.includes(`Athlete ${rows.indexOf(row)}`));
 });
 
-test('sports stories share all five PODIUM format dimensions and reduced-motion behavior', () => {
+test('sports stories use broadcast dimensions and reduced-motion behavior', () => {
   const expectedFormats = {
     'feed-4x5': [1080, 1350],
     'screen-16x9': [1920, 1080],
-    'screen-split': [960, 1080],
+    'screen-split': [1080, 1215],
     'reel-9x16': [1080, 1920],
     'print-a3-landscape': [420, 297]
   };
   for (const [format, dimensions] of Object.entries(expectedFormats)) {
-    assert.deepEqual(
-      [SPORTS_STORY_FORMATS[format].width, SPORTS_STORY_FORMATS[format].height],
-      [podium.PODIUM_FORMATS[format].width, podium.PODIUM_FORMATS[format].height]
-    );
     assert.deepEqual(
       [SPORTS_STORY_FORMATS[format].width, SPORTS_STORY_FORMATS[format].height],
       dimensions
@@ -712,16 +709,9 @@ test('sports stories share all five PODIUM format dimensions and reduced-motion 
     }
   }
   const html = createSportsStoryScreenHtml(model);
-  assert.match(html, /motion-off/);
-  assert.match(html, /staticScene\(\)/);
-  assert.match(html, /dataset\.phase='selection'/);
-  const branded = createSportsStoryScreenHtml(model, 'data:image/png;base64,UE5H');
-  assert.match(branded, /class="wipe-logo" src="data:image\/png;base64,UE5H"/);
-  assert.match(branded, /class="wipe-fallback">SLZB<\/span>/);
-  assert.match(branded, /\.wipe-logo\{[^}]*object-fit:contain;transform:skewX\(14deg\)\}/);
-  assert.doesNotMatch(branded, /\.wipe-logo\{[^}]*filter:/);
-  assert.doesNotMatch(html, /class="wipe-logo"/);
-  assert.match(html, /class="wipe-fallback">SLZB<\/span>/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+  assert.match(html, /sportsStoryReferenceResultHtml\(result,data\.competition,image,result\.crop\)/);
+  assert.doesNotMatch(html, /class="wipe-logo"|class="brand"/);
 });
 
 test('athlete reference layout uses only the selected canonical profile and results', () => {

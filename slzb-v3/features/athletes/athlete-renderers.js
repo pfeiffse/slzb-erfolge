@@ -364,6 +364,49 @@ function athletAusgabeSzenenLayout(output, format = 'events', availableWidth, av
   };
 }
 
+function ausgabeSzenenSteuerung(count, duration, motionEnabled, render, onPauseChange, options = {}) {
+  let index = options.initialIndex || 0;
+  let timer;
+  let stopped = false;
+  let paused = false;
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function clearTimer() {
+    clearTimeout(timer);
+    timer = null;
+    options.onTimer?.(null);
+  }
+  function schedule() {
+    clearTimer();
+    if (!stopped && !paused && count > 1) {
+      const delay = typeof duration === 'function' ? duration(index) : duration;
+      timer = setTimeout(() => show(index + 1), delay);
+      options.onTimer?.(timer);
+    }
+  }
+  function show(next) {
+    index = (next + count) % count;
+    render(index);
+    schedule();
+  }
+  function update() {
+    paused = !motionEnabled || preference.matches;
+    onPauseChange(paused);
+    schedule();
+  }
+  preference.addEventListener('change', update);
+  update();
+  show(index);
+  return {
+    previous: () => show(index - 1),
+    next: () => show(index + 1),
+    stop: () => {
+      stopped = true;
+      clearTimer();
+      preference.removeEventListener('change', update);
+    }
+  };
+}
+
 function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000, format = 'events') {
   if (
     !Array.isArray(outputs) ||
@@ -399,14 +442,19 @@ function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000, format = 'ev
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+.scene-controls{position:fixed;bottom:0;left:50%;transform:translateX(-50%);opacity:0}
+.scene-controls:hover,.scene-controls:focus-within{opacity:1}
+.scene-controls button{font:inherit;padding:.5em 1em}
 </style>
 </head>
 <body>
 <div id="athlete-stage" aria-label="Athletenausgabe"></div>
+<nav class="scene-controls" aria-label="Ausgaben wechseln" hidden><button type="button" id="previous">Zurück</button><button type="button" id="next">Weiter</button></nav>
 <script>
 const outputs=${images};
 const format=${sceneFormat};
 const athleteSceneLayout=${layoutFunction};
+${ausgabeSzenenSteuerung.toString()}
 let index=0;
 const stage=document.getElementById('athlete-stage');
 function renderOutput(){
@@ -424,11 +472,18 @@ function renderOutput(){
   stage.appendChild(image);
 }
 window.addEventListener('resize',renderOutput);
-renderOutput();
-if(outputs.length>1)setInterval(()=>{index=(index+1)%outputs.length;renderOutput()},${sceneDuration});
+const controls=document.querySelector('.scene-controls');
+const controller=ausgabeSzenenSteuerung(outputs.length,${sceneDuration},true,
+  next=>{index=next;renderOutput()},paused=>{controls.hidden=!paused||outputs.length<2});
+document.getElementById('previous').addEventListener('click',controller.previous);
+document.getElementById('next').addEventListener('click',controller.next);
 </script>
 </body>
 </html>`;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { ausgabeSzenenSteuerung };
 }
 
 // ── Twitter/X-Banner (1500×500) ──────────────────────────────

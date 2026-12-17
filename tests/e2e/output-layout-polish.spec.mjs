@@ -16,6 +16,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     "slzb-v3/features/output/a3-print-renderer.js",
     "slzb-v3/features/output/a3-layout-renderers.js",
     "slzb-v3/features/output/podium-output.js",
+    "slzb-v3/features/athletes/athlete-renderers.js",
     "slzb-v3/features/output/sports-story-output.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
@@ -176,14 +177,12 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     document.querySelectorAll(".scene").forEach(item => item.classList.remove("active"));
     scene.classList.add("active");
   });
-  await expect(page.locator(".format-reel .brand")).toBeHidden();
-  await expect(page.locator(".format-reel .story-label")).toBeHidden();
-  await expect(page.locator(".format-reel .result-card .result-photo")).toHaveCount(1);
+  await expect(page.locator(".reference-result .result-photo")).toHaveCount(1);
   await page.waitForTimeout(1200);
-  await expect(page.locator(".format-reel .scene.active .result-card .names")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".scene.active .reference-names")).toHaveCSS("opacity", "1");
   await page.screenshot({ path: testInfo.outputPath("reel-9x16-photo.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator(".format-reel .scene.active .result-card .names")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".scene.active .reference-names")).toHaveCSS("animation-name", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   const noPhotoStory = await createViewModel(
@@ -200,10 +199,10 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     document.querySelectorAll(".scene").forEach(item => item.classList.remove("active"));
     scene.classList.add("active");
   });
-  await expect(noPhotoPage.locator(".format-reel .result-photo")).toHaveCount(0);
-  await expect(noPhotoPage.locator(".format-reel .result-card")).toBeVisible();
+  await expect(noPhotoPage.locator(".reference-result .result-photo")).toHaveCount(0);
+  await expect(noPhotoPage.locator(".reference-result")).toBeVisible();
   await noPhotoPage.waitForTimeout(1200);
-  await expect(noPhotoPage.locator(".format-reel .scene.active .result-card .names")).toHaveCSS("opacity", "1");
+  await expect(noPhotoPage.locator(".scene.active .reference-names")).toHaveCSS("opacity", "1");
   await noPhotoPage.screenshot({ path: testInfo.outputPath("reel-9x16-no-photo.png") });
   await noPhotoPage.close();
 
@@ -415,9 +414,6 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     transitionPage.off("pageerror", onPageError);
     await transitionPage.close();
   };
-  const fastStoryHtml = html => html
-    .replace(/dataset\.duration='(?:1800|3600|5000)'/g, "dataset.duration='1800'")
-    .replace("scene.dataset.duration=String(3600+Math.max(0,page.results.length-1)*900)", "scene.dataset.duration='1800'");
   let reducedMotionHtml;
   for (const format of ["screen-split", "screen-16x9", "reel-9x16"]) {
     const story = await createViewModel(
@@ -425,32 +421,21 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
       rows,
       { "profile-1": assets.photo }
     );
-    const pages = await page.evaluate(viewModel => window.paginateStoryResults(viewModel), story);
-    expect(pages).toHaveLength(format === "reel-9x16" ? 3 : 4);
-    expect(pages.flatMap(resultPage => resultPage.results)).toHaveLength(7);
     const screenHtml = await page.evaluate(({ viewModel, logo }) =>
       window.createSportsStoryScreenHtml(viewModel, logo),
     { viewModel: story, logo: assets.logoData });
-    expect(screenHtml).toContain(`class="wipe-logo" src="${assets.logoData}"`);
-    if (format === "screen-split") reducedMotionHtml = fastStoryHtml(screenHtml);
-    const phases = [
-      "intro",
-      ...pages.map(resultPage => `results-page-${resultPage.index}`),
-      ...(format === "reel-9x16" ? ["outro"] : [])
-    ];
-    await page.setViewportSize(format === "reel-9x16"
+    if (format === "screen-split") reducedMotionHtml = screenHtml;
+    const storyPage = await page.context().newPage();
+    await storyPage.setViewportSize(format === "reel-9x16"
       ? { width: 1080, height: 1920 }
-      : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 });
-    await checkTransitionSequence(
-      fastStoryHtml(screenHtml),
-      phases.map((phase, index) => [phase, phases[(index + 1) % phases.length]]),
-      "storyWipe",
-      format === "reel-9x16"
-        ? { width: 1080, height: 1920 }
-        : format === "screen-split" ? { width: 960, height: 1080 } : { width: 1920, height: 1080 },
-      `story-${format}.png`,
-      `story-logo-wipe-${format}.png`
-    );
+      : format === "screen-split" ? { width: 1080, height: 1215 } : { width: 1920, height: 1080 });
+    await storyPage.setContent(screenHtml);
+    await expect(storyPage.locator(".scene .reference-result")).toHaveCount(7);
+    await expect(storyPage.locator(".scene.active")).toHaveAttribute("data-phase", "result-0");
+    await expect.poll(() => storyPage.locator(".scene.active").getAttribute("data-phase"),
+      { timeout: 5000 }).toBe("result-1");
+    await storyPage.screenshot({ path: testInfo.outputPath(`story-${format}.png`) });
+    await storyPage.close();
   }
 
   const fastPodiumHtml = html => html
@@ -510,18 +495,15 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   }
 
   const reducedMotionPage = await page.context().newPage();
-  await reducedMotionPage.setContent(reducedMotionHtml);
   await reducedMotionPage.emulateMedia({ reducedMotion: "reduce" });
-  await reducedMotionPage.waitForFunction(() =>
-    document.querySelector(".story-screen")?.classList.contains("static-paging")
-  );
-  await expect(reducedMotionPage.locator(".story-page[data-page='1'].active")).toBeVisible();
-  await expect(reducedMotionPage.locator(".broadcast-wipe.cover, .broadcast-wipe.reveal")).toHaveCount(0);
-  await reducedMotionPage.locator(".story-page[data-page='1'] [data-page-action='next']").click();
-  await expect(reducedMotionPage.locator(".story-page[data-page='2'].active")).toBeVisible();
+  await reducedMotionPage.setContent(reducedMotionHtml);
+  await expect(reducedMotionPage.locator(".scene.active")).toHaveAttribute("data-phase", "result-0");
+  await reducedMotionPage.locator("#next").focus();
+  await reducedMotionPage.locator("#next").click();
+  await expect(reducedMotionPage.locator(".scene.active")).toHaveAttribute("data-phase", "result-1");
   await reducedMotionPage.close();
 
-  for (const html of [reducedMotionHtml, reducedPodiumHtml]) {
+  for (const html of [reducedPodiumHtml]) {
     const interruptedPage = await page.context().newPage();
     await interruptedPage.setContent(html);
     await interruptedPage.waitForSelector(".broadcast-wipe.hold", { state: "attached" });
@@ -543,17 +525,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   const motionOffPage = await page.context().newPage();
   await motionOffPage.setContent(motionOffHtml);
   await expect(motionOffPage.locator(".scene.active")).toHaveCount(1);
-  await expect(motionOffPage.locator(".scene.active")).toHaveAttribute("data-phase", "results-page-1");
-  await expect(motionOffPage.locator(".broadcast-wipe.cover, .broadcast-wipe.reveal")).toHaveCount(0);
-  await expect(motionOffPage.locator(".wipe-fallback")).toHaveText("SLZB");
-  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
-  const brokenLogoHtml = reducedMotionHtml.replace(
-    `class="wipe-logo" src="${assets.logoData}"`,
-    'class="wipe-logo" src="data:image/png;base64,UE5H"'
-  );
-  await motionOffPage.setContent(brokenLogoHtml);
-  await expect(motionOffPage.locator(".wipe-logo")).toHaveCount(0);
-  await expect(motionOffPage.locator(".wipe-fallback")).not.toHaveAttribute("hidden");
+  await expect(motionOffPage.locator(".scene.active")).toHaveAttribute("data-phase", "result-0");
   await motionOffPage.close();
 });
 
@@ -669,20 +641,20 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   await standalone.route("**/*", route => route.abort());
   await standalone.emulateMedia({ reducedMotion: "reduce" });
   await standalone.setContent(fixture.resultHtml);
-  expect(await standalone.locator(".result-card .reference-result").evaluate(node => node.outerHTML))
+  expect(await standalone.locator(".reference-result").evaluate(node => node.outerHTML))
     .toBe(fixture.resultPreview);
   await standalone.close();
   const athleteStandalone = await page.context().newPage();
   await athleteStandalone.route("**/*", route => route.abort());
   await athleteStandalone.emulateMedia({ reducedMotion: "reduce" });
   await athleteStandalone.setContent(fixture.athleteHtml);
-  expect(await athleteStandalone.locator(".scene.active .reference-athlete").evaluate(node => node.outerHTML))
-    .toBe(fixture.athletePreview);
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("Schwimmen · 11 · Landeskader");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("100 m · U18 · Finale · 12,34 s · Silber · 2. Platz");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).toContainText("200 m · DNF");
-  await expect(athleteStandalone.locator(".scene.active .reference-athlete")).not.toContainText("Bronze");
-  await expect(athleteStandalone.locator(".scene.active [data-result-id]")).toHaveCount(2);
+  expect(fixture.athletePreview).toContain("Schwimmen · 11 · Landeskader");
+  await expect(athleteStandalone.locator(".scene .reference-result")).toHaveCount(2);
+  await expect(athleteStandalone.locator(".scene.active .reference-result")).toContainText("12,34 s");
+  await athleteStandalone.locator("#next").focus();
+  await athleteStandalone.locator("#next").click();
+  await expect(athleteStandalone.locator(".scene.active .reference-result")).toContainText("DNF");
+  await expect(athleteStandalone.locator(".scene.active .reference-result")).not.toContainText("Bronze");
   await athleteStandalone.close();
   const cropStandalone = await page.context().newPage();
   await cropStandalone.emulateMedia({ reducedMotion: "reduce" });

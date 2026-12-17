@@ -111,7 +111,7 @@ test("standalone embeds finished renderer images without external dependencies",
   assert.ok(html.includes(second.dataUrl));
   assert.ok(html.includes("athletAusgabeSzenenLayout"));
   assert.ok(html.includes("background:#000"));
-  assert.ok(html.includes("setInterval"));
+  assert.ok(html.includes("ausgabeSzenenSteuerung"));
   assert.ok(!/https?:\/\//.test(html));
   assert.ok(!html.includes("wipe"));
   assert.throws(
