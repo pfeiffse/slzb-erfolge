@@ -126,6 +126,43 @@ test('athlete monitor presentation accepts one result and multiple results', () 
   assert.equal(multi.results.length, 2);
 });
 
+test('dynamic team and relay stories retain canonical result IDs and stored member order', () => {
+  const members = [
+    { athlete_profile_id: 'p2', participant_role: 'Startläufer', position: 1, profile: { id: 'p2', name: 'Zoe Zweite' } },
+    { athlete_profile_id: 'p1', participant_role: 'Schlussläufer', position: 2, profile: { id: 'p1', name: 'Alex Erste' } }
+  ];
+  const rows = [
+    { ...result('team-result', { resultType: 'team', participants: members }), title: 'SLZB Team' },
+    { ...result('relay-result', { resultType: 'relay', participants: members }), title: '4 × 100 m Staffel' }
+  ];
+
+  for (const [storyType, resultId, label] of [
+    ['team-result', 'team-result', 'SLZB Team'],
+    ['relay-result', 'relay-result', '4 × 100 m Staffel']
+  ]) {
+    const story = createSportsStoryViewModel(
+      definition(storyType, [resultId]),
+      rows,
+      competition
+    );
+    assert.deepEqual(story.resultIds, [resultId]);
+    assert.equal(story.results[0].teamName, label);
+    assert.deepEqual(
+      story.results[0].participants.map(person => [person.profileId, person.name, person.position]),
+      [['p2', 'Zoe Zweite', 1], ['p1', 'Alex Erste', 2]]
+    );
+  }
+
+  assert.throws(
+    () => createSportsStoryViewModel(definition('team-result', ['relay-result']), rows, competition),
+    /kanonisches Mannschaftsergebnis/
+  );
+  assert.throws(
+    () => createSportsStoryViewModel(definition('relay-result', ['team-result']), rows, competition),
+    /kanonisches Staffelergebnis/
+  );
+});
+
 test('single, athlete and selected-event stories use neutral labels and canonical IDs', () => {
   const single = createSportsStoryViewModel(
     definition('single-result', ['r1']),
@@ -158,7 +195,9 @@ test('single, athlete and selected-event stories use neutral labels and canonica
   assert.deepEqual(SPORTS_STORY_LABELS, {
     'single-result': 'Ergebnis',
     'athlete-selected-results': 'Ausgewählte Ergebnisse',
-    'selected-event-results': 'Ausgewählte SLZB-Ergebnisse'
+    'selected-event-results': 'Ausgewählte SLZB-Ergebnisse',
+    'team-result': 'Mannschaftsergebnis',
+    'relay-result': 'Staffelergebnis'
   });
 });
 

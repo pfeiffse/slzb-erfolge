@@ -28,7 +28,9 @@ const SPORTS_STORY_FORMATS = Object.fromEntries(
 const SPORTS_STORY_LABELS = {
   'single-result': 'Ergebnis',
   'athlete-selected-results': 'Ausgewählte Ergebnisse',
-  'selected-event-results': 'Ausgewählte SLZB-Ergebnisse'
+  'selected-event-results': 'Ausgewählte SLZB-Ergebnisse',
+  'team-result': 'Mannschaftsergebnis',
+  'relay-result': 'Staffelergebnis'
 };
 
 const SPORTS_STORY_BLOCKED_STATUSES = new Set([
@@ -190,6 +192,19 @@ function createSportsStoryViewModel(definition, results, competition, options = 
   if (storyType === 'single-result' && selected.length !== 1) {
     throw new Error('Ein Einzelergebnis benötigt genau ein ausgewähltes Ergebnis.');
   }
+  if (['team-result', 'relay-result'].includes(storyType)) {
+    if (selected.length !== 1) {
+      throw new Error('Eine Mannschafts- oder Staffelausgabe benötigt genau ein Ergebnis.');
+    }
+    const expectedType = storyType === 'relay-result' ? 'relay' : 'team';
+    if (String(selected[0].result.resultType || '').toLowerCase() !== expectedType) {
+      throw new Error(
+        storyType === 'relay-result'
+          ? 'Für eine Staffelausgabe muss ein kanonisches Staffelergebnis ausgewählt werden.'
+          : 'Für eine Mannschaftsausgabe muss ein kanonisches Mannschaftsergebnis ausgewählt werden.'
+      );
+    }
+  }
   if (storyType === 'athlete-selected-results') {
     const profileId = String(definition.profileId || '');
     if (!profileId) {
@@ -230,6 +245,12 @@ function createSportsStoryViewModel(definition, results, competition, options = 
       resultType,
       isTeam: ['team', 'relay', 'mixed', 'match'].includes(resultType.toLowerCase()) ||
         participants.length > 1,
+      teamName: String(
+        result.resultTitle ||
+        result.sourceContext?.relay_name ||
+        result.sourceContext?.team_name ||
+        ''
+      ),
       discipline: result.discipline || '',
       category: result.category || '',
       round: result.round || '',
@@ -1234,6 +1255,8 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             <option value="single-result">Einzelergebnis</option>
             <option value="athlete-selected-results">Athleten-Ergebnisse</option>
             <option value="selected-event-results">Ausgewählte Event-Ergebnisse</option>
+              <option value="team-result">Mannschaftsergebnis</option>
+              <option value="relay-result">Staffelergebnis</option>
           </select>
         </label>
         <label>Ausgabeformat
@@ -1297,6 +1320,15 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   const previewButton = modal.querySelector('#sports-story-preview-button');
   const createButton = modal.querySelector('#sports-story-create-button');
   typeSelect.value = initialSelection.storyType;
+  const configureTeamFormats = () => {
+    const dynamicTeamResult = ['team-result', 'relay-result'].includes(typeSelect.value);
+    for (const option of formatSelect.options) {
+      option.disabled = dynamicTeamResult &&
+        !['screen-16x9', 'screen-split', 'reel-9x16'].includes(option.value);
+    }
+    if (dynamicTeamResult) formatSelect.value = 'screen-16x9';
+  };
+  configureTeamFormats();
   let selectedIds = new Set(initialSelection.resultIds);
   let previewVersion = 0;
   let currentViewModel = null;
@@ -1393,25 +1425,37 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   };
   const renderResults = () => {
     const type = typeSelect.value;
+    const oneResult = ['single-result', 'team-result', 'relay-result'].includes(type);
     profileLabel.hidden = type !== 'athlete-selected-results';
     profileLabel.style.display = profileLabel.hidden ? 'none' : 'block';
     resultList.replaceChildren();
-    const visible = getVisibleOptions();
-    if (type === 'single-result') {
+    const visible = getVisibleOptions().filter(item => {
+      if (typeSelect.value === 'team-result') {
+        return String(item.result.resultType || '').toLowerCase() === 'team';
+      }
+      if (typeSelect.value === 'relay-result') {
+        return String(item.result.resultType || '').toLowerCase() === 'relay';
+      }
+      return true;
+    });
+    selectedIds = new Set([...selectedIds].filter(id =>
+      visible.some(item => item.id === id)
+    ));
+    if (oneResult) {
       selectedIds = new Set(selectedIds.size ? [...selectedIds].slice(0, 1) : []);
     }
     for (const item of visible) {
       const label = document.createElement('label');
       label.style.cssText = 'display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid #d5dbe2;border-radius:8px';
       const input = document.createElement('input');
-      input.type = type === 'single-result' ? 'radio' : 'checkbox';
+      input.type = oneResult ? 'radio' : 'checkbox';
       input.name = 'sports-story-result';
       input.value = item.id;
       input.checked = selectedIds.has(item.id);
       const text = document.createElement('span');
       text.textContent = item.label;
       input.addEventListener('change', () => {
-        if (type === 'single-result') selectedIds = new Set([item.id]);
+        if (oneResult) selectedIds = new Set([item.id]);
         else if (input.checked) selectedIds.add(item.id);
         else selectedIds.delete(item.id);
         updateCount();
@@ -1438,7 +1482,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   if (initialSelection.profileId) profileSelect.value = initialSelection.profileId;
   typeSelect.addEventListener('change', () => {
     selectedIds = new Set();
+    configureTeamFormats();
     renderResults();
+    formatSelect.dispatchEvent(new Event('change'));
     invalidatePreview();
   });
   profileSelect.addEventListener('change', () => {
@@ -1507,6 +1553,44 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
           if (version !== previewVersion) return;
           try {
             outputHtml = frame.contentWindow.broadcastResultStandaloneHtml();
+            createButton.textContent = 'Standalone herunterladen';
+            createButton.disabled = false;
+          } catch (error) {
+            currentViewModel = null;
+            errorArea.textContent = error.message || 'Die dynamische Vorschau konnte nicht erstellt werden.';
+            errorArea.hidden = false;
+          }
+        }, { once: true });
+        frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
+        previewArea.append(frame);
+      } else if (
+        ['team-result', 'relay-result'].includes(storyType) &&
+        ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format)
+      ) {
+        const manifestId = `slzb_team_result_preview_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(manifestId, JSON.stringify({
+          mode: 'team-result',
+          storyType,
+          competition: currentViewModel.competition,
+          result: currentViewModel.results[0],
+          format: format === 'screen-split' ? 'split' : format === 'reel-9x16' ? 'reel' : 'events',
+          motion: currentViewModel.motion
+        }));
+        pendingManifestId = manifestId;
+        const frame = document.createElement('iframe');
+        frame.title = storyType === 'relay-result'
+          ? 'Vorschau der dynamischen Staffelausgabe'
+          : 'Vorschau der dynamischen Mannschaftsausgabe';
+        const ratio = format === 'screen-split' ? '8/9' : format === 'reel-9x16' ? '9/16' : '16/9';
+        const width = format === 'screen-split' ? 'min(100%, 53.333vh)'
+          : format === 'reel-9x16' ? 'min(100%, 33.75vh)' : '100%';
+        frame.style.cssText = `display:block;width:${width};aspect-ratio:${ratio};margin:auto;border:0;background:#020b18`;
+        frame.addEventListener('load', () => {
+          localStorage.removeItem(manifestId);
+          if (pendingManifestId === manifestId) pendingManifestId = null;
+          if (version !== previewVersion) return;
+          try {
+            outputHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
             createButton.textContent = 'Standalone herunterladen';
             createButton.disabled = false;
           } catch (error) {

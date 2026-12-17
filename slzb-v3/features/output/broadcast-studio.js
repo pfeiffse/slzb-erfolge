@@ -829,7 +829,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload2&' +
+    'sports-broadcast.html?v=20261217-output-006b2e&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -3116,7 +3116,7 @@ async function broadcastErgebnisAusgabeStarten(downloadStandalone = false) {
   if(downloadStandalone)query.set('download','standalone');
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload2&'+query.toString(),
+    'sports-broadcast.html?v=20261217-output-006b2e&'+query.toString(),
     '_blank',
     'noopener'
   );
@@ -3314,7 +3314,7 @@ async function broadcastProgrammAusgabeStarten(){
   localStorage.setItem(manifestId,JSON.stringify(manifest));
   console.log('[Broadcast Programm] Manifest:',manifest);
   const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
-  window.open('sports-broadcast.html?v=floatingdownload2&'+params.toString(),'_blank','noopener');
+  window.open('sports-broadcast.html?v=20261217-output-006b2e&'+params.toString(),'_blank','noopener');
 }
 
 function broadcastTeamVorstellenOeffnen() {
@@ -4442,7 +4442,7 @@ async function broadcastTeamAusgabeErzeugen(standalone = false) {
   );
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload2&' +
+    'sports-broadcast.html?v=20261217-output-006b2e&' +
       params.toString(),
     '_blank',
     'noopener'
@@ -4586,6 +4586,12 @@ async function renderBroadcastStudio() {
         <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button type="button" class="btn btn-primary" onclick="broadcastPodiumOeffnen()">
           Podium
+        </button>
+        <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('team-result')">
+          Mannschaftsergebnis
+        </button>
+        <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('relay-result')">
+          Staffelergebnis
         </button>
         <button type="button" class="btn btn-outline" onclick="broadcastSportsStoryOeffnen('single-result')">
           Einzelergebnis

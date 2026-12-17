@@ -548,15 +548,14 @@ test('result-linked media requires explicit channel photo permission and an exac
       teamRows,
       competition
     );
-    assert.deepEqual(
-      await podiumApprovedEventMediaByResultId(
-        teamVm,
-        definition('feed-4x5', teamRows),
-        'social',
-        { ...competition, results: teamRows }
-      ),
-      {}
+    const approvedTeam = await podiumApprovedEventMediaByResultId(
+      teamVm,
+      definition('feed-4x5', teamRows),
+      'social',
+      { ...competition, results: teamRows }
     );
+    assert.equal(approvedTeam[teamRow.id].resultId, teamRow.id);
+    assert.equal(approvedTeam[teamRow.id].mediaId, 'media-team');
 
     const mismatched = {
       ...row,
@@ -624,6 +623,26 @@ test('partial podiums are visible as blockers and never receive inferred places'
   assert.equal(candidates.length, 1);
   assert.match(candidates[0].blocker, /Platz 3 fehlt/);
   assert.deepEqual(candidates[0].resultIds, ['result-1', 'result-2']);
+  assert.equal(candidates[0].validForDynamicPresentation, true);
+
+  const partial = createPodiumOutputViewModel(
+    {
+      ...definition('screen-16x9', results.slice(0, 2)),
+      presentationMode: 'dynamic'
+    },
+    results.slice(0, 2),
+    competition
+  );
+  assert.deepEqual(partial.results.map(item => item.placement), [1, 2]);
+  assert.deepEqual(partial.resultIds, ['result-1', 'result-2']);
+  assert.throws(
+    () => createPodiumOutputViewModel(
+      definition('screen-16x9', results.slice(0, 2)),
+      results.slice(0, 2),
+      competition
+    ),
+    /genau drei ausgewählte Ergebnisse/
+  );
 });
 
 test('no, all and partial approved photos render in both formats without broken states', async () => {

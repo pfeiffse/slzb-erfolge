@@ -201,6 +201,9 @@ function findPodiumCandidates(results, competition) {
         ? byPlacement.get(placement)[0]
         : null
     );
+    const ambiguousPlacements = [1, 2, 3].filter(placement =>
+      (byPlacement.get(placement) || []).length > 1
+    );
     const missing = selected
       .map((result, index) => result ? null : index + 1)
       .filter(Boolean);
@@ -220,6 +223,13 @@ function findPodiumCandidates(results, competition) {
       round: labels.round,
       results: selected.filter(Boolean),
       resultIds: selected.filter(Boolean).map(result => result.id),
+      missingPlacements: missing,
+      ambiguousPlacements,
+      validForDynamicPresentation:
+        selected.some(Boolean) &&
+        !ambiguousPlacements.length &&
+        !participantsMissing &&
+        !statusBlocked,
       blocker: missing.length
         ? `Das Podium ist unvollständig: Platz ${missing.join(', ')} fehlt oder ist mehrfach belegt.`
         : participantsMissing
@@ -242,10 +252,18 @@ function createPodiumOutputViewModel(definition, results, competition, options =
   if (!PODIUM_FORMATS[definition.format]) {
     throw new Error('Das gewählte Ausgabeformat wird nicht unterstützt.');
   }
-  if (!Array.isArray(definition.resultIds) || definition.resultIds.length !== 3) {
-    throw new Error('Ein Podium benötigt genau drei ausgewählte Ergebnisse.');
+  const dynamicPresentation = definition.presentationMode === 'dynamic';
+  if (
+    !Array.isArray(definition.resultIds) ||
+    (dynamicPresentation
+      ? definition.resultIds.length < 1 || definition.resultIds.length > 3
+      : definition.resultIds.length !== 3)
+  ) {
+    throw new Error(dynamicPresentation
+      ? 'Eine dynamische Podiumsausgabe benötigt mindestens eine und höchstens drei vorhandene Platzierungen.'
+      : 'Ein Podium benötigt genau drei ausgewählte Ergebnisse.');
   }
-  if (new Set(definition.resultIds.map(String)).size !== 3) {
+  if (new Set(definition.resultIds.map(String)).size !== definition.resultIds.length) {
     throw new Error('Ein Ergebnis darf im Podium nicht doppelt vorkommen.');
   }
   const mediaMode = definition.media?.mode || 'auto';
@@ -294,11 +312,15 @@ function createPodiumOutputViewModel(definition, results, competition, options =
 
   const placements = viewModels.map(result => result.placement);
   if (
-    placements.some(placement => !Number.isInteger(placement)) ||
-    new Set(placements).size !== 3 ||
-    ![1, 2, 3].every(placement => placements.includes(placement))
+    placements.some(placement =>
+      !Number.isInteger(placement) || ![1, 2, 3].includes(placement)
+    ) ||
+    new Set(placements).size !== placements.length ||
+    (!dynamicPresentation && placements.length !== 3)
   ) {
-    throw new Error('Für ein Podium müssen die eindeutigen Plätze 1, 2 und 3 vorliegen.');
+    throw new Error(dynamicPresentation
+      ? 'Für eine dynamische Podiumsausgabe müssen die vorhandenen Platzierungen eindeutig und gültig sein.'
+      : 'Für ein Podium müssen die eindeutigen Plätze 1, 2 und 3 vorliegen.');
   }
 
   const sorted = [...viewModels].sort((a, b) => a.placement - b.placement);
@@ -323,6 +345,7 @@ function createPodiumOutputViewModel(definition, results, competition, options =
   const approvedMedia = options.approvedProfileMediaById || {};
   const approvedEventMedia = options.approvedEventMediaByResultId || {};
   const projectedResults = sorted.map(result => {
+    const sourceRow = sourceByResultId.get(String(result.id));
     const participants = result.participants.map(participant => ({
       profileId: participant.profileId || null,
       name: participant.name,
@@ -337,6 +360,17 @@ function createPodiumOutputViewModel(definition, results, competition, options =
 
     return {
       id: result.id,
+      resultType: result.resultType || '',
+      teamName: String(
+        result.resultTitle ||
+        sourceRow?.title ||
+        sourceRow?.source_data?._import?.relay_name ||
+        sourceRow?.source_data?._import?.team_name ||
+        ''
+      ),
+      discipline: result.discipline || '',
+      category: result.category || '',
+      round: result.round || '',
       placement: result.placement,
       resultText: result.value?.text || '',
       resultValue: result.value?.number ?? null,
@@ -1198,10 +1232,16 @@ function podiumOpenError(message) {
 }
 
 function podiumDefinitionFor(group, format, mediaMode, motionEnabled) {
+  const dynamicPresentation = [
+    'screen-16x9',
+    'screen-split',
+    'reel-9x16'
+  ].includes(format);
   return {
     family: 'podium',
     resultIds: [...group.resultIds],
     format,
+    ...(dynamicPresentation ? { presentationMode: 'dynamic' } : {}),
     theme: 'slzb-default',
     media: { mode: mediaMode },
     motion: { enabled: motionEnabled }
@@ -1359,8 +1399,8 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
     const people = peopleByResultId.get(resultId) || [];
     const result = vm.results.find(item => String(item.id) === resultId);
     if (
-      result?.isTeam ||
-      people.length !== 1 ||
+      !result ||
+      !people.length ||
       people.some(person =>
       !person.profileId ||
       !allowedNames.has(podiumPrivacyNameKey(person.name)) ||
@@ -1463,9 +1503,42 @@ async function buildPodiumPreview(competition, group, format, mediaMode, motionE
   );
 }
 
+function podiumDynamicPreviewFrame(viewModel, title) {
+  const manifestId = `slzb_podium_preview_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  localStorage.setItem(manifestId, JSON.stringify({
+    mode: 'podium',
+    competition: viewModel.competition,
+    discipline: viewModel.discipline,
+    results: viewModel.results,
+    format: viewModel.format === 'screen-split'
+      ? 'split'
+      : viewModel.format === 'reel-9x16' ? 'reel' : 'events',
+    motion: viewModel.motion
+  }));
+  const frame = document.createElement('iframe');
+  frame.title = title;
+  const ratio = viewModel.format === 'screen-split'
+    ? '8 / 9'
+    : viewModel.format === 'reel-9x16' ? '9 / 16' : '16 / 9';
+  const width = viewModel.format === 'screen-split'
+    ? 'min(100%, 53.333vh)'
+    : viewModel.format === 'reel-9x16' ? 'min(100%, 33.75vh)' : '100%';
+  frame.style.cssText = `display:block;width:${width};aspect-ratio:${ratio};margin:0 auto;border:0;background:#020b18`;
+  frame.addEventListener('load', () => {
+    localStorage.removeItem(manifestId);
+    try {
+      frame._standaloneHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
+    } catch (error) {
+      frame._presentationError = error;
+    }
+  }, { once: true });
+  frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
+  return frame;
+}
+
 function podiumOutputGroupFromSelect(select, candidates) {
   const candidate = candidates[Number(select?.value)];
-  if (!candidate || candidate.blocker) {
+  if (!candidate || (candidate.blocker && !candidate.validForDynamicPresentation)) {
     throw new Error(candidate?.blocker || 'Bitte ein vollständiges Podium auswählen.');
   }
   return candidate;
@@ -1480,7 +1553,7 @@ function openPodiumOutput(competitionId) {
     return;
   }
   const candidates = findPodiumCandidates(competition.results, competition);
-  const usable = candidates.filter(candidate => !candidate.blocker);
+  const usable = candidates.filter(candidate => candidate.validForDynamicPresentation);
   if (!usable.length) {
     toast(
       candidates.length
@@ -1509,15 +1582,15 @@ function openPodiumOutput(competitionId) {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
         <label>Disziplin
           <select id="podium-output-group" style="display:block;width:100%;margin-top:5px">
-            ${usable.map((candidate, index) => `<option value="${index}">${esc([candidate.discipline,candidate.category,candidate.round].filter(Boolean).join(' · '))}</option>`).join('')}
+            ${usable.map((candidate, index) => `<option value="${index}">${esc([candidate.discipline,candidate.category,candidate.round].filter(Boolean).join(' · '))}${candidate.missingPlacements.length ? ` · unvollständig (Platz ${candidate.missingPlacements.join(', ')} fehlt)` : ''}</option>`).join('')}
           </select>
         </label>
         <label>Ausgabe
           <select id="podium-output-format" style="display:block;width:100%;margin-top:5px">
-            <option value="feed-4x5">Social Feed 4:5</option>
             <option value="screen-16x9">Monitor Vollbild 16:9</option>
             <option value="screen-split">Monitor Split 8:9 (50:50)</option>
             <option value="reel-9x16">Reel / Story 9:16</option>
+            <option value="feed-4x5">Social Feed 4:5</option>
             <option value="print-a3-landscape">A3 quer</option>
           </select>
         </label>
@@ -1562,6 +1635,9 @@ function openPodiumOutput(competitionId) {
     const media = result.selectedMedia || {};
     return `${result.id}|${media.source || ''}|${media.mediaId || media.profileId || media.url || ''}|${format}`;
   };
+  const selectedCandidate = () => usable[Number(groupSelect.value)];
+  const isScreenFormat = format =>
+    ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format);
   const restoreCrops = viewModel => {
     for (const result of viewModel.results) {
       const saved = typeof outputBildCropFormatLaden === 'function'
@@ -1602,6 +1678,25 @@ function openPodiumOutput(competitionId) {
       await renderPodiumFeed(canvas, currentViewModel);
       return;
     }
+    if (isScreenFormat(format)) {
+      const frame = podiumDynamicPreviewFrame(
+        currentViewModel,
+        format === 'screen-split' ? 'Vorschau des dynamischen PODIUM Monitor Split'
+          : format === 'reel-9x16' ? 'Vorschau des dynamischen PODIUM Reel'
+            : 'Vorschau des dynamischen PODIUM Monitor Full'
+      );
+      frame.addEventListener('load', () => {
+        if (version !== previewVersion) return;
+        try {
+          screenHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
+          createButton.disabled = false;
+        } catch (error) {
+          podiumOpenError(error.message);
+        }
+      }, { once: true });
+      previewArea.replaceChildren(frame);
+      return;
+    }
     const logoDataUrl = await podiumLogoDataUrl();
     if (version !== previewVersion) return;
     screenHtml = format === 'print-a3-landscape'
@@ -1627,8 +1722,8 @@ function openPodiumOutput(competitionId) {
     createButton.disabled = true;
   };
   const setFormatUi = () => {
-    const isScreenFormat = ['screen-16x9', 'screen-split', 'reel-9x16'].includes(formatSelect.value);
-    motionLabel.hidden = !isScreenFormat;
+    const dynamicScreen = isScreenFormat(formatSelect.value);
+    motionLabel.hidden = !dynamicScreen;
     motionLabel.style.display = motionLabel.hidden ? 'none' : 'flex';
     motionLabel.lastChild.textContent = formatSelect.value === 'reel-9x16'
       ? ' Bewegung im Reel / in der Story' : ' Bewegung auf dem Schulmonitor';
@@ -1637,10 +1732,25 @@ function openPodiumOutput(competitionId) {
         : 'Standalone herunterladen';
     invalidatePreview();
   };
+  const configureCandidateFormats = () => {
+    const partial = (selectedCandidate()?.results.length || 0) < 3;
+    for (const option of formatSelect.options) {
+      option.disabled = partial &&
+        !isScreenFormat(option.value);
+    }
+    if (partial && !isScreenFormat(formatSelect.value)) {
+      formatSelect.value = 'screen-16x9';
+      setFormatUi();
+    }
+  };
   formatSelect.addEventListener('change', setFormatUi);
-  groupSelect.addEventListener('change', invalidatePreview);
+  groupSelect.addEventListener('change', () => {
+    configureCandidateFormats();
+    invalidatePreview();
+  });
   mediaSelect.addEventListener('change', invalidatePreview);
   motionSelect.addEventListener('change', invalidatePreview);
+  configureCandidateFormats();
   setFormatUi();
 
   previewButton.addEventListener('click', async () => {
@@ -1655,6 +1765,9 @@ function openPodiumOutput(competitionId) {
         groupSelect,
         usable
       );
+      if (group.results.length < 3 && !isScreenFormat(format)) {
+        throw new Error('Unvollständige Podien sind nur als dynamische Bildschirm- oder Reel-Präsentation verfügbar.');
+      }
       const viewModel = await buildPodiumPreview(
         competition,
         group,
@@ -1675,6 +1788,23 @@ function openPodiumOutput(competitionId) {
         await renderPodiumFeed(canvas, viewModel);
         if (version !== previewVersion) return;
         previewArea.append(canvas);
+      } else if (isScreenFormat(format)) {
+        const title = format === 'screen-split'
+          ? 'Vorschau des dynamischen PODIUM Monitor Split'
+          : format === 'reel-9x16' ? 'Vorschau des dynamischen PODIUM Reel'
+            : 'Vorschau des dynamischen PODIUM Monitor Full';
+        const frame = podiumDynamicPreviewFrame(viewModel, title);
+        frame.addEventListener('load', () => {
+          if (version !== previewVersion) return;
+          try {
+            screenHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
+            currentViewModel = viewModel;
+            createButton.disabled = false;
+          } catch (error) {
+            podiumOpenError(error.message);
+          }
+        }, { once: true });
+        previewArea.append(frame);
       } else {
         const logoDataUrl = await podiumLogoDataUrl();
         if (version !== previewVersion) return;
