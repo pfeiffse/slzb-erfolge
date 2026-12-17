@@ -285,7 +285,19 @@ async function zeichneAthletQuadrat(ctx, W, H, opts) {
   if (opts.nr && opts.gesamt) zeichneCarouselBadge(ctx, W, H, opts.nr, opts.gesamt);
 }
 
-async function athletAusgabeAlsBild(opts, W = 1080, H = 1350, bildSettings = { x: 0.5, y: 0.5, zoom: 1 }) {
+async function athletAusgabeAlsBild(
+  opts,
+  W = 1080,
+  H = 1350,
+  bildSettings = { x: 0.5, y: 0.5, zoom: 1 },
+  renderer = zeichneAthletQuadrat
+) {
+  if (!Number.isInteger(W) || !Number.isInteger(H) || W <= 0 || H <= 0) {
+    throw new Error('Ungültige Abmessungen für die Athletenausgabe.');
+  }
+  if (typeof renderer !== 'function') {
+    throw new Error('Originalrenderer für die Athletenausgabe nicht verfügbar.');
+  }
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -297,7 +309,7 @@ async function athletAusgabeAlsBild(opts, W = 1080, H = 1350, bildSettings = { x
   try {
     window._bildOffset = { x: bildSettings.x, y: bildSettings.y };
     window._bildZoom = bildSettings.zoom;
-    await zeichneAthletQuadrat(ctx, W, H, opts);
+    await renderer(ctx, W, H, opts);
     return {
       width: W,
       height: H,

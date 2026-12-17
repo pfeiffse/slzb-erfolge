@@ -2644,19 +2644,13 @@ function broadcastAktuelleErgebnisseOeffnen(
             class="form-control"
             onchange="broadcastErgebnisFreigegebeneFotoAuswahlAktualisieren()">
             <option value="events">
-              SLZB-Bildschirm
-            </option>
-            <option value="social">
-              Social Media
-            </option>
-            <option value="story">
-              Story / Hochformat
+              Monitor Full · 1920 × 1080
             </option>
           </select>
         </div>
 
         <div class="form-group">
-          <label for="broadcast-result-photo">Freigegebenes Foto</label>
+          <label for="broadcast-result-photo">Freigegebenes Profilfoto</label>
           <select
             id="broadcast-result-photo"
             class="form-control"
@@ -2666,8 +2660,8 @@ function broadcastAktuelleErgebnisseOeffnen(
           </select>
           <div id="broadcast-result-photo-status" class="text-xs text-muted" hidden></div>
           <div class="text-xs text-muted">
-            Es erscheinen nur nachweislich für diesen Kanal freigegebene Ergebnisfotos
-            und Einzel-Profilfotos. Team- und Staffelbilder werden nicht als Porträt angeboten.
+            Es erscheinen nur nachweislich für diesen Kanal freigegebene Einzel-Profilfotos.
+            Team- und Staffelbilder werden nicht als Porträt angeboten.
           </div>
         </div>
         <div id="broadcast-result-crop-controls"></div>
@@ -2694,6 +2688,12 @@ function broadcastAktuelleErgebnisseOeffnen(
           class="btn btn-primary"
           onclick="broadcastErgebnisAusgabeStarten()">
           Broadcast starten
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline"
+          onclick="broadcastErgebnisAusgabeStarten(true)">
+          Standalone-HTML herunterladen
         </button>
       </div>
     </div>
@@ -2812,11 +2812,76 @@ async function broadcastErgebnisFreigegebeneFotosLaden(selection, channel) {
       });
     }
   }
-  return candidates;
+  return candidates.filter(photo => photo.source === 'profile');
 }
 
 
-function broadcastErgebnisVorschauAktualisieren() {
+async function broadcastErgebnisPresentationBauen(selection, photo, crop, motionEnabled = true) {
+  if (
+    typeof createDynamicResultPresentationModel !== 'function' ||
+    typeof athletAusgabeAlsBild !== 'function' ||
+    typeof zeichneAthletPortrait !== 'function'
+  ) {
+    throw new Error('Die Originalkomponenten für die dynamische Ergebnispräsentation sind nicht verfügbar.');
+  }
+  const { competition, result } = selection;
+  const canonical = podiumResultViewModel(result, competition);
+  const participant = canonical.participants?.[0];
+  if (
+    String(canonical.resultType || '').toLowerCase() !== 'individual' ||
+    canonical.participants?.length !== 1
+  ) {
+    throw new Error('Die dynamische Monitor-Ausgabe unterstützt nur ein einzelnes Athletenergebnis.');
+  }
+  if (!participant?.profileId) {
+    throw new Error('Das Ergebnis ist keinem Athletenprofil zugeordnet.');
+  }
+  const profileId = String(participant.profileId);
+  const sourceParticipant = (result.participants || []).find(item =>
+    String(item.athlete_profile_id || item.profile?.id || '') === profileId
+  );
+  const profile = (competition.participants || []).find(item =>
+    String(item.id || '') === profileId
+  ) || sourceParticipant?.profile || {};
+  const athlete = {
+    ...profile,
+    id: profileId,
+    name: profile.name || participant.name || ''
+  };
+  const imageUrl = photo?.source === 'profile' && String(photo.profileId) === profileId
+    ? photo.url
+    : '';
+  const image = imageUrl ? await ladeBild(imageUrl) : null;
+  const athleteOutput = await athletAusgabeAlsBild({
+    veranstaltung: competition.name || '',
+    ort: competition.location || '',
+    sportart: athlete.sportart || '',
+    akzent: 'blau',
+    name: athlete.name,
+    vorname: athlete.vorname || '',
+    nachname: athlete.nachname || '',
+    kader: athlete.kader || '',
+    klasse: athlete.klasse || '',
+    bild: image
+  }, 1920, 1080, crop, zeichneAthletPortrait);
+  const sportingStatus = sportsStorySourceStatus(result, canonical);
+  const blocked = sportsStoryStatusBlocks(sportingStatus);
+  const presentationResult = {
+    ...canonical,
+    sportingStatus,
+    placement: blocked ? null : canonical.placement,
+    medal: blocked ? null : canonical.medal
+  };
+  return createDynamicResultPresentationModel(
+    presentationResult,
+    competition,
+    athlete,
+    athleteOutput,
+    { motionEnabled }
+  );
+}
+
+async function broadcastErgebnisVorschauAktualisieren() {
   const selection =
     broadcastErgebnisAuswahl();
 
@@ -2832,43 +2897,46 @@ function broadcastErgebnisVorschauAktualisieren() {
     return;
   }
 
-  const {
-    competition,
-    result
-  } = selection;
-
   const modal = document.getElementById('broadcast-result-modal');
   const photo = modal?._broadcastApprovedPhotos
     ?.find(item => item.key === document.getElementById('broadcast-result-photo')?.value);
-  const previewImage = photo?.url || '';
   const crop = modal?._broadcastCropState?.get(photo?.key) || { x: 0.5, y: 0.22, zoom: 1 };
-  const canonical = podiumResultViewModel(result, competition);
-  const sportingStatus = sportsStorySourceStatus(result, canonical);
-  const blocked = sportsStoryStatusBlocks(sportingStatus);
-  const projected = {
-    id: canonical.id,
-    discipline: canonical.discipline,
-    category: canonical.category,
-    round: canonical.round,
-    participants: canonical.participants,
-    isTeam: ['team', 'relay', 'mixed', 'match'].includes(String(canonical.resultType || '').toLowerCase()) ||
-      canonical.participants.length > 1,
-    resultText: canonical.value?.text,
-    resultValue: canonical.value?.number,
-    resultUnit: canonical.value?.unit,
-    placement: blocked ? null : canonical.placement,
-    medal: blocked ? null : canonical.medal,
-    sportingStatus
-  };
-  target.innerHTML = `<style>${SPORTS_STORY_REFERENCE_CSS}</style><div style="height:320px">${
-    sportsStoryReferenceResultHtml(projected, competition, previewImage, crop)
-  }</div>`;
-  if (previewImage && typeof outputBildCropAnwenden === 'function') {
-    outputBildCropAnwenden(
-      target.querySelector('.reference-photo'),
-      previewImage,
-      crop
+  const previewVersion=(target._previewVersion||0)+1;
+  target._previewVersion=previewVersion;
+  if(target._previewManifestId){
+    localStorage.removeItem(target._previewManifestId);
+    delete target._previewManifestId;
+  }
+  try{
+    const presentation=await broadcastErgebnisPresentationBauen(
+      selection,photo,crop,false
     );
+    if(target._previewVersion!==previewVersion)return;
+    const manifestId='slzb_result_preview_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+    localStorage.setItem(manifestId,JSON.stringify({
+      mode:'result',
+      format:'events',
+      motion:{enabled:false},
+      presentation
+    }));
+    target._previewManifestId=manifestId;
+    const frame=document.createElement('iframe');
+    frame.title='Vorschau der dynamischen Ergebnispräsentation';
+    frame.style.cssText='display:block;width:100%;height:320px;border:0;background:#020b18';
+    frame.src='sports-broadcast.html?mode=manifest&manifestId='+encodeURIComponent(manifestId);
+    frame.addEventListener('load',()=>{
+      localStorage.removeItem(manifestId);
+      if(target._previewManifestId===manifestId){
+        delete target._previewManifestId;
+      }
+    },{once:true});
+    target.replaceChildren(frame);
+  }catch(error){
+    if(target._previewVersion!==previewVersion)return;
+    target.replaceChildren(Object.assign(document.createElement('div'),{
+      className:'alert alert-danger',
+      textContent:error?.message||'Ergebnisvorschau konnte nicht erstellt werden.'
+    }));
   }
 }
 
@@ -2954,16 +3022,12 @@ function broadcastErgebnisFotoAendern() {
 }
 
 
-async function broadcastErgebnisAusgabeStarten() {
+async function broadcastErgebnisManifestErstellen(motionEnabled = true) {
   const selection =
     broadcastErgebnisAuswahl();
 
   if (!selection) {
-    toast(
-      'Ergebnis konnte nicht geladen werden.',
-      'warning'
-    );
-    return;
+    throw new Error('Ergebnis konnte nicht geladen werden.');
   }
 
   const {
@@ -2975,17 +3039,7 @@ async function broadcastErgebnisAusgabeStarten() {
     broadcastErgebnisTeilnehmerNamen(
       result
     );
-
-  const format =
-    document.getElementById(
-      'broadcast-result-format'
-    )?.value || 'events';
-
-  const channel =
-    format === 'events'
-      ?'events'
-      :'social';
-
+  const channel='events';
   const modal = document.getElementById('broadcast-result-modal');
   const requestedPhotoKey = document.getElementById('broadcast-result-photo')?.value || '';
   let approvedPhotos = [];
@@ -3007,30 +3061,14 @@ async function broadcastErgebnisAusgabeStarten() {
     toast('Die Foto-Freigabe ist nicht mehr nachweisbar. Bitte wähle das Foto erneut aus.', 'warning');
     return;
   }
-  if (modal) modal._broadcastSelectedCrop = modal._broadcastSelectedCrop || { x: 0.5, y: 0.5, zoom: 1 };
-  const resultMedia = selectedPhoto?.source === 'event-result'
-    ? [{
-        ...selectedPhoto.media,
-        storage_bucket: selectedPhoto.media.storage_bucket || 'achievement-media',
-        media_type: selectedPhoto.media.media_type || 'image'
-      }]
-    : [];
-  const participantImages = selectedPhoto?.source === 'profile'
-    ? [{
-        id: selectedPhoto.profileId,
-        bild_url: selectedPhoto.url
-      }]
-    : [];
-  const primaryProfileImage = participantImages[0]?.bild_url || '';
   const selectedCrop = selectedPhoto
     ? modal?._broadcastCropState?.get(selectedPhoto.key) || { x: 0.5, y: 0.22, zoom: 1 }
-    : null;
+    : { x: 0.5, y: 0.22, zoom: 1 };
 
-  if (
-    names.length &&
-    typeof zeigeDatenschutzAusgabeSperre ===
-      'function'
-  ) {
+  if(names.length){
+    if(typeof zeigeDatenschutzAusgabeSperre!=='function'){
+      throw new Error('Die Datenschutzprüfung ist nicht verfügbar. Ausgabe abgebrochen.');
+    }
     const allowed =
       await zeigeDatenschutzAusgabeSperre(
         names,
@@ -3041,128 +3079,40 @@ async function broadcastErgebnisAusgabeStarten() {
       );
 
     if (!allowed) {
-      return;
+      return null;
     }
   }
 
-  const manifestId =
-    'slzb_broadcast_result_' +
-    Date.now() +
-    '_' +
-    Math.random()
-      .toString(36)
-      .slice(2,9);
-
-  const participants =
-    names.map(name => ({
-      participant_role: name
-    }));
-  const canonicalResult = podiumResultViewModel(result, competition);
-  const sportingStatus = sportsStorySourceStatus(result, canonicalResult);
-  const blockedStatus = sportsStoryStatusBlocks(sportingStatus);
-
-  const manifest = {
+  const presentation=await broadcastErgebnisPresentationBauen(
+    selection,selectedPhoto,selectedCrop,motionEnabled
+  );
+  return {
     version: 1,
-    createdAt:
-      new Date().toISOString(),
     mode: 'result',
-    format,
-    competition: {
-      id:
-        competition.id,
-      name:
-        competition.name,
-      location:
-        competition.location || '',
-      starts_on:
-        competition.starts_on || '',
-      ends_on:
-        competition.ends_on || ''
-    },
-    result: {
-      id:
-        result.id,
-      discipline: result.discipline || '',
-      category: canonicalResult.category,
-      round: result.round || '',
-      result_type: result.result_type || '',
-      result_value: result.result_value ?? null,
-      result_unit: result.result_unit || '',
-      sporting_status: sportingStatus,
-      canonical_participants: canonicalResult.participants,
-      title:
-        [
-          result.discipline ||
-            (
-              ['relay', 'team'].includes(
-                result.result_type
-              )
-                ? 'Staffel / Team'
-                : ''
-            ),
-          result.round
-        ]
-          .filter(Boolean)
-          .join(' - ') ||
-        (
-          ['relay', 'team'].includes(
-            result.result_type
-          )
-            ? 'Staffel- / Teamergebnis'
-            : 'Aktuelles Ergebnis'
-        ),
-      sport_id:
-        competition.sport_id ||
-        result.sport_id ||
-        '',
-      event_date:
-        result.event_date || '',
-      placement: blockedStatus ? null : canonicalResult.placement,
-      medal: blockedStatus ? null : canonicalResult.medal,
-      level:
-        competition.name || '',
-      result_text:
-        result.result_text || '',
-      short_info:
-        [
-          competition.location,
-          competition.name
-        ]
-          .filter(Boolean)
-          .join(' - '),
-      achievement_participants:
-        participants,
-      achievement_media:
-        resultMedia,
-
-      bild_url:
-        primaryProfileImage,
-
-      participant_images:
-        participantImages,
-
-      image_crop:
-        selectedCrop
-    }
+    format:'events',
+    motion:{enabled:motionEnabled},
+    presentation
   };
+}
 
-  localStorage.setItem(
-    manifestId,
-    JSON.stringify(manifest)
-  );
+async function broadcastErgebnisAusgabeStarten(downloadStandalone = false) {
+  let manifest;
+  try{
+    manifest=await broadcastErgebnisManifestErstellen(true);
+  }catch(error){
+    toast(error?.message||'Ergebnis konnte nicht ausgegeben werden.','danger');
+    return;
+  }
+  if(!manifest)return;
 
-  console.log(
-    '[Broadcast Result] Manifest:',
-    manifest
-  );
+  const manifestId='slzb_broadcast_result_'+Date.now()+'_'+
+    Math.random().toString(36).slice(2,9);
+  localStorage.setItem(manifestId,JSON.stringify(manifest));
+  const query=new URLSearchParams({mode:'manifest',manifestId});
+  if(downloadStandalone)query.set('download','standalone');
 
   window.open(
-    'sports-broadcast.html?v=floatingdownload2&' +
-      new URLSearchParams({
-        mode:
-          'manifest',
-        manifestId
-      }).toString(),
+    'sports-broadcast.html?v=floatingdownload2&'+query.toString(),
     '_blank',
     'noopener'
   );

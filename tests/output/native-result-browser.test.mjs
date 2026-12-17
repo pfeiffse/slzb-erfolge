@@ -74,7 +74,21 @@ test('native broadcast renderer and standalone scenes have identical pixels and 
       });
       await original.addInitScript(() => localStorage.setItem('test-manifest', JSON.stringify({
         mode: 'result', format: 'events', competition: { name: 'Fixture' },
-        result: { id: 'fixture', canonical_participants: [] }
+        presentation: {
+          resultId: 'fixture-result',
+          competitionId: 'fixture-event',
+          profileId: 'fixture-profile',
+          competition: { id: 'fixture-event', name: 'Fixture', location: '' },
+          athlete: { id: 'fixture-profile', name: 'Fixture Athlete' },
+          result: { id: 'fixture-result', resultType: 'individual' },
+          athleteOutput: {
+            width: 1920,
+            height: 1080,
+            dataUrl: image
+          },
+          motionEnabled: false,
+          sceneDurations: [7000, 4500, 4500]
+        }
       })));
       await original.goto(`http://127.0.0.1:${server.address().port}/sports-broadcast.html?mode=manifest&manifestId=test-manifest`);
       await original.addStyleTag({ content: '#broadcast-video-export{display:none!important}' });

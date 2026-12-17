@@ -90,6 +90,56 @@ test("athlete image export restores crop settings when rendering fails", async (
   assert.equal(context.window._bildZoom, 1.25);
 });
 
+test("athlete image export can use the original portrait renderer in full monitor dimensions", async () => {
+  const calls = [];
+  const context = {
+    window: {},
+    document: {
+      createElement: () => ({
+        getContext: () => ({}),
+        toDataURL: () => "data:image/png;base64,monitor"
+      })
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(source, context);
+  context.zeichneAthletPortrait = async (ctx, width, height, options) => {
+    calls.push({
+      ctx,
+      width,
+      height,
+      options,
+      offset: { ...context.window._bildOffset },
+      zoom: context.window._bildZoom
+    });
+  };
+  const options = { name: "Ada Beispiel", sportart: "Schwimmen" };
+  const output = await context.athletAusgabeAlsBild(
+    options,
+    1920,
+    1080,
+    { x: 0.3, y: 0.7, zoom: 1.5 },
+    context.zeichneAthletPortrait
+  );
+
+  assert.deepEqual(
+    { width: output.width, height: output.height, dataUrl: output.dataUrl },
+    { width: 1920, height: 1080, dataUrl: "data:image/png;base64,monitor" }
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].width, 1920);
+  assert.equal(calls[0].height, 1080);
+  assert.equal(calls[0].options, options);
+  assert.deepEqual(calls[0].offset, { x: 0.3, y: 0.7 });
+  assert.equal(calls[0].zoom, 1.5);
+  assert.equal(context.window._bildOffset, undefined);
+  assert.equal(context.window._bildZoom, undefined);
+  await assert.rejects(
+    context.athletAusgabeAlsBild(options, 1920, 0),
+    /Ungültige Abmessungen/
+  );
+});
+
 test("standalone embeds finished renderer images without external dependencies", () => {
   const context = {};
   vm.createContext(context);
