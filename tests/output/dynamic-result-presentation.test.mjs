@@ -105,3 +105,19 @@ test('presentation model uses canonical numeric performance when no text value e
   assert.equal(model.result.performance, '0 Punkte');
   assert.equal(model.motionEnabled, false);
 });
+
+test('presentation models retain two and three distinct results for the same athlete', () => {
+  const additional = [
+    { ...result, id: 'result-2', discipline: '200 m Freistil', placement: 2, medal: 'Silber',
+      value: { text: '2:04,10 min', number: 124.1, unit: 'min' } },
+    { ...result, id: 'result-3', discipline: '400 m Freistil', placement: 3, medal: 'Bronze',
+      value: { text: '4:21,55 min', number: 261.55, unit: 'min' } }
+  ];
+  const models = [result, ...additional].map(item =>
+    createDynamicResultPresentationModel(item, competition, athlete, output)
+  );
+
+  assert.deepEqual(models.map(model => model.resultId), ['result-1', 'result-2', 'result-3']);
+  assert.deepEqual(models.map(model => model.result.placement), [1, 2, 3]);
+  assert.ok(models.every(model => model.profileId === 'profile-1'));
+});

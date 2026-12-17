@@ -182,6 +182,56 @@ test('dynamic result uses original scenes, full-frame output, timed playback and
     assert.equal(await page.locator('#wipe').evaluate(node => node.classList.contains('go')), false);
     await page.screenshot({ path: path.join(screenshotDir, 'd-dynamic-scene-3.png') });
 
+    await page.evaluate(({ id, competition, athlete, result }) => {
+      const second = {
+        ...result,
+        id: 'result-2',
+        discipline: '200 m Freistil',
+        placement: 2,
+        medal: 'Silber',
+        value: { text: '2:04,10 min', number: 124.1, unit: 'min' }
+      };
+      const third = {
+        ...result,
+        id: 'result-3',
+        discipline: '400 m Freistil',
+        placement: 3,
+        medal: 'Bronze',
+        value: { text: '4:21,55 min', number: 261.55, unit: 'min' }
+      };
+      const models = [result, second, third].map((item, index) => ({
+        ...window.__fixturePresentation,
+        resultId: item.id,
+        result: {
+          id: item.id,
+          resultType: item.resultType,
+          discipline: item.discipline,
+          category: item.category,
+          round: item.round,
+          placement: item.placement,
+          medal: item.medal,
+          performance: item.value.text,
+          sportingStatus: item.sportingStatus
+        },
+        athleteOutput: index === 0 ? window.__fixturePresentation.athleteOutput : undefined
+      }));
+      models.slice(1).forEach(model => { delete model.athleteOutput; });
+      localStorage.setItem(id, JSON.stringify({
+        mode: 'result',
+        presentations: models
+      }));
+      loadBroadcastManifestMode();
+    }, { id: fixtureId, competition, athlete, result });
+    await page.waitForFunction(() => teamScenes.length === 7);
+    assert.deepEqual(await page.evaluate(() => teamScenes.map(scene => scene.type)),
+      ['athlete', 'intro', 'summary', 'intro', 'summary', 'intro', 'summary']);
+    assert.deepEqual(await page.evaluate(() => teamScenes.map(broadcastTeamSceneDuration)),
+      [7000, 4500, 4500, 4500, 4500, 4500, 4500]);
+    assert.deepEqual(await page.evaluate(() => teamScenes
+      .filter(scene => scene.type !== 'athlete' && scene.presentation)
+      .map(scene => scene.presentation.resultId)),
+    ['result-1', 'result-1', 'result-2', 'result-2', 'result-3', 'result-3']);
+
     await page.evaluate(id => {
       localStorage.setItem(id, JSON.stringify({
         mode: 'result',
