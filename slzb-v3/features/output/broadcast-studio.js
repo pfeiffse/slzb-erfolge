@@ -496,7 +496,11 @@ function broadcastAthletVorstellenOeffnen() {
             style="margin-top:7px">
 
             <option value="events">
-              SLZB-Bildschirm
+              Monitor Full 16:9
+            </option>
+
+            <option value="split">
+              Monitor Split 8:9 · 1080 × 1215
             </option>
 
             <option value="social">
@@ -623,7 +627,7 @@ function broadcastAthletAuswahl() {
 }
 
 
-function broadcastAthletVorschauAktualisieren() {
+async function broadcastAthletVorschauAktualisieren() {
   const selection =
     broadcastAthletAuswahl();
 
@@ -644,6 +648,99 @@ function broadcastAthletVorschauAktualisieren() {
     profile,
     results
   } = selection;
+
+  const format =
+    document.getElementById(
+      'broadcast-athlete-format'
+    )?.value || 'events';
+  const previewVersion=(target._previewVersion||0)+1;
+  target._previewVersion=previewVersion;
+
+  if(format!=='social'){
+    target.style.cssText=
+      'position:relative;width:100%;height:460px;overflow:hidden;background:#000';
+    try{
+      if(
+        typeof athletAusgabeAlsBild!=='function'||
+        typeof athletAusgabeSzenenLayout!=='function'
+      ){
+        throw Error('Originalrenderer für die Vorschau nicht verfügbar.');
+      }
+
+      const config=window.SLZB_CONFIG||{};
+      const imageUrl=profile.bild_url||
+        (profile.storage_path&&config.supabaseUrl
+          ?config.supabaseUrl.replace(/\/$/,'')+
+            '/storage/v1/object/public/'+
+            encodeURIComponent(profile.storage_bucket||'achievement-media')+
+            '/'+profile.storage_path.split('/').map(encodeURIComponent).join('/')
+          :'');
+      const bild=imageUrl?await ladeBild(imageUrl):null;
+      if(imageUrl&&!bild){
+        throw Error('Profilfoto für die Vorschau konnte nicht geladen werden.');
+      }
+      const output=await athletAusgabeAlsBild({
+        veranstaltung:competition.name||'',
+        ort:competition.location||'',
+        sportart:profile.sportart||'',
+        akzent:'blau',
+        name:profile.name||'',
+        vorname:profile.vorname||'',
+        nachname:profile.nachname||'',
+        kader:profile.kader||'',
+        klasse:profile.klasse||'',
+        ziel:competition.name||'',
+        erfolge:results.slice(0,6).map(result=>
+          [
+            result.discipline,
+            result.round,
+            result.result_text,
+            result.placement?result.placement+' . Platz':'',
+            result.medal
+          ].filter(Boolean).join(' · ')
+        ),
+        bild
+      });
+      if(target._previewVersion!==previewVersion)return;
+
+      const layout=athletAusgabeSzenenLayout(
+        output,
+        format,
+        target.clientWidth,
+        target.clientHeight
+      );
+      const stage=document.createElement('div');
+      stage.className='original-athlete-preview-stage';
+      stage.dataset.targetWidth=layout.targetWidth;
+      stage.dataset.targetHeight=layout.targetHeight;
+      stage.dataset.sourceWidth=output.width;
+      stage.dataset.sourceHeight=output.height;
+      stage.style.cssText=
+        'position:absolute;left:'+layout.stageX+'px;top:'+layout.stageY+
+        'px;width:'+layout.stageWidth+'px;height:'+layout.stageHeight+
+        'px;overflow:hidden;background:#000';
+      const image=new Image(output.width,output.height);
+      image.className='original-athlete-preview';
+      image.alt='';
+      image.src=output.dataUrl;
+      image.style.cssText=
+        'position:absolute;left:'+(layout.imageX-layout.stageX)+'px;top:'+
+        (layout.imageY-layout.stageY)+'px;width:'+layout.imageWidth+'px;height:'+
+        layout.imageHeight+'px;display:block';
+      stage.appendChild(image);
+      target.dataset.outputFormat=format;
+      target.replaceChildren(stage);
+    }catch(error){
+      if(target._previewVersion!==previewVersion)return;
+      target.replaceChildren(
+        Object.assign(document.createElement('div'),{
+          className:'alert alert-danger',
+          textContent:error?.message||'Originalausgabe konnte nicht geladen werden.'
+        })
+      );
+    }
+    return;
+  }
 
   const projected = results.map(result => {
     const canonical = podiumResultViewModel(result, competition);
@@ -690,7 +787,7 @@ async function broadcastAthletAusgabeErzeugen() {
     )?.value || 'events';
 
   const channel =
-    format === 'events'
+    format === 'events' || format === 'split'
       ? 'events'
       : 'social';
 
@@ -3498,7 +3595,11 @@ function broadcastTeamVorstellenOeffnen() {
             style="margin-top:7px">
 
             <option value="events">
-              SLZB-Bildschirm
+              Monitor Full 16:9
+            </option>
+
+            <option value="split">
+              Monitor Split 8:9 · 1080 × 1215
             </option>
 
             <option value="social">
@@ -3699,13 +3800,14 @@ function broadcastTeamStandaloneHerunterladen(manifest) {
   }
 
   const count = athletes.length;
-  const reel = manifest.format === 'story';
+  const reel = manifest.format === 'story' || manifest.format === 'reel';
   const duration = reel
     ? count >= 31 ? 1800 : count >= 21 ? 2300 : count >= 13 ? 3000 : count >= 7 ? 4000 : 5000
     : count >= 31 ? 3500 : count >= 21 ? 4000 : count >= 13 ? 5000 : count >= 7 ? 6000 : 7000;
   const html = athletAusgabeStandaloneHtml(
     athletes.map(athlete => athlete.renderer_output),
-    duration
+    duration,
+    manifest.format || 'events'
   );
   const url = URL.createObjectURL(
     new Blob([html], { type: 'text/html;charset=utf-8' })
@@ -3776,7 +3878,7 @@ async function broadcastTeamAusgabeErzeugen(standalone = false) {
     )?.value || 'events';
 
   const channel =
-    format === 'events'
+    format === 'events' || format === 'split'
       ? 'events'
       : 'social';
 

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -563,11 +564,12 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     "slzb-v3/features/media/image-crop.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/output/sports-story-output.js",
+    "slzb-v3/features/athletes/athlete-renderers.js",
     "slzb-v3/features/output/broadcast-studio.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
   }
-  const fixture = await page.evaluate(() => {
+  const fixture = await page.evaluate(async () => {
     const profile = { id: "p1", name: "Alexandria Strongfield", sportart: "Schwimmen", klasse: "11", kader: "Landeskader" };
     const participant = { athlete_profile_id: "p1", position: 1, profile };
     const rows = [
@@ -578,6 +580,7 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     window._competitionsVerwaltung = [competition];
     document.body.innerHTML = `<select id="broadcast-competition"><option value="event">event</option></select>
       <select id="broadcast-athlete-select"><option value="p1">p1</option></select>
+      <select id="broadcast-athlete-format"><option value="social">social</option><option value="split">split</option></select>
       <div id="broadcast-athlete-preview"></div><div id="broadcast-result-modal">
       <select id="broadcast-result-select"><option value="0">0</option></select>
       <select id="broadcast-result-photo"><option value="">none</option></select>
@@ -612,10 +615,33 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     modal._broadcastCropState = new Map([["photo", { x: .3, y: .2, zoom: 1.5 }]]);
     document.getElementById("broadcast-result-photo").innerHTML = '<option value="photo">photo</option>';
     broadcastErgebnisVorschauAktualisieren();
+    const athletePreview = document.querySelector("#broadcast-athlete-preview .reference-athlete").outerHTML;
+    const previewCanvas = document.createElement("canvas");
+    previewCanvas.width = 1080;
+    previewCanvas.height = 1350;
+    const previewDataUrl = previewCanvas.toDataURL("image/png");
+    window.athletAusgabeAlsBild = async () => ({
+      width: 1080,
+      height: 1350,
+      dataUrl: previewDataUrl
+    });
+    document.getElementById("broadcast-athlete-format").value = "split";
+    await broadcastAthletVorschauAktualisieren();
+    const originalPreview = document.querySelector("#broadcast-athlete-preview img");
+    await originalPreview.decode();
     return {
       resultPreview,
       croppedResultPreview: document.querySelector("#broadcast-result-preview .reference-photo").outerHTML,
-      athletePreview: document.querySelector("#broadcast-athlete-preview .reference-athlete").outerHTML,
+      athletePreview,
+      originalPreview: {
+        targetWidth: Number(originalPreview.parentElement.dataset.targetWidth),
+        targetHeight: Number(originalPreview.parentElement.dataset.targetHeight),
+        sourceWidth: originalPreview.naturalWidth,
+        sourceHeight: originalPreview.naturalHeight,
+        dataUrl: originalPreview.src,
+        expectedDataUrl: previewDataUrl,
+        stageChildren: originalPreview.parentElement.children.length
+      },
       resultHtml: createSportsStoryScreenHtml(resultModel),
       athleteHtml: createSportsStoryScreenHtml(athleteModel),
       croppedHtml, noPhotoHtml,
@@ -629,6 +655,15 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
         }
       }
     };
+  });
+  expect(fixture.originalPreview).toEqual({
+    targetWidth: 1080,
+    targetHeight: 1215,
+    sourceWidth: 1080,
+    sourceHeight: 1350,
+    dataUrl: fixture.originalPreview.expectedDataUrl,
+    expectedDataUrl: fixture.originalPreview.expectedDataUrl,
+    stageChildren: 1
   });
   const standalone = await page.context().newPage();
   await standalone.route("**/*", route => route.abort());
@@ -686,17 +721,25 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     return route.fulfill({ json: values[table] || [] });
   });
   await page.goto("/slzb-v3/sports-broadcast.html?mode=athlete&athleteId=p1&competitionId=event&format=events");
-  await expect(page.locator("#root .reference-athlete")).toBeVisible();
-  expect(await page.locator("#root .reference-athlete").evaluate(node => node.outerHTML))
-    .toBe(fixture.athletePreview);
+  const athleteOutput = page.locator("#root #original-athlete-output");
+  await expect(athleteOutput).toBeVisible();
+  await expect.poll(() => athleteOutput.evaluate(image =>
+    [image.naturalWidth, image.naturalHeight]
+  )).toEqual([1080, 1350]);
+  await expect(page.locator("#root #original-athlete-stage")).toHaveAttribute("data-target-width", "1920");
+  await expect(page.locator("#root #original-athlete-stage")).toHaveAttribute("data-target-height", "1080");
+  await expect(page.locator("#broadcast-video-export")).toBeHidden();
 });
 
-test("team broadcast displays the original athlete renderer output pixel-identically", async ({ page }) => {
-  await page.setViewportSize({ width: 1080, height: 1350 });
+test("full, split, and reel stages reuse the original athlete PNG without overlays", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=pixel-reuse-fixture");
+  const baselinePng = fs.readFileSync(
+    new URL("../output/fixtures/athlete-006b1b-reference.png", import.meta.url)
+  ).toString("base64");
 
-  await page.evaluate(async () => {
+  await page.evaluate(async baselinePngBase64 => {
     await ladeMontserrat();
     await ladeLogo();
     const photoCanvas = document.createElement("canvas");
@@ -741,7 +784,19 @@ test("team broadcast displays the original athlete renderer output pixel-identic
     window.__originalAthletePixels = new Uint8ClampedArray(
       original.getContext("2d").getImageData(0, 0, 1080, 1350).data
     );
+    const baselineImage = new Image();
+    baselineImage.src = `data:image/png;base64,${baselinePngBase64}`;
+    await baselineImage.decode();
+    const baselineCanvas = document.createElement("canvas");
+    baselineCanvas.width = 1080;
+    baselineCanvas.height = 1350;
+    const baselineContext = baselineCanvas.getContext("2d");
+    baselineContext.drawImage(baselineImage, 0, 0);
+    window.__baselineAthletePixels = new Uint8ClampedArray(
+      baselineContext.getImageData(0, 0, 1080, 1350).data
+    );
     const rendererOutput = await athletAusgabeAlsBild(options);
+    window.__rendererOutput = rendererOutput;
     localStorage.setItem("pixel-reuse-fixture", JSON.stringify({
       version: 1,
       mode: "team",
@@ -758,10 +813,10 @@ test("team broadcast displays the original athlete renderer output pixel-identic
     broadcastTeamWiedergabeStoppen();
     teamSceneIndex = 1;
     renderTeamScene(teamScenes[teamSceneIndex]);
-    await document.querySelector("#root img").decode();
-  });
+    await document.querySelector("#root #original-athlete-output").decode();
+  }, baselinePng);
 
-  const comparison = await page.locator("#root img").evaluate(image => {
+  const comparison = await page.locator("#root #original-athlete-output").evaluate(image => {
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
@@ -769,7 +824,9 @@ test("team broadcast displays the original athlete renderer output pixel-identic
     context.drawImage(image, 0, 0);
     const actual = context.getImageData(0, 0, canvas.width, canvas.height).data;
     const expected = window.__originalAthletePixels;
+    const baseline = window.__baselineAthletePixels;
     let differingPixels = 0;
+    let baselineDifferingPixels = 0;
     for (let index = 0; index < actual.length; index += 4) {
       if (
         actual[index] !== expected[index] ||
@@ -779,29 +836,103 @@ test("team broadcast displays the original athlete renderer output pixel-identic
       ) {
         differingPixels += 1;
       }
+      if (
+        expected[index] !== baseline[index] ||
+        expected[index + 1] !== baseline[index + 1] ||
+        expected[index + 2] !== baseline[index + 2] ||
+        expected[index + 3] !== baseline[index + 3]
+      ) {
+        baselineDifferingPixels += 1;
+      }
     }
-    const rect = image.getBoundingClientRect();
     return {
       width: image.naturalWidth,
       height: image.naturalHeight,
-      displayed: [rect.x, rect.y, rect.width, rect.height],
       differingPixels,
-      rootChildren: document.querySelector("#root").children.length,
-      wipeActive: document.querySelector("#wipe").classList.contains("go"),
-      broadcastMode: document.body.dataset.broadcastMode
+      baselineDifferingPixels,
+      sourceMatches: image.src === window.__rendererOutput.dataUrl
     };
   });
 
   expect(comparison).toEqual({
     width: 1080,
     height: 1350,
-    displayed: [0, 0, 1080, 1350],
     differingPixels: 0,
-    rootChildren: 1,
-    wipeActive: false,
-    broadcastMode: "team"
+    baselineDifferingPixels: 0,
+    sourceMatches: true
   });
-  await expect(page.locator("#root .athlete-content, #root .athlete-kicker")).toHaveCount(0);
+
+  const originalPage = await page.context().newPage();
+  await originalPage.setViewportSize({ width: 1080, height: 1350 });
+  const outputDataUrl = await page.evaluate(() => window.__rendererOutput.dataUrl);
+  await originalPage.setContent(
+    `<style>html,body{margin:0;width:100%;height:100%;background:#000}</style><img style="display:block;width:1080px;height:1350px" src="${outputDataUrl}">`
+  );
+  await originalPage.locator("img").evaluate(image => image.decode());
+  await originalPage.screenshot({ path: testInfo.outputPath("visual-athlete-original-4x5.png") });
+  await originalPage.close();
+
+  const targetStages = [
+    {
+      format: "events",
+      width: 1920,
+      height: 1080,
+      displayed: [528, 0, 864, 1080],
+      screenshot: "visual-athlete-monitor-full-16x9.png"
+    },
+    {
+      format: "split",
+      width: 1080,
+      height: 1215,
+      displayed: [54, 0, 972, 1215],
+      screenshot: "visual-athlete-monitor-split-8x9.png"
+    },
+    {
+      format: "story",
+      width: 1080,
+      height: 1920,
+      displayed: [0, 285, 1080, 1350],
+      screenshot: "visual-athlete-reel-9x16.png"
+    }
+  ];
+
+  for (const target of targetStages) {
+    await page.setViewportSize({ width: target.width, height: target.height });
+    await page.evaluate(({ format }) => {
+      document.body.dataset.broadcastFormat = format;
+      renderOriginalAthleteOutput(window.__rendererOutput);
+      return document.querySelector("#root #original-athlete-output").decode();
+    }, target);
+    const displayed = await page.locator("#original-athlete-stage").evaluate(stage => {
+      const rect = stage.querySelector("img").getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const image = stage.querySelector("img");
+      return {
+        stage: [stageRect.x, stageRect.y, stageRect.width, stageRect.height],
+        image: [rect.x, rect.y, rect.width, rect.height],
+        source: [image.naturalWidth, image.naturalHeight],
+        sourceMatches: image.src === window.__rendererOutput.dataUrl,
+        stageChildren: stage.children.length,
+        rootChildren: document.querySelector("#root").children.length,
+        filter: getComputedStyle(image).filter,
+        transform: getComputedStyle(image).transform
+      };
+    });
+    expect(displayed).toEqual({
+      stage: [0, 0, target.width, target.height],
+      image: target.displayed,
+      source: [1080, 1350],
+      sourceMatches: true,
+      stageChildren: 1,
+      rootChildren: 1,
+      filter: "none",
+      transform: "none"
+    });
+    await expect(page.locator("#root .athlete-content, #root .athlete-kicker, #root .headline, #root .wipe")).toHaveCount(0);
+    await expect(page.locator("#broadcast-video-export")).toBeHidden();
+    await expect(page.locator("#wipe")).not.toHaveClass(/go/);
+    await page.screenshot({ path: testInfo.outputPath(target.screenshot) });
+  }
 
   const reducedMotionAnimation = await page.evaluate(() => {
     teamSceneIndex = 0;
@@ -812,20 +943,39 @@ test("team broadcast displays the original athlete renderer output pixel-identic
   await page.evaluate(() => nextTeamScene());
   await expect(page.locator("#wipe")).not.toHaveClass(/go/);
 
-  const standaloneHtml = await page.evaluate(() =>
-    athletAusgabeStandaloneHtml([
-      teamScenes[1].athlete.renderer_output
-    ])
-  );
-  expect(standaloneHtml).not.toMatch(/https?:\/\//);
-  const standalonePage = await page.context().newPage();
-  await standalonePage.route("**/*", route => route.abort());
-  await standalonePage.emulateMedia({ reducedMotion: "reduce" });
-  await standalonePage.setContent(standaloneHtml);
-  const standaloneOutput = standalonePage.locator("#athlete-output");
-  await expect(standaloneOutput).toHaveAttribute("src", /^data:image\/png;base64,/);
-  await expect.poll(() => standaloneOutput.evaluate(image =>
-    [image.naturalWidth, image.naturalHeight]
-  )).toEqual([1080, 1350]);
-  await standalonePage.close();
+  for (const target of targetStages) {
+    const standalonePage = await page.context().newPage();
+    const standalonePageErrors = [];
+    standalonePage.on("pageerror", error => standalonePageErrors.push(error.message));
+    await standalonePage.route("**/*", route => route.abort());
+    await standalonePage.emulateMedia({ reducedMotion: "reduce" });
+    await standalonePage.setViewportSize({ width: target.width, height: target.height });
+    const standaloneHtml = await page.evaluate(format =>
+      athletAusgabeStandaloneHtml([window.__rendererOutput], 5000, format),
+    target.format);
+    expect(standaloneHtml).toContain('id="athlete-stage"');
+    expect(standaloneHtml).not.toMatch(/https?:\/\//);
+    await standalonePage.setContent(standaloneHtml);
+    const standaloneOutput = standalonePage.locator("#athlete-output");
+    await expect(standaloneOutput).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await expect.poll(() => standaloneOutput.evaluate(image =>
+      [image.naturalWidth, image.naturalHeight]
+    )).toEqual([1080, 1350]);
+    const standaloneDimensions = await standalonePage.locator("#athlete-stage").evaluate(stage => {
+      const stageRect = stage.getBoundingClientRect();
+      const imageRect = stage.querySelector("img").getBoundingClientRect();
+      return {
+        stage: [stageRect.width, stageRect.height],
+        image: [imageRect.x, imageRect.y, imageRect.width, imageRect.height],
+        children: stage.children.length
+      };
+    });
+    expect(standaloneDimensions).toEqual({
+      stage: [target.width, target.height],
+      image: target.displayed,
+      children: 1
+    });
+    expect(standalonePageErrors).toEqual([]);
+    await standalonePage.close();
+  }
 });

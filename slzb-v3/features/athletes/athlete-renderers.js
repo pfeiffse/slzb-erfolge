@@ -311,7 +311,60 @@ async function athletAusgabeAlsBild(opts, W = 1080, H = 1350, bildSettings = { x
   }
 }
 
-function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000) {
+function athletAusgabeSzenenLayout(output, format = 'events', availableWidth, availableHeight) {
+  const targets = {
+    original: { width: 1080, height: 1350 },
+    events: { width: 1920, height: 1080 },
+    split: { width: 1080, height: 1215 },
+    story: { width: 1080, height: 1920 },
+    reel: { width: 1080, height: 1920 },
+    social: { width: 1080, height: 1350 }
+  };
+  const target = targets[format];
+  if (
+    !target ||
+    !Number.isFinite(output?.width) ||
+    !Number.isFinite(output?.height) ||
+    output.width <= 0 ||
+    output.height <= 0
+  ) {
+    throw new Error('Ungültiges Format für die Athletenausgabe.');
+  }
+
+  const width = Number.isFinite(availableWidth) && availableWidth > 0
+    ? availableWidth
+    : target.width;
+  const height = Number.isFinite(availableHeight) && availableHeight > 0
+    ? availableHeight
+    : target.height;
+  const stageScale = Math.min(width / target.width, height / target.height);
+  const imageScale = Math.min(
+    target.width / output.width,
+    target.height / output.height
+  ) * stageScale;
+  const stageWidth = target.width * stageScale;
+  const stageHeight = target.height * stageScale;
+  const imageWidth = output.width * imageScale;
+  const imageHeight = output.height * imageScale;
+  const stageX = (width - stageWidth) / 2;
+  const stageY = (height - stageHeight) / 2;
+
+  return {
+    targetWidth: target.width,
+    targetHeight: target.height,
+    stageX,
+    stageY,
+    stageWidth,
+    stageHeight,
+    imageX: stageX + (stageWidth - imageWidth) / 2,
+    imageY: stageY + (stageHeight - imageHeight) / 2,
+    imageWidth,
+    imageHeight,
+    scale: imageScale
+  };
+}
+
+function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000, format = 'events') {
   if (
     !Array.isArray(outputs) ||
     !outputs.length ||
@@ -326,10 +379,17 @@ function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000) {
   if (!Number.isFinite(sceneDuration) || sceneDuration <= 0) {
     throw new Error('Ungültige Szenendauer für die Standalone-Ausgabe.');
   }
+  athletAusgabeSzenenLayout(outputs[0], format);
 
   const images = JSON.stringify(
-    outputs.map(output => output.dataUrl)
+    outputs.map(output => ({
+      width: output.width,
+      height: output.height,
+      dataUrl: output.dataUrl
+    }))
   ).replace(/</g, '\\u003c');
+  const layoutFunction = athletAusgabeSzenenLayout.toString();
+  const sceneFormat = JSON.stringify(format).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="de">
 <head>
@@ -338,19 +398,34 @@ function athletAusgabeStandaloneHtml(outputs, sceneDuration = 7000) {
 <title>SLZB Athletenvorstellung</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden}
-body{display:grid;place-items:center}
-img{display:block;width:auto;height:auto;max-width:100vw;max-height:100vh;object-fit:contain}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 </style>
 </head>
 <body>
-<img id="athlete-output" width="1080" height="1350" alt="">
+<div id="athlete-stage" aria-label="Athletenausgabe"></div>
 <script>
-const images=${images};
+const outputs=${images};
+const format=${sceneFormat};
+const athleteSceneLayout=${layoutFunction};
 let index=0;
-const output=document.getElementById('athlete-output');
-output.src=images[index];
-if(images.length>1)setInterval(()=>{index=(index+1)%images.length;output.src=images[index]},${sceneDuration});
+const stage=document.getElementById('athlete-stage');
+function renderOutput(){
+  const output=outputs[index];
+  const layout=athleteSceneLayout(output,format,window.innerWidth,window.innerHeight);
+  stage.style.cssText='position:absolute;left:'+layout.stageX+'px;top:'+layout.stageY+'px;width:'+layout.stageWidth+'px;height:'+layout.stageHeight+'px;background:#000;overflow:hidden';
+  stage.dataset.targetWidth=layout.targetWidth;
+  stage.dataset.targetHeight=layout.targetHeight;
+  stage.replaceChildren();
+  const image=new Image(output.width,output.height);
+  image.id='athlete-output';
+  image.alt='';
+  image.src=output.dataUrl;
+  image.style.cssText='position:absolute;left:'+(layout.imageX-layout.stageX)+'px;top:'+(layout.imageY-layout.stageY)+'px;width:'+layout.imageWidth+'px;height:'+layout.imageHeight+'px;display:block';
+  stage.appendChild(image);
+}
+window.addEventListener('resize',renderOutput);
+renderOutput();
+if(outputs.length>1)setInterval(()=>{index=(index+1)%outputs.length;renderOutput()},${sceneDuration});
 </script>
 </body>
 </html>`;

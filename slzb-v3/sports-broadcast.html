@@ -576,7 +576,7 @@ body[data-broadcast-format="story"] .program-progress{
     width:calc(100vw - 24px);
   }
 }
-</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261216-media-001b12"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261216-output-006b1b"></script><script src="features/output/podium-output.js?v=20261216-output-005f1"></script><script src="features/output/sports-story-output.js?v=20261216-output-005f2"></script><script>
+</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261216-media-001b12"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b1c"></script><script src="features/output/podium-output.js?v=20261216-output-005f1"></script><script src="features/output/sports-story-output.js?v=20261216-output-005f2"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
 function resolveSportName(value){const raw=String(value??'').trim(),key=raw.toUpperCase();return sports[raw]||sports[key]||SPORT_NAMES[key]||'SPORT';}
@@ -962,7 +962,7 @@ function broadcastParam(name){
 
 function broadcastTargetFormat(){
   const format=broadcastParam('format');
-  return ['events','social','story'].includes(format)
+  return ['events','split','social','story','reel'].includes(format)
     ?format
     :'events';
 }
@@ -1043,7 +1043,7 @@ async function broadcastTargetPrivacyAllowed(
     athlete?.storage_path
   );
 
-  if(format==='events'){
+  if(format==='events'||format==='split'){
     return !(
       entry.name_events===true||
       (
@@ -1105,6 +1105,7 @@ async function loadTargetAthleteMode(){
   const athleteId=broadcastParam('athleteId');
   const competitionId=broadcastParam('competitionId');
   const format=broadcastTargetFormat();
+  document.body.dataset.broadcastFormat=format;
 
   if(!athleteId||!competitionId){
     throw Error(
@@ -1256,8 +1257,42 @@ async function loadTargetAthleteMode(){
       .join(' ? ');
   }
 
-  document.body.dataset.broadcastFormat=
-    format;
+  if(
+    ['events','split','story'].includes(format)
+  ){
+    if(typeof athletAusgabeAlsBild!=='function'){
+      throw Error('Originalrenderer für die Athletenausgabe nicht verfügbar.');
+    }
+    const imageUrl=athleteImage(athlete);
+    const bild=imageUrl?await ladeBild(imageUrl):null;
+    if(imageUrl&&!bild){
+      throw Error('Profilfoto für die Athletenausgabe konnte nicht geladen werden.');
+    }
+    const rendererOutput=await athletAusgabeAlsBild({
+      veranstaltung:competition?.name||'',
+      ort:competition?.location||'',
+      sportart:athlete.sportart||'',
+      akzent:'blau',
+      name:athlete.name||'',
+      vorname:athlete.vorname||'',
+      nachname:athlete.nachname||'',
+      kader:athlete.kader||'',
+      klasse:athlete.klasse||'',
+      ziel:competition?.name||'',
+      erfolge:athleteResults.slice(0,6).map(result=>
+        [
+          result.discipline,
+          result.round,
+          result.result_text,
+          result.placement?result.placement+' . Platz':'',
+          result.medal
+        ].filter(Boolean).join(' · ')
+      ),
+      bild
+    });
+    renderOriginalAthleteOutput(rendererOutput);
+    return;
+  }
 
   renderReferenceLayout(sportsStoryReferenceAthleteHtml(
     athlete,
@@ -1567,6 +1602,26 @@ function renderProgramEntry(scene){
 function renderTeamScene(scene){
   if(!scene)return;
 
+  const isOriginalOutput=
+    scene.type==='athlete'&&
+    Boolean(scene.athlete?.renderer_output);
+  document.body.dataset.originalAthleteOutput=
+    isOriginalOutput?'true':'false';
+  if(
+    !isOriginalOutput&&
+    window._originalAthleteOutputResize
+  ){
+    window.removeEventListener(
+      'resize',
+      window._originalAthleteOutputResize
+    );
+    delete window._originalAthleteOutputResize;
+  }
+  const exportPanel=document.getElementById('broadcast-video-export');
+  if(exportPanel){
+    exportPanel.hidden=isOriginalOutput;
+  }
+
   if(scene.type==='intro'){
     renderTeamIntro(
       scene.competition,
@@ -1612,15 +1667,54 @@ function renderOriginalAthleteOutput(output){
     throw Error('Originalausgabe hat ein ungültiges Format.');
   }
 
+  const format=document.body.dataset.broadcastFormat||'events';
+  document.body.dataset.originalAthleteOutput='true';
+  const exportPanel=document.getElementById('broadcast-video-export');
+  if(exportPanel)exportPanel.hidden=true;
+  const stage=document.createElement('div');
+  stage.id='original-athlete-stage';
+  stage.dataset.sourceWidth=output.width;
+  stage.dataset.sourceHeight=output.height;
+  stage.style.cssText=
+    'position:absolute;overflow:hidden;background:#000';
   const image=new Image(output.width,output.height);
-  image.className='original-athlete-output';
+  image.id='original-athlete-output';
   image.alt='';
-  image.width=output.width;
-  image.height=output.height;
-  image.style.cssText=
-    'display:block;width:auto;height:auto;max-width:100vw;max-height:100vh;object-fit:contain';
   image.src=output.dataUrl;
-  root.replaceChildren(image);
+
+  function positionOutput(){
+    const layout=athletAusgabeSzenenLayout(
+      output,
+      format,
+      window.innerWidth,
+      window.innerHeight
+    );
+    stage.dataset.targetWidth=layout.targetWidth;
+    stage.dataset.targetHeight=layout.targetHeight;
+    stage.style.left=layout.stageX+'px';
+    stage.style.top=layout.stageY+'px';
+    stage.style.width=layout.stageWidth+'px';
+    stage.style.height=layout.stageHeight+'px';
+    image.style.cssText=
+      'position:absolute;left:'+(layout.imageX-layout.stageX)+'px;top:'+
+      (layout.imageY-layout.stageY)+
+      'px;width:'+layout.imageWidth+'px;height:'+layout.imageHeight+
+      'px;display:block';
+  }
+
+  document.body.style.background='#000';
+  root.style.background='#000';
+  if(window._originalAthleteOutputResize){
+    window.removeEventListener(
+      'resize',
+      window._originalAthleteOutputResize
+    );
+  }
+  window._originalAthleteOutputResize=positionOutput;
+  window.addEventListener('resize',positionOutput);
+  positionOutput();
+  stage.appendChild(image);
+  root.replaceChildren(stage);
 }
 
 
@@ -2375,6 +2469,19 @@ function broadcastVideoZielInfo(){
       height:1920,
       aspect:'9:16',
       label:'Instagram Reel'
+    };
+  }
+
+  if(
+    String(document.body.dataset.broadcastFormat||broadcastTargetFormat())
+      .trim()
+      .toLowerCase()==='split'
+  ){
+    return {
+      width:1080,
+      height:1215,
+      aspect:'8:9',
+      label:'Monitor Split'
     };
   }
 
@@ -3169,6 +3276,8 @@ function broadcastVideoExportOberflaeche(){
 
   panel.id='broadcast-video-export';
   panel.className='broadcast-video-export';
+  panel.hidden=
+    document.body.dataset.originalAthleteOutput==='true';
 
   panel.innerHTML=
     '<div class="broadcast-video-export-title">'+
@@ -3847,28 +3956,20 @@ async function broadcastVideoExportStarten(){
       'Bitte im Browserdialog diesen Broadcast-Tab auswählen.'
     );
 
+    const videoTarget=broadcastVideoZielInfo();
     broadcastVideoStream=
       await navigator.mediaDevices.getDisplayMedia({
         video:{
           width:{
-            ideal:
-              broadcastVideoIstReel()
-                ?1080
-                :1920
+            ideal:videoTarget.width
           },
 
           height:{
-            ideal:
-              broadcastVideoIstReel()
-                ?1920
-                :1080
+            ideal:videoTarget.height
           },
 
           aspectRatio:{
-            ideal:
-              broadcastVideoIstReel()
-                ?9/16
-                :16/9
+            ideal:videoTarget.width/videoTarget.height
           },
 
           frameRate:{
