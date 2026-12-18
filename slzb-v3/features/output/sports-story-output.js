@@ -894,7 +894,15 @@ async function renderSportsStoryA3Canvas(canvas, viewModel) {
   if (typeof zeichneA3Vollbild !== 'function') {
     throw new Error('Der verbindliche A3-Originalrenderer ist nicht geladen.');
   }
-  await zeichneA3Vollbild(canvas.id, sportsStoryOriginalEntity(viewModel));
+  try {
+    await zeichneA3Vollbild(canvas.id, sportsStoryOriginalEntity(viewModel));
+    if (!canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3]) {
+      throw new Error('Der Renderer hat kein Bild erzeugt.');
+    }
+  } catch (error) {
+    console.error('[Sports Story] A3-Rendering fehlgeschlagen:', error);
+    throw new Error('Die A3-Vorschau konnte nicht erstellt werden. Bitte versuche es erneut.');
+  }
   return canvas;
 }
 
@@ -906,7 +914,15 @@ async function renderSportsStoryFeed(canvas, viewModel) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Die Social-Vorschau konnte nicht gestartet werden.');
   if (typeof zeichneSocialFormat === 'function') {
-    await zeichneSocialFormat(canvas.id || (canvas.id = 'sports-story-social-preview'), sportsStoryOriginalEntity(viewModel), 'beitrag');
+    try {
+      await zeichneSocialFormat(canvas.id, sportsStoryOriginalEntity(viewModel), 'beitrag');
+      if (!ctx.getImageData(0, 0, 1, 1).data[3]) {
+        throw new Error('Der Renderer hat kein Bild erzeugt.');
+      }
+    } catch (error) {
+      console.error('[Sports Story] Social-Rendering fehlgeschlagen:', error);
+      throw new Error('Die Social-Vorschau konnte nicht erstellt werden. Bitte prüfe die Freigabe und versuche es erneut.');
+    }
     return canvas;
   }
   if (typeof ladeMontserrat === 'function') await ladeMontserrat();
@@ -1415,6 +1431,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     const version = ++previewVersion;
     const format = currentViewModel.format;
     if (format === 'feed-4x5') {
+      if (typeof zeichneSocialFormat !== 'function') {
+        throw new Error('Der verbindliche Social-Originalrenderer ist nicht geladen.');
+      }
       const canvases = [...previewArea.querySelectorAll('canvas[aria-label^="Social Sports-Story-Vorschau"]')];
       const pages = paginateStoryResults(currentViewModel, format);
       if (canvases.length !== pages.length) return;
@@ -1463,7 +1482,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   };
   const renderCropControls = async () => {
     if (typeof outputBildCropControls !== 'function' || !currentViewModel) return;
-    await outputBildCropControls(cropArea, currentViewModel.results, currentViewModel.format, (result, crop, options = {}) => {
+    await outputBildCropControls(cropArea, currentViewModel.results, currentViewModel.format, async (result, crop, options = {}) => {
       if (options.mediaChanged) {
         result.crop = outputBildCropNormalisieren(
           outputBildCropFormatLaden(
@@ -1473,7 +1492,22 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         );
       }
       cropState.set(cropKey(result, currentViewModel.format), result.crop);
-      refreshCurrentPreview();
+      if (!['feed-4x5', 'print-a3-landscape'].includes(currentViewModel.format)) {
+        refreshCurrentPreview();
+        return;
+      }
+      const version = previewVersion + 1;
+      try {
+        createButton.disabled = true;
+        await refreshCurrentPreview();
+        if (currentViewModel && version === previewVersion) createButton.disabled = false;
+      } catch (error) {
+        if (version !== previewVersion) return;
+        currentViewModel = null;
+        previewArea.replaceChildren();
+        errorArea.textContent = error.message || 'Die Vorschau konnte nicht aktualisiert werden.';
+        errorArea.hidden = false;
+      }
     });
   };
 
@@ -1673,6 +1707,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
         previewArea.append(frame);
       } else if (format === 'feed-4x5') {
+        if (typeof zeichneSocialFormat !== 'function') {
+          throw new Error('Der verbindliche Social-Originalrenderer ist nicht geladen.');
+        }
         const pages = paginateStoryResults(currentViewModel, format);
         if (pages.length > 1 && typeof window.JSZip !== 'function') {
           throw new Error('Der Mehrseiten-Download ist nicht verfügbar; bitte lade die Seite neu.');
@@ -1688,14 +1725,15 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             pagePreview.append(pageLabel);
           }
           const canvas = document.createElement('canvas');
+          canvas.id = `sports-story-social-preview-${page.index}`;
           canvas.style.cssText = 'width:min(100%,432px);height:auto;display:block;margin:0 auto';
           canvas.setAttribute('aria-label', page.total > 1
             ? `Social Sports-Story-Vorschau · Seite ${page.index} von ${page.total}`
             : 'Social Sports-Story-Vorschau');
-          await renderSportsStoryFeed(canvas, pageViewModel);
-          if (version !== previewVersion) return;
           pagePreview.append(canvas);
           previewArea.append(pagePreview);
+          await renderSportsStoryFeed(canvas, pageViewModel);
+          if (version !== previewVersion) return;
         }
         createButton.textContent = pages.length > 1 ? 'Alle PNGs als ZIP herunterladen' : 'PNG herunterladen';
         createButton.disabled = false;
@@ -1709,9 +1747,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             canvas.id = `sports-story-a3-preview-${page.index}`;
             canvas.setAttribute('title', 'Vorschau Sports Story A3 quer');
             canvas.style.cssText = 'width:min(100%,900px);aspect-ratio:420/297;display:block;margin:0 auto 18px;background:#fff';
+            previewArea.append(canvas);
             await renderSportsStoryA3Canvas(canvas, pageViewModel);
             if (version !== previewVersion) return;
-            previewArea.append(canvas);
           }
           createButton.textContent = 'Drucken / PDF';
           createButton.disabled = false;
@@ -1757,6 +1795,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     } catch (error) {
       if (version === previewVersion) {
         currentViewModel = null;
+        previewArea.replaceChildren();
         errorArea.textContent = error.message || 'Die Sports Story konnte nicht erstellt werden.';
         errorArea.hidden = false;
       }
@@ -1803,7 +1842,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         const win = window.open('', '_blank');
         if (!win) throw new Error('Das Druckfenster wurde vom Browser blockiert.');
         win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SLZB Sports Story · A3</title><style>
-body{margin:0;background:#fff}img{display:block;width:100%;height:auto;break-after:page;page-break-after:always}@page{size:A3 landscape;margin:0}@media print{body{margin:0}}</style></head><body>${canvases.map(canvas => `<img src="${canvas.toDataURL('image/png')}">`).join('')}</body></html>`);
+body{margin:0;background:#fff}img{display:block;width:100%;height:auto}img:not(:last-child){break-after:page;page-break-after:always}@page{size:A3 landscape;margin:0}@media print{img{width:420mm;height:297mm;object-fit:contain}}</style></head><body>${canvases.map(canvas => `<img src="${canvas.toDataURL('image/png')}">`).join('')}</body></html>`);
         win.document.close();
         setTimeout(() => win.print(), 800);
       } else {
