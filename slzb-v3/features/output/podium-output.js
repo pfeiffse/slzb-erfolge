@@ -1482,8 +1482,15 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
     const selected = imageMedia[0];
     if (!selected || typeof Backend === 'undefined' || !Backend.client?.storage) continue;
     const bucket = selected.storage_bucket || 'achievement-media';
-    const url = Backend.client.storage.from(bucket)
-      .getPublicUrl(selected.storage_path).data?.publicUrl;
+    const storage = Backend.client.storage.from(bucket);
+    let url = null;
+    try {
+      const signed = await storage.createSignedUrl(selected.storage_path, 3600);
+      url = signed.data?.signedUrl || null;
+    } catch (_) {}
+    if (!url) {
+      url = storage.getPublicUrl(selected.storage_path).data?.publicUrl || null;
+    }
     if (!url) continue;
     mediaByResultId[resultId] = {
       resultId,

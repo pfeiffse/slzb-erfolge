@@ -15,6 +15,7 @@ const {
   createSportsStoryScreenHtml,
   createSportsStoryPrintHtml,
   paginateStoryResults,
+  sportsStoryOriginalEntity,
   sportsStoryApprovedMediaViewModel
 } = require('../../slzb-v3/features/output/sports-story-output.js');
 
@@ -591,6 +592,25 @@ test('A3 print embeds the existing SLZB header renderer output when available', 
     if (originalHeader === undefined) delete globalThis.zeichneA3Header;
     else globalThis.zeichneA3Header = originalHeader;
   }
+});
+
+test('A3 and social original entities preserve photo mode and stored crop metadata', () => {
+  const story = createSportsStoryViewModel(
+    definition('single-result', ['r1'], { format: 'feed-4x5' }),
+    eventResults,
+    competition,
+    {
+      approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' }
+    }
+  );
+  story.results[0].crop = { x: 0.8, y: 0.2, zoom: 1.5 };
+  const entity = sportsStoryOriginalEntity(story);
+  assert.equal(entity.bilder[0].signedUrl, 'data:image/png;base64,UE5H');
+  assert.deepEqual(entity.bilder[0].crop, { x: 0.8, y: 0.2, zoom: 1.5 });
+
+  story.results[0].mediaSelection = 'none';
+  const noPhoto = sportsStoryOriginalEntity(story);
+  assert.deepEqual(noPhoto.bilder, []);
 });
 
 test('A3 full-bleed pages retain approved photos, branding and result details across pagination', () => {

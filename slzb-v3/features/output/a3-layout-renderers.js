@@ -124,13 +124,16 @@ async function zeichneA3Vollbild(canvasId, e) {
 
   const hauptbild = (e.bilder||[]).find(b=>b.signedUrl) || null;
   const bild = hauptbild ? await ladeBild(hauptbild.signedUrl) : null;
+  const crop = typeof outputBildCropNormalisieren === 'function'
+    ? outputBildCropNormalisieren(hauptbild?.crop)
+    : { x: 0.5, y: 0.5, zoom: 1 };
   const sportart = e.sportartText || SLZB_DB.getSportart(e.sportartId)?.name || '';
   const platz = e.platzierung || '';
   const medaille = e.medaille && e.medaille!=='keine' ? e.medaille : '';
   const mColor = medailleColorDruck(medaille);
   const titel = (e.titel||'').replace('[SYNTHETISCH] ','').replace('[Aus Artikel] ','');
 
-  zeichneSlzbHintergrund(ctx, W, H, bild, 'rot');
+  zeichneSlzbHintergrund(ctx, W, H, bild, 'rot', crop);
 
   // Zentraler A3-Header (konsistent mit allen anderen Varianten)
   const HEADER_H_V = zeichneA3Header(ctx, W, e, true); // transparent für Vollbild

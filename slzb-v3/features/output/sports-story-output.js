@@ -269,7 +269,7 @@ function createSportsStoryViewModel(definition, results, competition, options = 
     storyResult.mediaChoices = typeof podiumOutputMediaChoices === 'function'
       ? podiumOutputMediaChoices(storyResult, approvedEventMedia, approvedMedia)
       : storyResult.selectedMedia ? [storyResult.selectedMedia] : [];
-    storyResult.mediaSelection = 'auto';
+    storyResult.mediaSelection = definition.media?.mode || 'auto';
     return storyResult;
   });
 
@@ -713,6 +713,26 @@ function sportsStoryWrapCanvasText(ctx, text, maxWidth) {
 
 async function sportsStoryLoadApprovedImage(url) {
   if (!url || typeof Image === 'undefined' || typeof document === 'undefined') return null;
+  if (typeof ladeBild === 'function') {
+    try {
+      const loaded = await ladeBild(url);
+      if (!loaded) return null;
+      if (typeof loaded.decode === 'function') {
+        try { await loaded.decode(); } catch (_) {}
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = loaded.naturalWidth || loaded.width;
+      canvas.height = loaded.naturalHeight || loaded.height;
+      const context = canvas.getContext('2d');
+      if (!canvas.width || !canvas.height || !context) return null;
+      context.drawImage(loaded, 0, 0);
+      context.getImageData(0, 0, 1, 1);
+      return loaded;
+    } catch (error) {
+      console.warn('[Sports Story] Freigegebenes Bild konnte nicht geladen werden:', error?.message || error);
+      return null;
+    }
+  }
   try {
     const image = await new Promise((resolve, reject) => {
       const item = new Image();
@@ -867,14 +887,29 @@ function sportsStoryOriginalEntity(viewModel) {
       sportsStoryResultText(result)
     ].filter(Boolean).join(': ')
   ).filter(Boolean);
-  const image = results
-    .map(result => result.selectedMedia?.url)
-    .find(url => /^data:image\/|^https?:\/\//.test(String(url || '')));
+  const selected = results
+    .map(result => ({
+      url: result?.mediaSelection === 'none'
+        ? null
+        : result.selectedMedia?.url ||
+          (result?.isTeam ? null : result?.participants?.find(person => person.profileMedia)?.profileMedia) ||
+          null,
+      crop: result?.crop || {}
+    }))
+    .find(item => /^data:image\/|^https?:\/\//.test(String(item.url || '')));
+  const image = selected?.url || null;
+  const crop = typeof outputBildCropNormalisieren === 'function'
+    ? outputBildCropNormalisieren(selected?.crop)
+    : {
+        x: (() => { const value = Number(selected?.crop?.x); return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5; })(),
+        y: (() => { const value = Number(selected?.crop?.y); return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5; })(),
+        zoom: (() => { const value = Number(selected?.crop?.zoom); return Number.isFinite(value) ? Math.min(3, Math.max(0.3, value)) : 1; })()
+      };
   const first = results[0] || {};
   return {
     titel: String(viewModel?.storyLabel || 'Sportliche Ergebnisse'),
     beteiligte: uniqueParticipants,
-    bilder: image ? [{ signedUrl: image }] : [],
+    bilder: image ? [{ signedUrl: image, crop }] : [],
     sportartText: String(first.discipline || viewModel?.storyLabel || ''),
     wettbewerbText: String(viewModel?.competition?.name || ''),
     disziplin: String(first.discipline || ''),
@@ -1195,6 +1230,16 @@ function sportsStoryApprovedMediaViewModel(base, definition, competition, format
         ) || mediaChoices[0] || null;
         return { ...result, selectedMedia, mediaChoices, participants };
       });
+      if (results.some(result =>
+        result.mediaSelection !== 'none' &&
+        result.mediaChoices.length === 0 &&
+        (
+          story.results.find(original => original.id === result.id)?.selectedMedia?.url ||
+          story.results.find(original => original.id === result.id)?.mediaChoices?.some(choice => choice.url)
+        )
+      )) {
+        throw new Error('Ein vorgesehenes freigegebenes Foto konnte nicht geladen werden.');
+      }
       return {
         ...story,
         athlete: story.athlete ? {
@@ -1867,6 +1912,7 @@ if (typeof window !== 'undefined') {
   window.createSportsStoryViewModel = createSportsStoryViewModel;
   window.createSportsStoryScreenHtml = createSportsStoryScreenHtml;
   window.createSportsStoryPrintHtml = createSportsStoryPrintHtml;
+  window.sportsStoryOriginalEntity = sportsStoryOriginalEntity;
   window.paginateStoryResults = paginateStoryResults;
   window.renderSportsStoryFeed = renderSportsStoryFeed;
   window.renderSportsStoryA3Canvas = renderSportsStoryA3Canvas;
@@ -1882,6 +1928,7 @@ if (typeof module !== 'undefined' && module.exports) {
     createSportsStoryScreenHtml,
     createSportsStoryPrintHtml,
     sportsStoryApprovedMediaViewModel,
+    sportsStoryOriginalEntity,
     renderSportsStoryFeed,
     renderSportsStoryA3Canvas
   };

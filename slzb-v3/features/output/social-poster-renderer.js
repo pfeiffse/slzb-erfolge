@@ -164,7 +164,7 @@ async function zeichneSocialBeitragLandscape(ctx, e, bild, meta, W, H) {
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
-  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart);
+  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   zeichneSlzbKarte(ctx, W, H, { subtitle: sportart, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:e.disziplin||null, wettbewerb:e.wettbewerbText,
@@ -213,7 +213,7 @@ async function zeichneSlzbBildschirmFormat(canvasId, e) {
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
 
   // Hintergrund mit Bild (wie Insta-Beitrag)
-  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart);
+  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   zeichneSlzbKarte(ctx, W, H, {
@@ -244,7 +244,7 @@ async function zeichneSocialBeitragPortrait(ctx, e, bild, meta, W, H) {
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
-  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart);
+  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum);
   zeichneSlzbKarte(ctx, W, H, { subtitle: sportart, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:e.disziplin||null, wettbewerb:e.wettbewerbText,
@@ -300,7 +300,7 @@ async function zeichneSocialStory(ctx, e, bild, meta, W, H) {
   const teile = _athletS ? _athletS.trim().split(' ') : [];
   const vorname = teile.length>1 ? teile.slice(0,-1).join(' ') : '';
   const nachname = teile.length>0 ? teile[teile.length-1] : '';
-  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart);
+  zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   // Kein Header bei Story/Reel – Instagram zeigt Profilbild + Titel automatisch
   zeichneSlzbKarte(ctx, W, H, { subtitle: sportart, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:e.disziplin||null, wettbewerb:e.wettbewerbText,

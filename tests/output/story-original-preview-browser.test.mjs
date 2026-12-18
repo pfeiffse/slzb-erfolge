@@ -44,7 +44,22 @@ test('event output dialog renders and exports the original A3 and social canvase
       'slzb-v3/features/output/broadcast-studio.js'
     ]) await page.addScriptTag({ path: path.join(root, script) });
     await page.evaluate(() => {
-      const profile = { id: 'p1', name: 'Alexandra Beispielathletin', sportart: 'Eisschnelllauf' };
+      const photoCanvas = document.createElement('canvas');
+      photoCanvas.width = 640;
+      photoCanvas.height = 480;
+      const photoContext = photoCanvas.getContext('2d');
+      const photoGradient = photoContext.createLinearGradient(0, 0, 640, 480);
+      photoGradient.addColorStop(0, '#1b4d7a');
+      photoGradient.addColorStop(0.55, '#d6a94a');
+      photoGradient.addColorStop(1, '#7a1b29');
+      photoContext.fillStyle = photoGradient;
+      photoContext.fillRect(0, 0, 640, 480);
+      const profile = {
+        id: 'p1',
+        name: 'Alexandra Beispielathletin',
+        sportart: 'Eisschnelllauf',
+        bild_url: photoCanvas.toDataURL('image/png')
+      };
       const competition = {
         id: 'event-1', name: 'Berliner Meisterschaft', location: 'Berlin', participants: [profile],
         results: ['1000 m', 'Mehrkampf 500m/1500m/1000m/3000m'].map((discipline, index) => ({
@@ -60,7 +75,12 @@ test('event output dialog renders and exports the original A3 and social canvase
       window.Auth = { rolle: () => 'trainer', id: () => 'fixture', canDo: () => true };
       window.SLZB_DB = { erfolge: [], getSportart: () => null };
       window.pruefeDatenschutzKanal = async names => ({
-        allowed: true, decisions: names.map(name => ({ name, nameBlocked: false, photoBlocked: false }))
+        allowed: true, decisions: names.map(name => ({
+          name,
+          nameBlocked: false,
+          photoBlocked: false,
+          entry: { foto_events: false, foto_print: false, foto_social: false }
+        }))
       });
       window.zeigeDatenschutzAusgabeSperre = async () => true;
       window.ladeMontserrat = async () => {};
@@ -105,7 +125,7 @@ test('event output dialog renders and exports the original A3 and social canvase
       for (const [format, label] of [['print-a3-landscape', 'a3'], ['feed-4x5', 'social']]) {
         await page.getByRole('button', { name: button, exact: true }).click();
         await page.locator('#sports-story-format').selectOption(format);
-        await page.locator('#sports-story-media').selectOption('none');
+        await page.locator('#sports-story-media').selectOption('auto');
         await page.locator('#sports-story-results input[value="result-1"]').check();
         if (story === 'athlete') await page.locator('#sports-story-results input[value="result-2"]').check();
         await page.locator('#sports-story-preview-button').click();
@@ -126,7 +146,20 @@ test('event output dialog renders and exports the original A3 and social canvase
         assert.equal(call.connected, true);
         assert.match(call.entity.ergebnisText, /15:42,18/);
         if (story === 'athlete') assert.match(call.entity.ergebnisText, /170,228/);
-        await canvas.screenshot({ path: path.join(screenshotDir, `${label}-${story}.png`) });
+        await canvas.screenshot({ path: path.join(screenshotDir, `${label}-${story}-photo.png`) });
+        assert.ok(call.entity.bilder?.[0]?.signedUrl);
+        await page.locator('#sports-story-media').selectOption('none');
+        await page.locator('#sports-story-preview-button').click();
+        await page.locator('#sports-story-preview-button:not([disabled])').waitFor();
+        await canvas.screenshot({ path: path.join(screenshotDir, `${label}-${story}-none.png`) });
+        const noPhotoCall = await page.evaluate(() => window.originalCalls.at(-1));
+        assert.deepEqual(noPhotoCall.entity.bilder, []);
+        const noPhotoInfo = await canvas.evaluate(node => ({
+          width: node.width,
+          height: node.height,
+          pixel: [...node.getContext('2d').getImageData(0, 0, 1, 1).data],
+          data: node.toDataURL('image/png')
+        }));
         const reference = await page.evaluate(async ({ call, label }) => {
           const node = document.createElement('canvas');
           node.id = 'original-reference';
@@ -144,14 +177,14 @@ test('event output dialog renders and exports the original A3 and social canvase
           const downloadPromise = page.waitForEvent('download');
           await page.locator('#sports-story-create-button').click();
           const download = await downloadPromise;
-          assert.equal((await readFile(await download.path())).toString('base64'), info.data.split(',')[1]);
+          assert.equal((await readFile(await download.path())).toString('base64'), noPhotoInfo.data.split(',')[1]);
         } else {
           const popupPromise = page.waitForEvent('popup');
           await page.locator('#sports-story-create-button').click();
           const popup = await popupPromise;
           await popup.locator('img').waitFor();
           assert.equal(await popup.locator('img').count(), 1);
-          assert.equal(await popup.locator('img').getAttribute('src'), info.data);
+          assert.equal(await popup.locator('img').getAttribute('src'), noPhotoInfo.data);
           const pdf = await popup.pdf({ preferCSSPageSize: true });
           assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
           await popup.close();

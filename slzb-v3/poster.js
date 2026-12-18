@@ -28,12 +28,15 @@ const SLZB_COLORS = {
 // ── Datum/Zeitraum formatieren ────────────────────────────────
 // Gibt "15.11.2026" oder "15.–20.11.2026" zurück// ── Datenschutz-Warnung auf Canvas zeichnen ──────────────────
 // Zeichnet ein rotes X über das Bild wenn Datenschutz-Einschränkung
-function zeichneSlzbHintergrund(ctx, W, H, bild, akzent='rot') {
+function zeichneSlzbHintergrund(ctx, W, H, bild, akzent='rot', crop = null) {
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
   if (bild) {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    drawCover(ctx, bild, 0, 0, W, H);
+    const position = typeof outputBildCropNormalisieren === 'function'
+      ? outputBildCropNormalisieren(crop)
+      : { x: 0.5, y: 0.5, zoom: 1 };
+    drawCover(ctx, bild, 0, 0, W, H, position.x, position.y, position.zoom);
     ctx.restore();
   }
   const grad = ctx.createLinearGradient(0, 0, 0, H);
@@ -683,7 +686,12 @@ async function ladeBild(url) {
 
   // Versuche zuerst mit CORS
   let img = await tryLoad(true);
-  if (img) return img;
+  if (img) {
+    if (typeof img.decode === 'function') {
+      try { await img.decode(); } catch (_) {}
+    }
+    return img;
+  }
 
   // Fallback: Bild über fetch als DataURL laden (umgeht CORS, kein Memory-Leak)
   try {
@@ -699,7 +707,12 @@ async function ladeBild(url) {
     });
     return new Promise(resolve => {
       const img2 = new Image();
-      img2.onload = () => resolve(img2);
+      img2.onload = async () => {
+        if (typeof img2.decode === 'function') {
+          try { await img2.decode(); } catch (_) {}
+        }
+        resolve(img2);
+      };
       img2.onerror = () => resolve(null);
       img2.src = dataUrl;
     });
@@ -1002,9 +1015,9 @@ function formatDatumZeitraum(datumVon, datumBis, lang=false) {
   return `${von.toLocaleDateString('de-DE', opts)}–${bis.toLocaleDateString('de-DE', opts)}`;
 }
 
-function zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, akzent, sportartName) {
+function zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, akzent, sportartName, crop = null) {
   if (bild) {
-    zeichneSlzbHintergrund(ctx, W, H, bild, akzent);
+    zeichneSlzbHintergrund(ctx, W, H, bild, akzent, crop);
   } else {
     // Kein Bild: Sportart-Gradient + Silhouette
     // Reihenfolge: 1. Hintergrund, 2. Silhouette, 3. Fade (Fade muss oben liegen!)
