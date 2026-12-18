@@ -316,6 +316,12 @@ async function outputBildCropControls(container, results, format, onChange) {
     canvas.width = canvasWidth;
     canvas.height = canvasHeight;
     canvas.style.cssText = 'display:block;width:min(100%,360px);height:auto;margin:0 auto 10px;background:#1b1c1f';
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute(
+      'aria-label',
+      `Bildposition für ${legend.textContent}. Mit Pfeiltasten verschieben.`
+    );
     fieldset.append(canvas);
 
     const draw = async () => {
@@ -327,6 +333,49 @@ async function outputBildCropControls(container, results, format, onChange) {
       drawCover(ctx, image, 0, 0, canvas.width, canvas.height, result.crop.x, result.crop.y, result.crop.zoom);
     };
     draw();
+
+    let dragging = false;
+    const updatePositionFromPointer = event => {
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const x = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
+      const y = Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height));
+      result.crop = outputBildCropNormalisieren({
+        ...result.crop,
+        x,
+        y
+      });
+      draw();
+      onChange?.(result, result.crop);
+    };
+    canvas.addEventListener('pointerdown', event => {
+      dragging = true;
+      canvas.setPointerCapture?.(event.pointerId);
+      updatePositionFromPointer(event);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (dragging) updatePositionFromPointer(event);
+    });
+    const stopDragging = event => {
+      dragging = false;
+      canvas.releasePointerCapture?.(event.pointerId);
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+    canvas.addEventListener('keydown', event => {
+      const step = event.shiftKey ? 0.05 : 0.01;
+      let x = result.crop.x;
+      let y = result.crop.y;
+      if (event.key === 'ArrowLeft') x -= step;
+      else if (event.key === 'ArrowRight') x += step;
+      else if (event.key === 'ArrowUp') y -= step;
+      else if (event.key === 'ArrowDown') y += step;
+      else return;
+      event.preventDefault();
+      result.crop = outputBildCropNormalisieren({ ...result.crop, x, y });
+      draw();
+      onChange?.(result, result.crop);
+    });
 
     for (const [key, labelText, min, max, step] of [
       ['zoom', 'Zoom', 30, 300, 5],
