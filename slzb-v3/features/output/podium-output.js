@@ -1377,11 +1377,37 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
     if (!selectedIds.has(String(row.id || row.viewModel?.id || ''))) continue;
     const result = podiumResultViewModel(row, competition);
     for (const participant of result.participants) {
+      const profileId = String(participant.profileId || '');
+      if (!profileId) continue;
       const sourceParticipant = (row.participants || []).find(item =>
-        String(item.athlete_profile_id || item.profile?.id || '') ===
-        String(participant.profileId || '')
+        String(item.athlete_profile_id || item.profile?.id || '') === profileId
       );
-      const profile = sourceParticipant?.profile;
+      const profile =
+        sourceParticipant?.profile ||
+        (String(row.athlete_profile_id || row.profile?.id || '') === profileId
+          ? (row.profile || null)
+          : null) ||
+        (Array.isArray(competition.participants)
+          ? competition.participants.find(item => {
+              const itemProfileId = String(
+                item.id ||
+                item.profile_id ||
+                item.athlete_profile_id ||
+                item.profile?.id ||
+                ''
+              );
+              return itemProfileId === profileId;
+            })?.profile ||
+            competition.participants.find(item =>
+              String(
+                item.id ||
+                item.profile_id ||
+                item.athlete_profile_id ||
+                item.profile?.id ||
+                ''
+              ) === profileId
+            )
+          : null);
       if (
         participant.profileId &&
         profile?.bild_url &&
@@ -1520,7 +1546,11 @@ async function buildPodiumPreview(competition, group, format, mediaMode, motionE
     competition.results || [],
     competition
   );
-  const channel = ['feed-4x5', 'reel-9x16'].includes(format) ? 'social' : 'events';
+  const channel = format === 'print-a3-landscape'
+    ? 'print'
+    : ['feed-4x5', 'reel-9x16'].includes(format)
+      ? 'social'
+      : 'events';
   const {
     profileMediaById: approvedProfileMediaById,
     eventMediaByResultId: approvedEventMediaByResultId

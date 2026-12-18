@@ -1169,7 +1169,11 @@ function sportsStoryResultOption(row, competition) {
 }
 
 function sportsStoryApprovedMediaViewModel(base, definition, competition, format) {
-  const channel = ['feed-4x5', 'reel-9x16'].includes(format) ? 'social' : 'events';
+  const channel = format === 'print-a3-landscape'
+    ? 'print'
+    : ['feed-4x5', 'reel-9x16'].includes(format)
+      ? 'social'
+      : 'events';
   if (
     typeof podiumApprovedProfileMedia !== 'function' ||
     typeof podiumApprovedEventMediaByResultId !== 'function'

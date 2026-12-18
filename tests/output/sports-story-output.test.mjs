@@ -452,6 +452,17 @@ test('only explicitly approved profile media enters the story model', async () =
     }]);
     assert.equal(approved.results[0].participants[0].profileMedia, 'data:image/png;base64,UE5H');
 
+    const print = definition('single-result', ['r1'], {
+      format: 'print-a3-landscape'
+    });
+    await sportsStoryApprovedMediaViewModel(
+      createSportsStoryViewModel(print, eventResults, competition),
+      print,
+      competitionWithResults,
+      print.format
+    );
+    assert.equal(seen[1].channel, 'print');
+
     const without = definition('single-result', ['r1'], {
       format: 'screen-16x9',
       media: { mode: 'none' }
@@ -463,8 +474,8 @@ test('only explicitly approved profile media enters the story model', async () =
       without.format
     );
     assert.equal(noMedia.results[0].participants[0].profileMedia, null);
-    assert.equal(seen[1].mode, 'none');
-    assert.equal(seen[1].channel, 'events');
+    assert.equal(seen[2].mode, 'none');
+    assert.equal(seen[2].channel, 'events');
   } finally {
     if (original === undefined) delete globalThis.podiumApprovedProfileMedia;
     else globalThis.podiumApprovedProfileMedia = original;
