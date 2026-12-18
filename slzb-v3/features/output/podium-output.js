@@ -644,6 +644,54 @@ function podiumRenderSlzbFeed(ctx, viewModel, images, width, height) {
   zeichneSlzbFooterNeu(ctx, width, height);
 }
 
+function podiumOriginalEntity(viewModel) {
+  const results = Array.isArray(viewModel?.results) ? viewModel.results : [];
+  const participants = results.flatMap(result =>
+    (Array.isArray(result.participants) ? result.participants : [])
+      .map(participant => ({ anzeigename: String(participant.name || '').trim() }))
+      .filter(participant => participant.anzeigename)
+  );
+  const uniqueParticipants = [];
+  const seen = new Set();
+  for (const participant of participants) {
+    if (seen.has(participant.anzeigename)) continue;
+    seen.add(participant.anzeigename);
+    uniqueParticipants.push(participant);
+  }
+  const placeResults = [...results].sort((a, b) => Number(a.placement || 99) - Number(b.placement || 99));
+  const image = placeResults
+    .map(result => podiumResultImage(result))
+    .find(url => /^data:image\/|^https?:\/\//.test(String(url || '')));
+  const resultTexts = placeResults.map(result =>
+    `Platz ${result.placement}: ${podiumResultText(result)}`
+  ).filter(text => text && text !== 'Platz :');
+  return {
+    titel: 'PODIUM',
+    beteiligte: uniqueParticipants,
+    bilder: image ? [{ signedUrl: image }] : [],
+    sportartText: String(viewModel?.discipline?.name || ''),
+    wettbewerbText: String(viewModel?.competition?.name || ''),
+    disziplin: String(viewModel?.discipline?.category || viewModel?.discipline?.round || ''),
+    platzierung: placeResults.length === 1 ? placeResults[0].placement || '' : '',
+    medaille: placeResults.length === 1 ? placeResults[0].medal || '' : '',
+    ergebnisText: resultTexts.join(' | '),
+    ergebnisWert: '',
+    ergebnisEinheit: '',
+    datum: viewModel?.competition?.startsOn || viewModel?.competition?.starts_on || '',
+    datumBis: viewModel?.competition?.endsOn || viewModel?.competition?.ends_on || '',
+    ort: String(viewModel?.competition?.location || '')
+  };
+}
+
+async function renderPodiumA3Canvas(canvas, viewModel) {
+  if (!canvas) throw new Error('Die A3-Vorschaufläche fehlt.');
+  if (typeof zeichneA3Vollbild !== 'function') {
+    throw new Error('Der verbindliche A3-Originalrenderer ist nicht geladen.');
+  }
+  await zeichneA3Vollbild(canvas.id, podiumOriginalEntity(viewModel));
+  return canvas;
+}
+
 async function renderPodiumFeed(canvas, viewModel) {
   if (!canvas) throw new Error('Die Vorschaufläche für den Instagram-Beitrag fehlt.');
   const { width: W, height: H } = PODIUM_FORMATS['feed-4x5'];
@@ -651,6 +699,10 @@ async function renderPodiumFeed(canvas, viewModel) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Die Instagram-Vorschau konnte nicht gestartet werden.');
+  if (typeof zeichneSocialFormat === 'function') {
+    await zeichneSocialFormat(canvas.id || (canvas.id = 'podium-social-preview'), podiumOriginalEntity(viewModel), 'beitrag');
+    return canvas;
+  }
   if (typeof ladeMontserrat === 'function') await ladeMontserrat();
   if (typeof ladeLogo === 'function') await ladeLogo();
 
@@ -1697,6 +1749,13 @@ function openPodiumOutput(competitionId) {
       previewArea.replaceChildren(frame);
       return;
     }
+    if (format === 'print-a3-landscape') {
+      const canvas = previewArea.querySelector('canvas[title="Vorschau A3 quer"]');
+      if (!canvas) return;
+      await renderPodiumA3Canvas(canvas, currentViewModel);
+      createButton.disabled = false;
+      return;
+    }
     const logoDataUrl = await podiumLogoDataUrl();
     if (version !== previewVersion) return;
     screenHtml = format === 'print-a3-landscape'
@@ -1805,6 +1864,17 @@ function openPodiumOutput(competitionId) {
           }
         }, { once: true });
         previewArea.append(frame);
+      } else if (format === 'print-a3-landscape') {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'podium-a3-preview';
+        canvas.title = 'Vorschau A3 quer';
+        canvas.style.cssText = 'width:min(100%,900px);aspect-ratio:420/297;display:block;margin:0 auto;background:#fff';
+        await renderPodiumA3Canvas(canvas, viewModel);
+        if (version !== previewVersion) return;
+        previewArea.append(canvas);
+        currentViewModel = viewModel;
+        createButton.disabled = false;
+        await renderCropControls();
       } else {
         const logoDataUrl = await podiumLogoDataUrl();
         if (version !== previewVersion) return;
@@ -1858,19 +1928,20 @@ function openPodiumOutput(competitionId) {
       }
       podiumOutputDownload(blob, 'slzb-podium-instagram.png');
     } else if (currentViewModel.format === 'print-a3-landscape') {
-      const frame = previewArea.querySelector('iframe');
-      if (!frame?.contentWindow) {
+      const canvas = previewArea.querySelector('canvas[title="Vorschau A3 quer"]');
+      if (!canvas) {
         podiumOpenError('Die Druckvorschau fehlt. Bitte erstelle sie erneut.');
         return;
       }
-      const overflowing = [...frame.contentDocument.querySelectorAll('.poster, .place')]
-        .some(node => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1);
-      if (overflowing) {
-        podiumOpenError('Die Angaben sind für das A3-Layout zu umfangreich und können nicht vollständig gedruckt werden.');
+      const win = window.open('', '_blank');
+      if (!win) {
+        podiumOpenError('Das Druckfenster wurde vom Browser blockiert.');
         return;
       }
-      frame.contentWindow.focus();
-      frame.contentWindow.print();
+      win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SLZB Podium · A3</title><style>
+body{margin:0;background:#fff}img{display:block;width:100%;height:auto}@page{size:A3 landscape;margin:0}@media print{body{margin:0}}</style></head><body><img src="${canvas.toDataURL('image/png')}"></body></html>`);
+      win.document.close();
+      setTimeout(() => win.print(), 800);
     } else {
       const blob = new Blob([screenHtml], { type: 'text/html;charset=utf-8' });
       const filename = currentViewModel.format === 'reel-9x16'
@@ -1891,6 +1962,7 @@ if (typeof window !== 'undefined') {
   window.podiumCropPhotoHtml = podiumCropPhotoHtml;
   window.podiumCropPhotoScript = podiumCropPhotoScript;
   window.renderPodiumFeed = renderPodiumFeed;
+  window.renderPodiumA3Canvas = renderPodiumA3Canvas;
   window.podiumApprovedProfileMedia = podiumApprovedProfileMedia;
   window.podiumApprovedEventMediaByResultId = podiumApprovedEventMediaByResultId;
   window.podiumApprovedOutputMedia = podiumApprovedOutputMedia;
@@ -1916,6 +1988,7 @@ if (typeof module !== 'undefined' && module.exports) {
     podiumApprovedOutputMedia,
     podiumSelectOutputMedia,
     podiumResultText,
-    renderPodiumFeed
+    renderPodiumFeed,
+    renderPodiumA3Canvas
   };
 }

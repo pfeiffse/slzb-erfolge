@@ -845,6 +845,59 @@ function sportsStoryRenderSlzbFeed(ctx, viewModel, images, width, height) {
   zeichneSlzbFooterNeu(ctx, width, height);
 }
 
+function sportsStoryOriginalEntity(viewModel) {
+  const results = Array.isArray(viewModel?.results) ? viewModel.results : [];
+  const participants = results.flatMap(result =>
+    (Array.isArray(result.participants) ? result.participants : [])
+      .map(participant => ({
+        anzeigename: String(participant.name || participant.profileName || '').trim()
+      }))
+      .filter(participant => participant.anzeigename)
+  );
+  const uniqueParticipants = [];
+  const seen = new Set();
+  for (const participant of participants) {
+    if (seen.has(participant.anzeigename)) continue;
+    seen.add(participant.anzeigename);
+    uniqueParticipants.push(participant);
+  }
+  const resultTexts = results.map(result =>
+    [
+      result.placement ? `${result.placement}. Platz` : '',
+      sportsStoryResultText(result)
+    ].filter(Boolean).join(': ')
+  ).filter(Boolean);
+  const image = results
+    .map(result => result.selectedMedia?.url)
+    .find(url => /^data:image\/|^https?:\/\//.test(String(url || '')));
+  const first = results[0] || {};
+  return {
+    titel: String(viewModel?.storyLabel || 'Sportliche Ergebnisse'),
+    beteiligte: uniqueParticipants,
+    bilder: image ? [{ signedUrl: image }] : [],
+    sportartText: String(first.discipline || viewModel?.storyLabel || ''),
+    wettbewerbText: String(viewModel?.competition?.name || ''),
+    disziplin: String(first.discipline || ''),
+    platzierung: results.length === 1 ? first.placement || '' : '',
+    medaille: results.length === 1 ? first.medal || '' : '',
+    ergebnisText: resultTexts.join(' | '),
+    ergebnisWert: '',
+    ergebnisEinheit: '',
+    datum: viewModel?.competition?.startsOn || viewModel?.competition?.starts_on || '',
+    datumBis: viewModel?.competition?.endsOn || viewModel?.competition?.ends_on || '',
+    ort: String(viewModel?.competition?.location || '')
+  };
+}
+
+async function renderSportsStoryA3Canvas(canvas, viewModel) {
+  if (!canvas) throw new Error('Die A3-Vorschaufläche fehlt.');
+  if (typeof zeichneA3Vollbild !== 'function') {
+    throw new Error('Der verbindliche A3-Originalrenderer ist nicht geladen.');
+  }
+  await zeichneA3Vollbild(canvas.id, sportsStoryOriginalEntity(viewModel));
+  return canvas;
+}
+
 async function renderSportsStoryFeed(canvas, viewModel) {
   if (!canvas) throw new Error('Die Social-Vorschaufläche fehlt.');
   const { width: width, height: height } = SPORTS_STORY_FORMATS['feed-4x5'];
@@ -852,6 +905,10 @@ async function renderSportsStoryFeed(canvas, viewModel) {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Die Social-Vorschau konnte nicht gestartet werden.');
+  if (typeof zeichneSocialFormat === 'function') {
+    await zeichneSocialFormat(canvas.id || (canvas.id = 'sports-story-social-preview'), sportsStoryOriginalEntity(viewModel), 'beitrag');
+    return canvas;
+  }
   if (typeof ladeMontserrat === 'function') await ladeMontserrat();
   if (typeof ladeLogo === 'function') await ladeLogo();
 
@@ -1370,6 +1427,20 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       }
       return;
     }
+    if (format === 'print-a3-landscape') {
+      const pages = paginateStoryResults(currentViewModel, format);
+      const canvases = [...previewArea.querySelectorAll('canvas[title="Vorschau Sports Story A3 quer"]')];
+      if (canvases.length !== pages.length) return;
+      for (let index = 0; index < pages.length; index += 1) {
+        await renderSportsStoryA3Canvas(
+          canvases[index],
+          sportsStoryPageViewModel(currentViewModel, pages[index])
+        );
+        if (version !== previewVersion) return;
+      }
+      createButton.disabled = false;
+      return;
+    }
     const logoDataUrl = typeof podiumLogoDataUrl === 'function'
       ? await podiumLogoDataUrl()
       : null;
@@ -1630,6 +1701,23 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         createButton.disabled = false;
         await renderCropControls();
       } else {
+        if (format === 'print-a3-landscape') {
+          const pages = paginateStoryResults(currentViewModel, format);
+          for (const page of pages) {
+            const pageViewModel = sportsStoryPageViewModel(currentViewModel, page);
+            const canvas = document.createElement('canvas');
+            canvas.id = `sports-story-a3-preview-${page.index}`;
+            canvas.setAttribute('title', 'Vorschau Sports Story A3 quer');
+            canvas.style.cssText = 'width:min(100%,900px);aspect-ratio:420/297;display:block;margin:0 auto 18px;background:#fff';
+            await renderSportsStoryA3Canvas(canvas, pageViewModel);
+            if (version !== previewVersion) return;
+            previewArea.append(canvas);
+          }
+          createButton.textContent = 'Drucken / PDF';
+          createButton.disabled = false;
+          await renderCropControls();
+          return;
+        }
         const logoDataUrl = typeof podiumLogoDataUrl === 'function'
           ? await podiumLogoDataUrl()
           : null;
@@ -1710,13 +1798,14 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
           );
         }
       } else if (currentViewModel.format === 'print-a3-landscape') {
-        const frame = previewArea.querySelector('iframe');
-        if (!frame?.contentWindow) throw new Error('Die Druckvorschau fehlt. Bitte erstelle sie erneut.');
-        if (sportsStoryFrameHasOverflow(frame, currentViewModel.format)) {
-          throw new Error('Die Angaben passen nicht vollständig ins A3-Layout; der Druck wurde blockiert.');
-        }
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
+        const canvases = [...previewArea.querySelectorAll('canvas[title="Vorschau Sports Story A3 quer"]')];
+        if (!canvases.length) throw new Error('Die A3-Druckvorschau fehlt. Bitte erstelle sie erneut.');
+        const win = window.open('', '_blank');
+        if (!win) throw new Error('Das Druckfenster wurde vom Browser blockiert.');
+        win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SLZB Sports Story · A3</title><style>
+body{margin:0;background:#fff}img{display:block;width:100%;height:auto;break-after:page;page-break-after:always}@page{size:A3 landscape;margin:0}@media print{body{margin:0}}</style></head><body>${canvases.map(canvas => `<img src="${canvas.toDataURL('image/png')}">`).join('')}</body></html>`);
+        win.document.close();
+        setTimeout(() => win.print(), 800);
       } else {
         podiumOutputDownload(
           new Blob([outputHtml], { type: 'text/html;charset=utf-8' }),
@@ -1741,6 +1830,7 @@ if (typeof window !== 'undefined') {
   window.createSportsStoryPrintHtml = createSportsStoryPrintHtml;
   window.paginateStoryResults = paginateStoryResults;
   window.renderSportsStoryFeed = renderSportsStoryFeed;
+  window.renderSportsStoryA3Canvas = renderSportsStoryA3Canvas;
   window.openSportsStoryOutput = openSportsStoryOutput;
 }
 if (typeof module !== 'undefined' && module.exports) {
@@ -1753,6 +1843,7 @@ if (typeof module !== 'undefined' && module.exports) {
     createSportsStoryScreenHtml,
     createSportsStoryPrintHtml,
     sportsStoryApprovedMediaViewModel,
-    renderSportsStoryFeed
+    renderSportsStoryFeed,
+    renderSportsStoryA3Canvas
   };
 }

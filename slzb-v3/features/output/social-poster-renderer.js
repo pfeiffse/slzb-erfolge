@@ -133,7 +133,7 @@ async function zeichneSocialFormat(canvasId, e, format) {
 
   // Dimensionen je Format
   const dims = {
-    beitrag: [1080, 1080],
+    beitrag: [1080, 1350],
     story:   [1080, 1920],
     reel:    [1080, 1920],
   };
