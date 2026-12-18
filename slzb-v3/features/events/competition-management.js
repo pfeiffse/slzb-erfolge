@@ -121,7 +121,7 @@ async function ladeCompetitionVerwaltung() {
     Backend.client
       .from('athleten_profile')
       .select(
-        'id,name,sportart,klasse,kader,aktiv,bild_url'
+        'id,name,vorname,nachname,sportart,klasse,kader,aktiv,bild_url,storage_bucket,storage_path,crop_settings'
       )
       .order('name')
   ]);
@@ -1042,7 +1042,7 @@ async function competitionResultDetailsOpen(
       participantIds.size
         ? await Backend.client
             .from('athleten_profile')
-            .select('id,name,sportart,klasse,kader')
+            .select('id,name,vorname,nachname,sportart,klasse,kader,bild_url,storage_bucket,storage_path,crop_settings')
             .in('id', [...participantIds])
         : { data: [], error: null };
 

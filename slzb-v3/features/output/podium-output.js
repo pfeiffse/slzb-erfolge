@@ -63,6 +63,32 @@ function podiumPhotoConsentField(channel) {
   return null;
 }
 
+function podiumProfileMediaUrl(profile) {
+  if (profile?.bild_url) return String(profile.bild_url);
+  if (!profile?.storage_path) return '';
+
+  const bucket = String(profile.storage_bucket || 'achievement-media');
+  const path = String(profile.storage_path);
+  const encodedPath = path
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/');
+  if (
+    typeof Backend !== 'undefined' &&
+    Backend?.client?.storage?.from
+  ) {
+    const publicUrl =
+      Backend.client.storage.from(bucket).getPublicUrl(path).data?.publicUrl;
+    if (publicUrl) return String(publicUrl);
+  }
+
+  const base = String(window?.SLZB_CONFIG?.supabaseUrl || '')
+    .replace(/\/$/, '');
+  return base
+    ? `${base}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodedPath}`
+    : '';
+}
+
 function podiumSelectOutputMedia(result, eventMediaByResultId = {}, profileMediaById = {}) {
   return podiumOutputMediaChoices(result, eventMediaByResultId, profileMediaById)[0] || null;
 }
@@ -1410,10 +1436,11 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
           : null);
       if (
         participant.profileId &&
-        profile?.bild_url &&
+        podiumProfileMediaUrl(profile) &&
         photoAllowed.has(podiumPrivacyNameKey(participant.name))
       ) {
-        mediaByProfileId[String(participant.profileId)] = profile.bild_url;
+        mediaByProfileId[String(participant.profileId)] =
+          podiumProfileMediaUrl(profile);
       }
     }
   }
@@ -2005,6 +2032,7 @@ if (typeof window !== 'undefined') {
   window.podiumApprovedEventMediaByResultId = podiumApprovedEventMediaByResultId;
   window.podiumApprovedOutputMedia = podiumApprovedOutputMedia;
   window.podiumSelectOutputMedia = podiumSelectOutputMedia;
+  window.podiumProfileMediaUrl = podiumProfileMediaUrl;
   window.createPodiumScreenHtml = createPodiumScreenHtml;
   window.createPodiumPrintHtml = createPodiumPrintHtml;
   window.podiumOutputFrame = podiumOutputFrame;
@@ -2025,6 +2053,7 @@ if (typeof module !== 'undefined' && module.exports) {
     podiumApprovedEventMediaByResultId,
     podiumApprovedOutputMedia,
     podiumSelectOutputMedia,
+    podiumProfileMediaUrl,
     podiumResultText,
     renderPodiumFeed,
     renderPodiumA3Canvas

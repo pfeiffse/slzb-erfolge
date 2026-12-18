@@ -24,6 +24,7 @@ const {
   podiumApprovedEventMediaByResultId,
   podiumSelectOutputMedia,
   podiumApprovedProfileMedia,
+  podiumProfileMediaUrl,
   podiumResultText,
   renderPodiumFeed
 } = createRequire(import.meta.url)('../../slzb-v3/features/output/podium-output.js');
@@ -387,6 +388,23 @@ test('mixed and team results retain every ordered participant and profile refere
     [1, 2]
   );
   assert.equal(viewModel.results[0].profileIds.length, 2);
+});
+
+test('profile media resolves from existing storage fields when bild_url is absent', () => {
+  const originalConfig = globalThis.window?.SLZB_CONFIG;
+  globalThis.window.SLZB_CONFIG = { supabaseUrl: 'https://project.invalid/' };
+  try {
+    assert.equal(
+      podiumProfileMediaUrl({
+        storage_bucket: 'achievement-media',
+        storage_path: 'profiles/alexandra/sauer.jpg'
+      }),
+      'https://project.invalid/storage/v1/object/public/achievement-media/profiles/alexandra/sauer.jpg'
+    );
+  } finally {
+    if (originalConfig === undefined) delete globalThis.window.SLZB_CONFIG;
+    else globalThis.window.SLZB_CONFIG = originalConfig;
+  }
 });
 
 test('duplicate participant names never share approved profile photos', async () => {
