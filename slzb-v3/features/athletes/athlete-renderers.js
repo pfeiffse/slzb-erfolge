@@ -303,12 +303,29 @@ async function athletAusgabeAlsBild(
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas-Kontext für Athletenausgabe nicht verfügbar.');
+  const bildSettingsNormalisiert =
+    typeof outputBildCropNormalisieren === 'function'
+      ? outputBildCropNormalisieren(bildSettings)
+      : {
+          x: typeof bildSettings?.x === 'number' && Number.isFinite(bildSettings.x)
+            ? Math.min(1, Math.max(0, bildSettings.x))
+            : 0.5,
+          y: typeof bildSettings?.y === 'number' && Number.isFinite(bildSettings.y)
+            ? Math.min(1, Math.max(0, bildSettings.y))
+            : 0.5,
+          zoom: typeof bildSettings?.zoom === 'number' &&
+            Number.isFinite(bildSettings.zoom) &&
+            bildSettings.zoom >= 0.3 &&
+            bildSettings.zoom <= 3
+            ? bildSettings.zoom
+            : 1
+        };
 
   const previousOffset = window._bildOffset;
   const previousZoom = window._bildZoom;
   try {
-    window._bildOffset = { x: bildSettings.x, y: bildSettings.y };
-    window._bildZoom = bildSettings.zoom;
+    window._bildOffset = { x: bildSettingsNormalisiert.x, y: bildSettingsNormalisiert.y };
+    window._bildZoom = bildSettingsNormalisiert.zoom;
     await renderer(ctx, W, H, opts);
     return {
       width: W,

@@ -1,4 +1,7 @@
 function outputBildCropNormalisieren(crop = {}) {
+  if (!crop || typeof crop !== 'object' || Array.isArray(crop)) {
+    crop = {};
+  }
   const normalize = (value, fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : fallback;
@@ -13,7 +16,8 @@ function outputBildCropNormalisieren(crop = {}) {
 
 function outputBildCropGeometrie(image, width, height, crop = {}) {
   const { x, y, zoom } = outputBildCropNormalisieren(crop);
-  const scale = Math.max(width / image.width, height / image.height) * zoom;
+  const coverScale = Math.max(width / image.width, height / image.height);
+  const scale = coverScale * Math.max(1, zoom);
   return {
     x,
     y,

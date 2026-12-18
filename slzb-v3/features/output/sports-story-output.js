@@ -476,7 +476,7 @@ function sportsStoryReferenceAthleteHtml(profile, competition, results, image, c
   const coord = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const meta = [profile.sportart, profile.klasse, profile.kader].filter(Boolean).join(' · ');
   return `<div class="reference-athlete">
-    ${image ? `<div class="reference-photo crop-photo" role="img" aria-label="Freigegebenes Foto" data-crop-src="${escape(image)}" data-crop-x="${coord(crop?.x, .5)}" data-crop-y="${coord(crop?.y, .2)}" data-crop-zoom="${coord(crop?.zoom, 1)}"></div>` : ''}
+    ${image ? `<div class="reference-photo crop-photo" role="img" aria-label="Freigegebenes Foto" data-crop-src="${escape(image)}" data-crop-x="${coord(crop?.x, .5)}" data-crop-y="${coord(crop?.y, .5)}" data-crop-zoom="${coord(crop?.zoom, 1)}"></div>` : ''}
     <div class="reference-scrim"></div><div class="reference-athlete-content">
     <div class="reference-kicker">Athlet im Fokus</div><h2 class="reference-athlete-name">${escape(profile.name)}</h2>
     ${meta ? `<div class="reference-athlete-meta">${escape(meta)}</div>` : ''}

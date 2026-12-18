@@ -101,6 +101,7 @@ function podiumCropBerechnen(image, width, height, crop = {}) {
   if (typeof outputBildCropGeometrie === 'function') {
     return outputBildCropGeometrie(image, width, height, crop);
   }
+  if (!crop || typeof crop !== 'object' || Array.isArray(crop)) crop = {};
   const normalize = (value, fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : fallback;
@@ -121,7 +122,7 @@ function podiumCropBerechnen(image, width, height, crop = {}) {
 function podiumCropPhotoHtml(url, crop, className, alt, escape) {
   const position = typeof outputBildCropNormalisieren === 'function'
     ? outputBildCropNormalisieren(crop)
-    : crop || { x: 0.5, y: 0.5, zoom: 1 };
+    : (!crop || typeof crop !== 'object' ? { x: 0.5, y: 0.5, zoom: 1 } : crop);
   return `<div class="${className} crop-photo" role="img" aria-label="${escape(alt)}" data-crop-src="${escape(url)}" data-crop-x="${position.x}" data-crop-y="${position.y}" data-crop-zoom="${position.zoom}"></div>`;
 }
 

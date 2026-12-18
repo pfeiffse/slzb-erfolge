@@ -436,6 +436,7 @@ function broadcastAthletVorstellenOeffnen() {
 
   modal.style.overflow =
     'hidden';
+  modal._broadcastAthleteCropState = new Map();
 
   modal.innerHTML = `
     <div class="modal-header">
@@ -520,6 +521,7 @@ function broadcastAthletVorstellenOeffnen() {
             Datenschutzstatus für das gewählte Medium geprüft.
 
           </div>
+          <div id="broadcast-athlete-crop-controls" style="margin-top:16px"></div>
         </div>
 
         <div
@@ -653,6 +655,75 @@ async function broadcastAthletVorschauAktualisieren() {
     document.getElementById(
       'broadcast-athlete-format'
     )?.value || 'events';
+  const cropFormats = {
+    events: 'screen-16x9',
+    split: 'screen-split',
+    story: 'reel-9x16',
+    social: 'feed-4x5'
+  };
+  const cropFormat = cropFormats[format] || 'screen-16x9';
+  const modal =
+    document.getElementById('broadcast-athlete-select')?.closest('.modal');
+  const cropState =
+    modal?._broadcastAthleteCropState instanceof Map
+      ? modal._broadcastAthleteCropState
+      : new Map();
+  if (modal) modal._broadcastAthleteCropState = cropState;
+  const cropKey = `${profile.id}|${cropFormat}`;
+  const savedCrop = typeof outputBildCropFormatLaden === 'function'
+    ? outputBildCropFormatLaden(
+        profile.cropSettings ||
+        profile.crop_settings ||
+        profile.crop ||
+        null,
+        cropFormat
+      )
+    : null;
+  const crop = outputBildCropNormalisieren(
+    cropState.has(cropKey)
+      ? cropState.get(cropKey)
+      : savedCrop
+  );
+  const cropImageUrl = profile.bild_url ||
+    (() => {
+      const config = window.SLZB_CONFIG || {};
+      if (!profile.storage_path || !config.supabaseUrl) return '';
+      return config.supabaseUrl.replace(/\/$/, '') +
+        '/storage/v1/object/public/' +
+        encodeURIComponent(profile.storage_bucket || 'achievement-media') +
+        '/' +
+        profile.storage_path.split('/').map(encodeURIComponent).join('/');
+    })();
+  const cropControls =
+    document.getElementById('broadcast-athlete-crop-controls');
+  if (
+    cropControls &&
+    typeof outputBildCropControls === 'function' &&
+    cropImageUrl
+  ) {
+    const cropResult = {
+      id: String(profile.id),
+      participants: [{ name: profile.name || '' }],
+      selectedMedia: {
+        url: cropImageUrl,
+        source: 'profile',
+        profileId: String(profile.id)
+      },
+      mediaSelection: 'profile',
+      crop
+    };
+    outputBildCropControls(
+      cropControls,
+      [cropResult],
+      cropFormat,
+      (_result, changedCrop) => {
+        cropState.set(cropKey, outputBildCropNormalisieren(changedCrop));
+        broadcastAthletVorschauAktualisieren();
+      }
+    );
+  } else {
+    cropControls?.replaceChildren();
+  }
   const previewVersion=(target._previewVersion||0)+1;
   target._previewVersion=previewVersion;
 
@@ -700,7 +771,20 @@ async function broadcastAthletVorschauAktualisieren() {
           ].filter(Boolean).join(' · ')
         ),
         bild
-      });
+      },
+      format === 'events'
+        ? 1920
+        : format === 'split'
+          ? 1080
+          : 1080,
+      format === 'events'
+        ? 1080
+        : format === 'split'
+          ? 1215
+          : 1920,
+      crop,
+      zeichneAthletPortrait
+      );
       if(target._previewVersion!==previewVersion)return;
 
       const layout=athletAusgabeSzenenLayout(
@@ -760,11 +844,11 @@ async function broadcastAthletVorschauAktualisieren() {
     };
   });
   target.innerHTML = `<style>${SPORTS_STORY_REFERENCE_CSS}</style><div style="height:460px">${
-    sportsStoryReferenceAthleteHtml(profile, competition, projected, profile.bild_url)
+    sportsStoryReferenceAthleteHtml(profile, competition, projected, cropImageUrl, crop)
   }</div>`;
   const image = target.querySelector('.reference-photo');
   if (image && typeof outputBildCropAnwenden === 'function') {
-    outputBildCropAnwenden(image, profile.bild_url, { x: .5, y: .2, zoom: 1 });
+    outputBildCropAnwenden(image, cropImageUrl || profile.bild_url, crop);
   }
 }
 
@@ -818,6 +902,39 @@ async function broadcastAthletAusgabeErzeugen() {
     return;
   }
 
+  const modal =
+    document.getElementById('broadcast-athlete-select')?.closest('.modal');
+  const cropFormats = {
+    events: 'screen-16x9',
+    split: 'screen-split',
+    story: 'reel-9x16',
+    social: 'feed-4x5'
+  };
+  const cropFormat = cropFormats[format] || 'screen-16x9';
+  const cropState =
+    modal?._broadcastAthleteCropState instanceof Map
+      ? modal._broadcastAthleteCropState
+      : new Map();
+  const cropKey = `${selection.profile.id}|${cropFormat}`;
+  const crop = outputBildCropNormalisieren(
+    cropState.get(cropKey) ||
+    (typeof outputBildCropFormatLaden === 'function'
+      ? outputBildCropFormatLaden(
+          selection.profile.cropSettings ||
+          selection.profile.crop_settings ||
+          selection.profile.crop ||
+          null,
+          cropFormat
+        )
+      : null)
+  );
+  try {
+    sessionStorage.setItem(
+      `slzb-athlete-crop:${selection.profile.id}:${format}`,
+      JSON.stringify(crop)
+    );
+  } catch (_) {}
+
   const params =
     new URLSearchParams({
       mode: 'athlete',
@@ -829,7 +946,7 @@ async function broadcastAthletAusgabeErzeugen() {
     });
 
   window.open(
-    'sports-broadcast.html?v=20261217-output-006b2e&' +
+    'sports-broadcast.html?v=20261218-output-006b3-5c&' +
       params.toString(),
     '_blank',
     'noopener'

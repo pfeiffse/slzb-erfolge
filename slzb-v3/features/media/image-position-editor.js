@@ -305,8 +305,16 @@ async function outputBildCropControls(container, results, format, onChange) {
     const crop = outputBildCropNormalisieren(result.crop || savedCrop);
     result.crop = crop;
     const canvas = document.createElement('canvas');
-    canvas.width = 240;
-    canvas.height = 140;
+    const canvasSizes = {
+      'screen-16x9': [240, 135],
+      'screen-split': [240, 270],
+      'reel-9x16': [135, 240],
+      'feed-4x5': [192, 240],
+      'print-a3-landscape': [240, 170]
+    };
+    const [canvasWidth, canvasHeight] = canvasSizes[format] || [240, 140];
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
     canvas.style.cssText = 'display:block;width:min(100%,360px);height:auto;margin:0 auto 10px;background:#1b1c1f';
     fieldset.append(canvas);
 

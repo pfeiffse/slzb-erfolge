@@ -90,6 +90,41 @@ test("athlete image export restores crop settings when rendering fails", async (
   assert.equal(context.window._bildZoom, 1.25);
 });
 
+test("athlete image export treats null and invalid crop values as the centered default", async () => {
+  const cases = [null, undefined, {}, { x: null, y: Infinity, zoom: -2 }];
+  for (const crop of cases) {
+    let renderedCrop;
+    const context = {
+      window: {},
+      document: {
+        createElement: () => ({
+          getContext: () => ({}),
+          toDataURL: () => "data:image/png;base64:null-crop"
+        })
+      }
+    };
+    vm.createContext(context);
+    vm.runInContext(source, context);
+    context.zeichneAthletPortrait = async () => {
+      renderedCrop = {
+        x: context.window._bildOffset?.x,
+        y: context.window._bildOffset?.y,
+        zoom: context.window._bildZoom
+      };
+    };
+
+    await context.athletAusgabeAlsBild(
+      { name: "Alexandra Sauer" },
+      1080,
+      1215,
+      crop,
+      context.zeichneAthletPortrait
+    );
+
+    assert.deepEqual(renderedCrop, { x: 0.5, y: 0.5, zoom: 1 });
+  }
+});
+
 test("athlete image export can use the original portrait renderer in full monitor dimensions", async () => {
   const calls = [];
   const context = {
