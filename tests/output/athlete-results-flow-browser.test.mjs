@@ -192,6 +192,8 @@ test('event workspace opens dynamic athlete results and exports the same offline
     await photoFrame.waitForFunction(() => getComputedStyle(document.querySelector('.athlete-photo')).backgroundImage.startsWith('url('));
     assert.equal(await photoFrame.evaluate(() => window._sceneTimer), null);
     assert.equal(await photoFrame.locator('.athlete-photo').getAttribute('data-crop-y'), '0.22');
+    await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse')
+      .screenshot({ path: path.join(screenshots, 'athlete-screen-16x9.png') });
     await page.getByTitle('Vorschau der dynamischen Athleten-Ergebnisse').scrollIntoViewIfNeeded();
     await photoFrame.locator('#native-scene-controls button').nth(1).click();
     assert.equal(await photoFrame.locator('#wipe.go').count(), 0);
