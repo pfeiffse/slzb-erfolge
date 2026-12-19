@@ -403,6 +403,45 @@ test('event workspace opens dynamic athlete results and exports the same offline
       await stillOffline.close();
       await page.locator('#sports-story-motion').check();
     }
+    await page.locator('#sports-story-type').selectOption('single-result');
+    await page.locator('#sports-story-results input[value="result-1"]').check();
+    for (const [format, broadcastFormat] of [
+      ['screen-16x9', 'events'],
+      ['screen-split', 'split'],
+      ['reel-9x16', 'reel']
+    ]) {
+      await page.locator('#sports-story-format').selectOption(format);
+      await page.locator('#sports-story-preview-button').click();
+      await page.locator('#sports-story-create-button:not([disabled])').waitFor();
+      const element = page.getByTitle('Vorschau des dynamischen Einzelergebnisses');
+      const preview = await element.elementHandle().then(handle => handle.contentFrame());
+      assert.equal(await preview.locator('body').getAttribute('data-broadcast-format'), broadcastFormat);
+      assert.deepEqual(await preview.evaluate(() => teamScenes.map(scene => scene.type)),
+        ['athlete', 'intro', 'summary']);
+      assert.deepEqual(await preview.evaluate(() => teamScenes.slice(1).map(scene => scene.presentation.result.id)),
+        ['result-1', 'result-1']);
+      assert.equal(await preview.locator('.athlete-photo').count(), 1);
+      assert.match(await preview.locator('.athlete-photo').getAttribute('data-crop-src'), /^data:image\/png;base64,/);
+      assert.equal(await preview.locator('.athlete-photo').getAttribute('data-crop-y'), '0.22');
+      await element.scrollIntoViewIfNeeded();
+      await element.screenshot({ path: path.join(screenshots, `single-${format}-athlete.png`) });
+      await preview.evaluate(() => window._nativeSceneController.next());
+      await preview.getByText('1000 m', { exact: true }).waitFor();
+      await element.screenshot({ path: path.join(screenshots, `single-${format}-result.png`) });
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.locator('#sports-story-create-button').click();
+      const html = await readFile(await (await downloadPromise).path(), 'utf8');
+      assert.doesNotMatch(html, /<script[^>]+src=/i);
+      const offline = await context.newPage();
+      const requests = [];
+      await offline.route('**/*', route => { requests.push(route.request().url()); return route.abort(); });
+      await offline.setContent(html);
+      assert.equal(await offline.locator('body').getAttribute('data-broadcast-format'), broadcastFormat);
+      assert.equal(await offline.locator('.athlete-photo').getAttribute('data-crop-y'), '0.22');
+      assert.deepEqual(requests, []);
+      await offline.close();
+    }
     const mismatchError = await page.evaluate(async () => {
       const competition = window._competitionsVerwaltung[0];
       const row = competition.results[1];

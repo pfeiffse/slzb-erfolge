@@ -1320,63 +1320,46 @@ async function sportsStoryDynamicPresentations(story, competition) {
       nachname: profileRow?.nachname || '',
       sportart: profileRow?.sportart || '',
       klasse: profileRow?.klasse || '',
-      kader: profileRow?.kader || '',
-      bild_url: participant?.profileMedia || profileRow?.bild_url || ''
+      kader: profileRow?.kader || ''
     };
     const storyResult = (story.results || []).find(item => String(item.id) === String(result.id));
-    const selectedMedia = storyResult?.selectedMedia?.url || null;
-    const photo = selectedMedia
-      ? { source: 'result', resultId: result.id, url: selectedMedia }
-      : profile.bild_url
-        ? { source: 'profile', profileId, url: profile.bild_url }
-        : null;
+    if (!storyResult) {
+      throw new Error(`Für Ergebnis ${result.id} fehlt die freigegebene Medienansicht.`);
+    }
+    const storyParticipant = (storyResult.participants || []).find(person =>
+      String(person.profileId || '') === profileId
+    );
+    if (!storyParticipant) {
+      throw new Error(`Für Ergebnis ${result.id} fehlt die stabile Profilzuordnung.`);
+    }
+    const athletePhoto = String(story.profileId || '') === profileId &&
+      String(story.athlete?.id || '') === profileId &&
+      story.athlete?.photo === storyParticipant.profileMedia
+      ? story.athlete.photo
+      : null;
+    const approvedProfileMedia = storyParticipant.profileMedia || athletePhoto || null;
+    const photo = approvedProfileMedia
+      ? { source: 'profile', profileId, url: approvedProfileMedia }
+      : null;
     const first = await broadcastErgebnisPresentationBauen(
       { competition, result: row }, photo,
       storyResult?.crop || { x: 0.5, y: 0.22, zoom: 1 },
       story.motion.enabled
     );
     athleteOutput = athleteOutput || first.athleteOutput;
-    presentations.push(createDynamicResultPresentationModel({
+    const presentation = createDynamicResultPresentationModel({
       ...result,
       sportingStatus,
       placement: blocked ? null : result.placement,
       medal: blocked ? null : result.medal
     }, competition, profile, athleteOutput, {
       motionEnabled: story.motion.enabled
-    }));
+    });
+    presentation.athlete.bild_url = first.athlete.bild_url || '';
+    presentation.athlete.image_crop = first.athlete.image_crop;
+    presentations.push(presentation);
   }
   return presentations;
-}
-
-async function sportsStorySelectedDynamicManifest(story, competition) {
-  const blocks = [];
-  for (const result of story.results) {
-    const resultType = String(result.resultType || '').toLowerCase();
-    if (['team', 'relay', 'mixed', 'match'].includes(resultType) || result.isTeam) {
-      blocks.push({ type: 'team', result });
-      continue;
-    }
-    const miniStory = {
-      ...story,
-      athlete: null,
-      resultIds: [result.id],
-      results: [result]
-    };
-    const presentations = await sportsStoryDynamicPresentations(miniStory, competition);
-    blocks.push({ type: 'individual', presentation: presentations[0] });
-  }
-  return {
-    mode: 'sports-story-selected',
-    storyType: story.storyType,
-    competition: story.competition,
-    blocks,
-    format: story.format === 'screen-split'
-      ? 'split'
-      : story.format === 'reel-9x16'
-        ? 'reel'
-        : 'events',
-    motion: story.motion
-  };
 }
 
 async function sportsStorySelectedDynamicManifest(story, competition) {
@@ -1551,14 +1534,26 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     const media = result.selectedMedia || {};
     return `${result.id}|${media.source || ''}|${media.mediaId || media.profileId || media.url || ''}|${format}`;
   };
+  const savedCropFor = (result, format) => {
+    const settings = result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings;
+    const valid = crop => crop && typeof crop === 'object' && !Array.isArray(crop) &&
+      Number.isFinite(crop.x) && crop.x >= 0 && crop.x <= 1 &&
+      Number.isFinite(crop.y) && crop.y >= 0 && crop.y <= 1 &&
+      Number.isFinite(crop.zoom) && crop.zoom >= 0.3 && crop.zoom <= 3;
+    const hasSavedCrop = valid(settings?.[format]) || valid(settings?.default);
+    if (
+      ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format) &&
+      !hasSavedCrop
+    ) {
+      return { x: 0.5, y: 0.22, zoom: 1 };
+    }
+    return typeof outputBildCropFormatLaden === 'function'
+      ? outputBildCropFormatLaden(settings, format)
+      : null;
+  };
   const restoreCrops = story => {
     for (const result of story.results) {
-      const saved = typeof outputBildCropFormatLaden === 'function'
-        ? outputBildCropFormatLaden(
-          result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings,
-          story.format
-        )
-        : null;
+      const saved = savedCropFor(result, story.format);
       result.crop = outputBildCropNormalisieren(
         cropState.has(cropKey(result, story.format))
           ? cropState.get(cropKey(result, story.format))
@@ -1625,10 +1620,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
     await outputBildCropControls(cropArea, currentViewModel.results, currentViewModel.format, async (result, crop, options = {}) => {
       if (options.mediaChanged) {
         result.crop = outputBildCropNormalisieren(
-          outputBildCropFormatLaden(
-            result.selectedMedia?.cropSettings || result.selectedMedia?.crop_settings,
-            currentViewModel.format
-          )
+          savedCropFor(result, currentViewModel.format)
         );
       }
       cropState.set(cropKey(result, currentViewModel.format), result.crop);

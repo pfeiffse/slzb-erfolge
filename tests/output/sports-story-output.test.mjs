@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
 globalThis.ausgabeSzenenSteuerung = require('../../slzb-v3/features/athletes/athlete-renderers.js').ausgabeSzenenSteuerung;
 require('../../slzb-v3/features/events/competition-result-view-model.js');
+require('../../slzb-v3/features/output/dynamic-result-presentation.js');
 const podium = require('../../slzb-v3/features/output/podium-output.js');
 const {
   SPORTS_STORY_FORMATS,
@@ -16,7 +17,8 @@ const {
   createSportsStoryPrintHtml,
   paginateStoryResults,
   sportsStoryOriginalEntity,
-  sportsStoryApprovedMediaViewModel
+  sportsStoryApprovedMediaViewModel,
+  sportsStoryDynamicPresentations
 } = require('../../slzb-v3/features/output/sports-story-output.js');
 
 const competition = {
@@ -479,6 +481,174 @@ test('only explicitly approved profile media enters the story model', async () =
   } finally {
     if (original === undefined) delete globalThis.podiumApprovedProfileMedia;
     else globalThis.podiumApprovedProfileMedia = original;
+  }
+});
+
+test('dynamic presentations use each result profile’s approved photo and preserve its crop', async () => {
+  const original = globalThis.broadcastErgebnisPresentationBauen;
+  const calls = [];
+  globalThis.broadcastErgebnisPresentationBauen = async (selection, photo, crop, motionEnabled) => {
+    calls.push({ resultId: selection.result.id, photo, crop, motionEnabled });
+    return {
+      athleteOutput: {
+        width: 1920,
+        height: 1080,
+        dataUrl: 'data:image/png;base64,UE5H'
+      },
+      athlete: { bild_url: photo?.url || '', image_crop: crop }
+    };
+  };
+  const rows = [
+    result('same-name-one', {
+      profileId: 'p1',
+      name: 'Alex Same',
+      photo: 'https://unapproved.example/p1.jpg'
+    }),
+    result('same-name-two', {
+      profileId: 'p2',
+      name: 'Alex Same',
+      photo: 'https://unapproved.example/p2.jpg'
+    })
+  ];
+  const event = {
+    ...competition,
+    results: rows,
+    participants: [
+      { id: 'p1', name: 'Alex Same', bild_url: 'https://unapproved.example/p1.jpg' },
+      { id: 'p2', name: 'Alex Same', bild_url: 'https://unapproved.example/p2.jpg' }
+    ]
+  };
+  const story = createSportsStoryViewModel(
+    definition('selected-event-results', ['same-name-one', 'same-name-two']),
+    rows,
+    event,
+    {
+      approvedProfileMediaById: {
+        p1: 'data:image/png;base64,UE5HMQ==',
+        p2: 'data:image/png;base64,UE5HMg=='
+      },
+      approvedEventMediaByResultId: {
+        'same-name-one': {
+          resultId: 'same-name-one',
+          mediaId: 'event-photo',
+          url: 'data:image/png;base64,RVZFTlQ='
+        }
+      }
+    }
+  );
+  story.results[0].crop = { x: 0.2, y: 0.3, zoom: 1.4 };
+  story.results[1].crop = { x: 0.8, y: 0.6, zoom: 1.7 };
+
+  try {
+    const presentations = await sportsStoryDynamicPresentations(story, event);
+    assert.deepEqual(presentations.map(item => item.resultId), ['same-name-one', 'same-name-two']);
+    assert.deepEqual(calls.map(call => call.photo), [
+      { source: 'profile', profileId: 'p1', url: 'data:image/png;base64,UE5HMQ==' },
+      { source: 'profile', profileId: 'p2', url: 'data:image/png;base64,UE5HMg==' }
+    ]);
+    assert.deepEqual(calls.map(call => call.crop), [
+      { x: 0.2, y: 0.3, zoom: 1.4 },
+      { x: 0.8, y: 0.6, zoom: 1.7 }
+    ]);
+    assert.deepEqual(presentations.map(item => item.athlete.bild_url), [
+      'data:image/png;base64,UE5HMQ==',
+      'data:image/png;base64,UE5HMg=='
+    ]);
+    assert.deepEqual(presentations.map(item => item.athlete.image_crop), [
+      { x: 0.2, y: 0.3, zoom: 1.4 },
+      { x: 0.8, y: 0.6, zoom: 1.7 }
+    ]);
+    assert.ok(calls.every(call => call.motionEnabled === false));
+  } finally {
+    if (original === undefined) delete globalThis.broadcastErgebnisPresentationBauen;
+    else globalThis.broadcastErgebnisPresentationBauen = original;
+  }
+});
+
+test('dynamic athlete stories retain their approved story profile photo', async () => {
+  const original = globalThis.broadcastErgebnisPresentationBauen;
+  const photos = [];
+  globalThis.broadcastErgebnisPresentationBauen = async (_selection, photo, crop) => {
+    photos.push({ photo, crop });
+    return {
+      athleteOutput: {
+        width: 1920,
+        height: 1080,
+        dataUrl: 'data:image/png;base64,UE5H'
+      },
+      athlete: { bild_url: photo?.url || '', image_crop: crop }
+    };
+  };
+  const row = result('athlete-result', {
+    profileId: 'p1',
+    name: 'Alex Same',
+    photo: 'https://unapproved.example/profile.jpg'
+  });
+  const event = {
+    ...competition,
+    results: [row],
+    participants: [{
+      id: 'p1',
+      name: 'Alex Same',
+      bild_url: 'https://unapproved.example/profile.jpg'
+    }]
+  };
+
+  try {
+    const story = createSportsStoryViewModel(
+      definition('athlete-selected-results', ['athlete-result'], { profileId: 'p1' }),
+      [row],
+      event,
+      { approvedProfileMediaById: { p1: 'data:image/png;base64,UE5H' } }
+    );
+    story.results[0].crop = { x: 0.4, y: 0.6, zoom: 1.2 };
+    const presentations = await sportsStoryDynamicPresentations(story, event);
+    assert.deepEqual(photos, [{
+      photo: { source: 'profile', profileId: 'p1', url: story.athlete.photo },
+      crop: { x: 0.4, y: 0.6, zoom: 1.2 }
+    }]);
+    assert.equal(presentations[0].athlete.bild_url, story.athlete.photo);
+  } finally {
+    if (original === undefined) delete globalThis.broadcastErgebnisPresentationBauen;
+    else globalThis.broadcastErgebnisPresentationBauen = original;
+  }
+});
+
+test('dynamic presentations never use a raw profile URL when approved media is unavailable', async () => {
+  const original = globalThis.broadcastErgebnisPresentationBauen;
+  const photos = [];
+  globalThis.broadcastErgebnisPresentationBauen = async (_selection, photo) => {
+    photos.push(photo);
+    return {
+      athleteOutput: {
+        width: 1920,
+        height: 1080,
+        dataUrl: 'data:image/png;base64,UE5H'
+      },
+      athlete: { bild_url: '', image_crop: { x: 0.5, y: 0.22, zoom: 1 } }
+    };
+  };
+  const row = result('unapproved', {
+    profileId: 'p1',
+    photo: 'https://unapproved.example/profile.jpg'
+  });
+  const event = {
+    ...competition,
+    results: [row],
+    participants: [{ id: 'p1', name: 'Person unapproved', bild_url: row.participants[0].profile.bild_url }]
+  };
+
+  try {
+    const story = createSportsStoryViewModel(
+      definition('single-result', ['unapproved']),
+      [row],
+      event
+    );
+    await sportsStoryDynamicPresentations(story, event);
+    assert.deepEqual(photos, [null]);
+  } finally {
+    if (original === undefined) delete globalThis.broadcastErgebnisPresentationBauen;
+    else globalThis.broadcastErgebnisPresentationBauen = original;
   }
 });
 
