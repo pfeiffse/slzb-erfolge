@@ -407,6 +407,63 @@ test('profile media resolves from existing storage fields when bild_url is absen
   }
 });
 
+test('profile media allows missing negative-list entries and rejects channel photo blocks', async () => {
+  const alexandra = result('alexandra-result', 1, 'Alexandra Sauer', {
+    photos: ['https://images.example/alexandra-sauer.jpg'],
+    discipline: 'Eisschnelllauf'
+  });
+  const syntheticResults = [
+    alexandra,
+    result('alexandra-placeholder-2', 2, 'Synthetic Athlete 02', {
+      discipline: 'Eisschnelllauf'
+    }),
+    result('alexandra-placeholder-3', 3, 'Synthetic Athlete 03', {
+      discipline: 'Eisschnelllauf'
+    })
+  ];
+  const originalCheck = globalThis.pruefeDatenschutzKanal;
+  let blocked = false;
+  globalThis.pruefeDatenschutzKanal = async names => ({
+    allowed: true,
+    decisions: names.map(name => ({
+      name,
+      entry: blocked
+        ? { foto_social: true }
+        : null,
+      nameBlocked: false,
+      photoBlocked: blocked
+    }))
+  });
+  try {
+    const vm = createPodiumOutputViewModel(
+      definition('feed-4x5', syntheticResults),
+      syntheticResults,
+      competition
+    );
+    const approved = await podiumApprovedProfileMedia(
+      vm,
+      definition('feed-4x5', syntheticResults),
+      'social',
+      { ...competition, results: syntheticResults }
+    );
+    assert.deepEqual(approved, {
+      'profile-1': 'https://images.example/alexandra-sauer.jpg'
+    });
+
+    blocked = true;
+    const blockedApproved = await podiumApprovedProfileMedia(
+      vm,
+      definition('feed-4x5', syntheticResults),
+      'social',
+      { ...competition, results: syntheticResults }
+    );
+    assert.deepEqual(blockedApproved, {});
+  } finally {
+    if (originalCheck === undefined) delete globalThis.pruefeDatenschutzKanal;
+    else globalThis.pruefeDatenschutzKanal = originalCheck;
+  }
+});
+
 test('duplicate participant names never share approved profile photos', async () => {
   const duplicateResults = [
     result('shared-1', 1, 'Shared Athlete', {

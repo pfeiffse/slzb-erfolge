@@ -1390,9 +1390,7 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
     (photoCheck.decisions || [])
       .filter(decision =>
         !decision.nameBlocked &&
-        !decision.photoBlocked &&
-        decision.entry &&
-        decision.entry[podiumPhotoConsentField(channel)] === false
+        !decision.photoBlocked
       )
       .map(decision => podiumPrivacyNameKey(decision.name))
       .filter(name => !ambiguousNames.has(name))
