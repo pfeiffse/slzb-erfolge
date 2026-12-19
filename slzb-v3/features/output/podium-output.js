@@ -272,6 +272,16 @@ function findPodiumCandidates(results, competition) {
   );
 }
 
+function podiumSportartText(competition, results) {
+  const sportartId = competition?.sport_id ||
+    (results || []).find(result => result?.sport_id)?.sport_id;
+  if (!sportartId || typeof SLZB_DB === 'undefined' ||
+      typeof SLZB_DB.getSportart !== 'function') {
+    return '';
+  }
+  return String(SLZB_DB.getSportart(sportartId)?.name || '').trim();
+}
+
 function createPodiumOutputViewModel(definition, results, competition, options = {}) {
   if (definition?.family !== 'podium') {
     throw new Error('Diese Ausgabe benötigt die Vorlage Podium.');
@@ -438,6 +448,7 @@ function createPodiumOutputViewModel(definition, results, competition, options =
   return {
     family: 'podium',
     resultIds: sorted.map(result => result.id),
+    sportartText: podiumSportartText(competition, selected),
     format: definition.format,
     theme: definition.theme || 'slzb-default',
     motion: { enabled: Boolean(definition.motion?.enabled) },
@@ -696,9 +707,13 @@ function podiumOriginalEntity(viewModel) {
     titel: 'PODIUM',
     beteiligte: uniqueParticipants,
     bilder: image ? [{ signedUrl: image }] : [],
-    sportartText: String(viewModel?.discipline?.name || ''),
+    sportartText: String(viewModel?.sportartText || ''),
     wettbewerbText: String(viewModel?.competition?.name || ''),
-    disziplin: String(viewModel?.discipline?.category || viewModel?.discipline?.round || ''),
+    disziplin: [
+      viewModel?.discipline?.name,
+      viewModel?.discipline?.category,
+      viewModel?.discipline?.round
+    ].filter(Boolean).join(' · '),
     platzierung: placeResults.length === 1 ? placeResults[0].placement || '' : '',
     medaille: placeResults.length === 1 ? placeResults[0].medal || '' : '',
     ergebnisText: resultTexts.join(' | '),

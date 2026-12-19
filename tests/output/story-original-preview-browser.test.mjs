@@ -144,6 +144,13 @@ test('event output dialog renders and exports the original A3 and social canvase
         const call = await page.evaluate(() => window.originalCalls.at(-1));
         assert.equal(call.name, label === 'a3' ? 'zeichneA3Vollbild' : 'zeichneSocialFormat');
         assert.equal(call.connected, true);
+        assert.equal(call.entity.sportartText, 'Eisschnelllauf');
+        assert.equal(
+          call.entity.disziplin,
+          story === 'athlete'
+            ? '1000 m · Mehrkampf 500m/1500m/1000m/3000m'
+            : '1000 m'
+        );
         assert.match(call.entity.ergebnisText, /15:42,18/);
         if (story === 'athlete') assert.match(call.entity.ergebnisText, /170,228/);
         await canvas.screenshot({ path: path.join(screenshotDir, `${label}-${story}-photo.png`) });
@@ -171,6 +178,43 @@ test('event output dialog renders and exports the original A3 and social canvase
         assert.equal(reference, info.data);
         if (story === 'single') {
           await page.locator('#original-reference').screenshot({ path: path.join(screenshotDir, `${label}-original.png`) });
+          for (const [variant, sportartText] of [
+            ['long-sport', 'Eisschnelllauf und Mehrkampf über mehrere Distanzen'],
+            ['no-sport', '']
+          ]) {
+            const canvasId = `original-${label}-${variant}`;
+            const drawnText = await page.evaluate(async ({ call, label, sportartText, canvasId }) => {
+              const canvas = document.createElement('canvas');
+              canvas.id = canvasId;
+              canvas.style.cssText = 'width:432px;height:auto;position:fixed;top:0;left:0;z-index:99999';
+              document.body.append(canvas);
+              const entity = { ...call.entity, sportartText };
+              const contextPrototype = CanvasRenderingContext2D.prototype;
+              const originalFillText = contextPrototype.fillText;
+              const drawnText = [];
+              contextPrototype.fillText = function (text, ...args) {
+                if (this.canvas === canvas) drawnText.push(String(text));
+                return originalFillText.call(this, text, ...args);
+              };
+              try {
+                if (label === 'a3') {
+                  await window.originalRenderers.zeichneA3Vollbild(canvasId, entity);
+                } else {
+                  await window.originalRenderers.zeichneSocialFormat(canvasId, entity, 'beitrag');
+                }
+              } finally {
+                contextPrototype.fillText = originalFillText;
+              }
+              return drawnText;
+            }, { call, label, sportartText, canvasId });
+            const renderedLabel = drawnText.join(' ');
+            assert.match(renderedLabel, /1000 M/);
+            if (sportartText) assert.match(renderedLabel, /EISSCHNELLLAUF/);
+            await page.locator(`#${canvasId}`).screenshot({
+              path: path.join(screenshotDir, `${label}-${variant}.png`)
+            });
+            await page.locator(`#${canvasId}`).evaluate(node => node.remove());
+          }
         }
         await page.locator('#original-reference').evaluate(node => node.remove());
         if (label === 'social') {

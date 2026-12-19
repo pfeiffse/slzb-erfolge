@@ -98,6 +98,22 @@ function sportsStoryParticipantIds(row, result) {
   return ids;
 }
 
+function sportsStoryProfile(competition, row, profileId) {
+  const id = String(profileId || '');
+  if (!id) return null;
+  const competitionProfile = (competition?.participants || []).find(profile =>
+    String(profile.id || profile.profile_id || profile.athlete_profile_id || profile.profile?.id || '') === id
+  );
+  if (competitionProfile) return competitionProfile.profile || competitionProfile;
+  const resultParticipant = (row?.participants || []).find(participant =>
+    String(participant.athlete_profile_id || participant.profile?.id || '') === id
+  );
+  if (resultParticipant?.profile) return resultParticipant.profile;
+  return String(row?.athlete_profile_id || row?.profile?.id || '') === id
+    ? row.profile || null
+    : null;
+}
+
 function sportsStoryResultSignature(row, result) {
   return JSON.stringify({
     competitionId: result.competition?.id || row?.competition_id || null,
@@ -224,17 +240,21 @@ function createSportsStoryViewModel(definition, results, competition, options = 
   const storyResults = selected.map(({ row, result }) => {
     const sportingStatus = sportsStorySourceStatus(row, result);
     const blockedStatus = sportsStoryStatusBlocks(sportingStatus);
-    const participants = (result.participants || []).map(person => ({
-      profileId: person.profileId || null,
-      name: person.name,
-      role: person.role || null,
-      position: person.position ?? null,
-      isReserve: Boolean(person.isReserve),
-      profileMedia:
-        definition.media?.mode !== 'none' && person.profileId
-          ? approvedMedia[String(person.profileId)] || null
-          : null
-    }));
+    const participants = (result.participants || []).map(person => {
+      const profile = sportsStoryProfile(competition, row, person.profileId);
+      return {
+        profileId: person.profileId || null,
+        name: person.name,
+        role: person.role || null,
+        position: person.position ?? null,
+        isReserve: Boolean(person.isReserve),
+        sportart: String(profile?.sportart || '').trim(),
+        profileMedia:
+          definition.media?.mode !== 'none' && person.profileId
+            ? approvedMedia[String(person.profileId)] || null
+            : null
+      };
+    });
     const resultText = String(result.value?.text || '');
     const resultValue = result.value?.number ?? null;
     const resultUnit = result.value?.unit || '';
@@ -865,6 +885,23 @@ function sportsStoryRenderSlzbFeed(ctx, viewModel, images, width, height) {
   zeichneSlzbFooterNeu(ctx, width, height);
 }
 
+function sportsStoryOriginalSportart(viewModel, results) {
+  const athleteSportart = String(viewModel?.athlete?.sportart || '').trim();
+  if (athleteSportart) return athleteSportart;
+
+  const sportarten = new Set();
+  for (const result of results) {
+    const participants = Array.isArray(result?.participants) ? result.participants : [];
+    if (!participants.length) return '';
+    for (const participant of participants) {
+      const sportart = String(participant.sportart || '').trim();
+      if (!participant.profileId || !sportart) return '';
+      sportarten.add(sportart);
+    }
+  }
+  return sportarten.size === 1 ? [...sportarten][0] : '';
+}
+
 function sportsStoryOriginalEntity(viewModel) {
   const results = Array.isArray(viewModel?.results) ? viewModel.results : [];
   const participants = results.flatMap(result =>
@@ -906,13 +943,16 @@ function sportsStoryOriginalEntity(viewModel) {
         zoom: (() => { const value = Number(selected?.crop?.zoom); return Number.isFinite(value) ? Math.min(3, Math.max(0.3, value)) : 1; })()
       };
   const first = results[0] || {};
+  const disciplines = [...new Set(
+      results.map(result => String(result?.discipline || '').trim()).filter(Boolean)
+  )];
   return {
     titel: String(viewModel?.storyLabel || 'Sportliche Ergebnisse'),
     beteiligte: uniqueParticipants,
     bilder: image ? [{ signedUrl: image, crop }] : [],
-    sportartText: String(first.discipline || viewModel?.storyLabel || ''),
+    sportartText: sportsStoryOriginalSportart(viewModel, results),
     wettbewerbText: String(viewModel?.competition?.name || ''),
-    disziplin: String(first.discipline || ''),
+    disziplin: disciplines.join(' · '),
     platzierung: results.length === 1 ? first.placement || '' : '',
     medaille: results.length === 1 ? first.medal || '' : '',
     ergebnisText: resultTexts.join(' | '),

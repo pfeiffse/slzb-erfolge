@@ -153,6 +153,15 @@ async function zeichneA3Vollbild(canvasId, e) {
   const titleLines = slzbWrapPosterText(ctx, titel.toUpperCase(), TW);
   ctx.font = 'bold italic 30px Montserrat, Arial, sans-serif';
   const athleteLines = _athV ? slzbWrapPosterText(ctx, _athV.toUpperCase(), TW) : [];
+  const sportartDisziplin = [sportart, e.disziplin]
+    .map(value => String(value || '').trim())
+    .filter(Boolean)
+    .join(' · ')
+    .toUpperCase();
+  ctx.font = 'bold 16px Montserrat, Arial, sans-serif';
+  const sportartDisziplinLines = sportartDisziplin
+    ? slzbWrapPosterText(ctx, sportartDisziplin, TW)
+    : [];
   const resultText = e.ergebnisWert
     ? `${e.ergebnisWert}${e.ergebnisEinheit ? ` ${e.ergebnisEinheit}` : ''}`
     : String(e.ergebnisText || '');
@@ -166,7 +175,7 @@ async function zeichneA3Vollbild(canvasId, e) {
     : [];
 
   // Kartenhöhe dynamisch berechnen
-  let cardH = CARD_PAD + 24 + 8 + competitionLines.length * 22;
+  let cardH = CARD_PAD + sportartDisziplinLines.length * 20 + 8 + competitionLines.length * 22;
   cardH += titleLines.length * 66 + 8;
   if (platz) cardH += 66 + 12;
   if (athleteLines.length) cardH += athleteLines.length * 36 + 8;
@@ -195,10 +204,13 @@ async function zeichneA3Vollbild(canvasId, e) {
   // Text in der Karte
   let y = CARD_Y + CARD_PAD;
 
-  // Sportart
+  // Sportart und Disziplin
   ctx.fillStyle='#E2001A'; ctx.font='bold 16px Montserrat, Arial, sans-serif';
   ctx.textAlign='left'; ctx.textBaseline='top';
-  ctx.fillText(sportart.toUpperCase(), TX, y); y+=20;
+  sportartDisziplinLines.forEach(line => {
+    ctx.fillText(line, TX, y);
+    y += 20;
+  });
   if (competitionLines.length) {
     ctx.fillStyle='rgba(0,51,102,0.65)'; ctx.font='12px Montserrat, Arial, sans-serif';
     competitionLines.forEach(line => { ctx.fillText(line, TX, y); y+=15; });

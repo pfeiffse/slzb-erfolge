@@ -794,6 +794,87 @@ test('A3 and social original entities preserve photo mode and stored crop metada
   assert.deepEqual(noPhoto.bilder, []);
 });
 
+test('original A3 and Social entity keeps athlete sport separate from every selected discipline', () => {
+  const athleteCompetition = {
+    ...competition,
+    participants: [{
+      id: 'p1',
+      name: 'Alexandra Sauer',
+      sportart: 'Eisschnelllauf'
+    }]
+  };
+  const singleStory = createSportsStoryViewModel(
+    definition('single-result', ['r1'], { format: 'feed-4x5' }),
+    eventResults,
+    athleteCompetition
+  );
+  const singleEntity = sportsStoryOriginalEntity(singleStory);
+  assert.equal(singleEntity.sportartText, 'Eisschnelllauf');
+  assert.equal(singleEntity.disziplin, '100 m');
+
+  const athleteStory = createSportsStoryViewModel(
+    definition('athlete-selected-results', ['r1', 'r2'], {
+      profileId: 'p1',
+      format: 'print-a3-landscape'
+    }),
+    eventResults,
+    {
+      ...athleteCompetition,
+      participants: [{
+        id: 'p1',
+        name: 'Alexandra Sauer',
+        sportart: 'Eisschnelllauf'
+      }]
+    }
+  );
+  const athleteEntity = sportsStoryOriginalEntity(athleteStory);
+  assert.equal(athleteEntity.sportartText, 'Eisschnelllauf');
+  assert.equal(athleteEntity.disziplin, '100 m · 200 m');
+
+  const noSportEntity = sportsStoryOriginalEntity(createSportsStoryViewModel(
+    definition('single-result', ['r1'], { format: 'feed-4x5' }),
+    eventResults,
+    competition
+  ));
+  assert.equal(noSportEntity.sportartText, '');
+  assert.equal(noSportEntity.disziplin, '100 m');
+
+  const members = [
+    {
+      athlete_profile_id: 'team-p1',
+      position: 1,
+      profile: { id: 'team-p1', name: 'Teammitglied 1', sportart: 'Eisschnelllauf' }
+    },
+    {
+      athlete_profile_id: 'team-p2',
+      position: 2,
+      profile: { id: 'team-p2', name: 'Teammitglied 2', sportart: 'Eisschnelllauf' }
+    }
+  ];
+  for (const [storyType, resultType, discipline] of [
+    ['team-result', 'team', 'Mannschaft'],
+    ['relay-result', 'relay', 'Staffel']
+  ]) {
+    const teamResult = result(`original-${resultType}`, {
+      resultType,
+      participants: members,
+      discipline
+    });
+    const teamStory = createSportsStoryViewModel(
+      definition(storyType, [teamResult.id], { format: 'feed-4x5' }),
+      [teamResult],
+      competition
+    );
+    const teamEntity = sportsStoryOriginalEntity(teamStory);
+    assert.equal(teamEntity.sportartText, 'Eisschnelllauf');
+    assert.equal(teamEntity.disziplin, discipline);
+    assert.deepEqual(teamEntity.beteiligte.map(person => person.anzeigename), [
+      'Teammitglied 1',
+      'Teammitglied 2'
+    ]);
+  }
+});
+
 test('A3 full-bleed pages retain approved photos, branding and result details across pagination', () => {
   const rows = Array.from({ length: 7 }, (_, index) => result(`a3-page-${index + 1}`, {
     profileId: `a3-profile-${index + 1}`,

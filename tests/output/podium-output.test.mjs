@@ -26,7 +26,8 @@ const {
   podiumApprovedProfileMedia,
   podiumProfileMediaUrl,
   podiumResultText,
-  renderPodiumFeed
+  renderPodiumFeed,
+  renderPodiumA3Canvas
 } = createRequire(import.meta.url)('../../slzb-v3/features/output/podium-output.js');
 
 const competition = {
@@ -352,6 +353,44 @@ test('one output view model binds the three canonical results and source facts',
   assert.equal(viewModel.results[1].resultValue, 6234);
   assert.equal(viewModel.competition.name, 'OUTPUT-002 Synthetic D-Cup');
   assert.equal(viewModel.discipline.name, '500 m');
+});
+
+test('podium original A3 and Social entities pass canonical sport separately from discipline', async () => {
+  const originalDb = globalThis.SLZB_DB;
+  const originalA3Renderer = globalThis.zeichneA3Vollbild;
+  const originalSocialRenderer = globalThis.zeichneSocialFormat;
+  const captured = [];
+  globalThis.SLZB_DB = {
+    getSportart: id => id === 'sport-speed' ? { name: 'Eisschnelllauf' } : null
+  };
+  globalThis.zeichneA3Vollbild = async (id, entity) => captured.push(['a3', id, entity]);
+  globalThis.zeichneSocialFormat = async (id, entity, format) =>
+    captured.push(['social', id, entity, format]);
+
+  try {
+    const event = { ...competition, sport_id: 'sport-speed' };
+    const viewModel = createPodiumOutputViewModel(
+      definition('print-a3-landscape'),
+      results,
+      event
+    );
+    assert.equal(viewModel.sportartText, 'Eisschnelllauf');
+    await renderPodiumA3Canvas({ id: 'podium-a3-preview' }, viewModel);
+    await renderPodiumFeed(makeCanvas().canvas, viewModel);
+
+    assert.equal(captured[0][2].sportartText, 'Eisschnelllauf');
+    assert.equal(captured[0][2].disziplin, '500 m · U18 · Finale');
+    assert.equal(captured[1][2].sportartText, 'Eisschnelllauf');
+    assert.equal(captured[1][2].disziplin, '500 m · U18 · Finale');
+    assert.equal(captured[1][3], 'beitrag');
+  } finally {
+    if (originalDb === undefined) delete globalThis.SLZB_DB;
+    else globalThis.SLZB_DB = originalDb;
+    if (originalA3Renderer === undefined) delete globalThis.zeichneA3Vollbild;
+    else globalThis.zeichneA3Vollbild = originalA3Renderer;
+    if (originalSocialRenderer === undefined) delete globalThis.zeichneSocialFormat;
+    else globalThis.zeichneSocialFormat = originalSocialRenderer;
+  }
 });
 
 test('static and dynamic definitions retain exactly the same selected result IDs', () => {

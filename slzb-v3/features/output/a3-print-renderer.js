@@ -133,10 +133,16 @@ function zeichneA3Header(ctx, W, e, transparent=false) {
   ctx.fillText('Schul- und Leistungssportzentrum Berlin', logoEndX, TOP + 4);
 
   // Sportart + Datum – zweite Zeile
-  ctx.font = 'bold 22px Montserrat, Arial, sans-serif';
   ctx.fillStyle = '#E2001A';
   const zeile2 = [sportart.toUpperCase(), datum].filter(Boolean).join('  ·  ');
-  ctx.fillText(zeile2, logoEndX, TOP + 50);
+  const zeile2MaxWidth = W - logoEndX - MARGIN;
+  let zeile2FontSize = 22;
+  ctx.font = `bold ${zeile2FontSize}px Montserrat, Arial, sans-serif`;
+  while (ctx.measureText(zeile2).width > zeile2MaxWidth && zeile2FontSize > 14) {
+    zeile2FontSize -= 2;
+    ctx.font = `bold ${zeile2FontSize}px Montserrat, Arial, sans-serif`;
+  }
+  ctx.fillText(zeile2, logoEndX, TOP + 50, zeile2MaxWidth);
 
   // Hashtag rechts – mit Sicherheitsabstand
   ctx.font = 'bold italic 26px Montserrat, Arial, sans-serif';

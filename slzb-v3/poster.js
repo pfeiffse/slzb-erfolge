@@ -91,7 +91,7 @@ function zeichneSlzbDeko(ctx, W, H) {
 }
 
 // Header: Logo + rote Linie + Sportart + Datum
-function zeichneSlzbHeader(ctx, W, H, sportart, datum, akzent='rot') {
+function zeichneSlzbHeader(ctx, W, H, sportart, datum, akzent='rot', fitSportart=false) {
   const pad = Math.round(W*0.026);
   const top = Math.round(H*0.021);
   const logoH = Math.round(H*0.076);
@@ -101,10 +101,23 @@ function zeichneSlzbHeader(ctx, W, H, sportart, datum, akzent='rot') {
   ctx.fillStyle = akzentFarbe;
   ctx.fillRect(lineX, top+Math.round(H*0.002), 2, Math.round(H*0.038));
   ctx.fillStyle = '#fff';
-  ctx.font = `800 ${Math.round(H*0.026)}px Montserrat, Arial, sans-serif`;
+  const sportartText = (sportart||'SLZB').toUpperCase();
+  const sportartX = lineX+Math.round(W*0.013);
+  const sportartY = top+Math.round(H*0.002);
+  const sportartMaxWidth = W - sportartX - pad;
+  let sportartFontSize = Math.round(H*0.026);
+  ctx.font = `800 ${sportartFontSize}px Montserrat, Arial, sans-serif`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.letterSpacing = '2px';
-  ctx.fillText((sportart||'SLZB').toUpperCase(), lineX+Math.round(W*0.013), top+Math.round(H*0.002));
+  if (fitSportart) {
+    while (ctx.measureText(sportartText).width > sportartMaxWidth && sportartFontSize > 14) {
+      sportartFontSize -= 2;
+      ctx.font = `800 ${sportartFontSize}px Montserrat, Arial, sans-serif`;
+    }
+    ctx.fillText(sportartText, sportartX, sportartY, sportartMaxWidth);
+  } else {
+    ctx.fillText(sportartText, sportartX, sportartY);
+  }
   ctx.font = `700 ${Math.round(H*0.015)}px Montserrat, Arial, sans-serif`;
   ctx.fillText((datum||'').toUpperCase(), lineX+Math.round(W*0.013), top+Math.round(H*0.002)+Math.round(H*0.030));
   ctx.letterSpacing = '0px';
@@ -256,6 +269,15 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const cardX = Math.round(W*0.026);
   const cardW = W - 2*cardX;
   const nameWidth = cardW - cardPad*2 - 20;
+  const subtitleFont = `800 ${Math.round(H*0.017)}px Montserrat, Arial, sans-serif`;
+  ctx.font = subtitleFont;
+  ctx.letterSpacing = opts.fitSubtitle ? '6px' : '0px';
+  const subtitleLines = opts.subtitle
+    ? (opts.fitSubtitle
+      ? slzbWrapPosterText(ctx, String(opts.subtitle).toUpperCase(), nameWidth)
+      : [String(opts.subtitle).toUpperCase()])
+    : [];
+  ctx.letterSpacing = '0px';
   const accentNameColor = akzent==='blau' ? '#1a7fff' : akzent==='gruen' ? '#00cc55' : akzent==='gold' ? '#e8b830' : akzent==='grau' ? '#a0b4cc' : '#ff0027';
   const fitNameBlocks = [];
   if (opts.fitNames) {
@@ -299,7 +321,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
 
   // ── Inhaltshöhe vorab berechnen (für dynamische Kartenhöhe) ──
   let _contentH = Math.round(H*(opts.fitNames ? 0.03 : 0.045)); // oberer Innenabstand
-  if (opts.subtitle) _contentH += Math.round(H*0.030);
+  if (subtitleLines.length) _contentH += subtitleLines.length * Math.round(H*0.030);
   // Höhenberechnung für Namen (Einzel oder mehrere Athleten)
   const _vollNameH = [opts.vorname, opts.nachname].filter(Boolean).join(' ');
   const _istMehrereH = _vollNameH.includes(' & ') || _vollNameH.includes(', ');
@@ -378,12 +400,14 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const _akzentFarbe = akzent==='blau' ? '#0B63CE' : akzent==='gruen' ? '#00a040' : akzent==='gold' ? '#C9A227' : akzent==='grau' ? '#8A9BB0' : '#ff163d';
   if (opts.subtitle) {
     ctx.fillStyle = _akzentFarbe;
-    ctx.font = `800 ${Math.round(H*0.017)}px Montserrat, Arial, sans-serif`;
+    ctx.font = subtitleFont;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.letterSpacing = '6px';
-    ctx.fillText(opts.subtitle.toUpperCase(), cx, y);
+    subtitleLines.forEach(line => {
+      ctx.fillText(line, cx, y);
+      y += Math.round(H*0.030);
+    });
     ctx.letterSpacing = '0px';
-    y += Math.round(H*0.030);
   }
 
   // Vorname (dunkelblau, groß, italic)
