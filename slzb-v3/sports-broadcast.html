@@ -2669,6 +2669,88 @@ function loadBroadcastManifestMode(){
   const competition=
     manifest.competition||{};
 
+  if(manifest.mode==='sports-story-selected'){
+    const blocks=Array.isArray(manifest.blocks)?manifest.blocks:[];
+    const competition=manifest.competition||{};
+    if(!competition.id||!blocks.length){
+      throw Error('Das ausgewählte Event-Ergebnis-Manifest ist unvollständig.');
+    }
+    const imageIsEmbedded=url=>!url||
+      /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(url);
+    const scenes=[];
+    for(const block of blocks){
+      if(block.type==='individual'){
+        const presentation=block.presentation;
+        if(!presentation||!presentation.resultId||!presentation.profileId||
+          String(presentation.result?.id||'')!==String(presentation.resultId)||
+          String(presentation.athlete?.id||'')!==String(presentation.profileId)||
+          String(presentation.competition?.id||competition.id)!==String(competition.id)){
+          throw Error('Das ausgewählte Einzelergebnis enthält keine gültige Präsentation.');
+        }
+        const athlete={
+          ...presentation.athlete,
+          renderer_output:presentation.athleteOutput,
+          presentation
+        };
+        scenes.push(
+          {type:'athlete',athlete,presentation,dynamicAthlete:true},
+          {type:'intro',competition:presentation.competition,athletes:[presentation.athlete],results:[presentation.result],presentation},
+          {type:'summary',competition:presentation.competition,athletes:[presentation.athlete],results:[presentation.result],presentation}
+        );
+      }else if(block.type==='team'){
+        const result=block.result;
+        const participants=Array.isArray(result?.participants)?result.participants:[];
+        const resultType=String(result?.resultType||'').toLowerCase();
+        if(!result?.id||!participants.length||
+          !['team','relay','mixed','match'].includes(resultType)&&!result.isTeam||
+          !imageIsEmbedded(result.selectedMedia?.url)||
+          participants.some(person=>!String(person.name||'').trim()||!imageIsEmbedded(person.profileMedia))){
+          throw Error('Das ausgewählte Mannschafts- oder Staffelergebnis ist ungültig.');
+        }
+        const teamType=resultType==='relay'?'relay':'team';
+        const teamName=String(result.teamName||'').trim()||
+          (teamType==='relay'?'Staffel':'Mannschaft');
+        const performance=String(result.resultText||'').trim()||
+          (result.resultValue===null||result.resultValue===undefined
+            ?''
+            :`${result.resultValue}${result.resultUnit?` ${result.resultUnit}`:''}`);
+        const presentation={
+          family:'sports-team-result',
+          teamType,
+          teamName,
+          teamPhoto:result.selectedMedia?.url||null,
+          result,
+          motionEnabled:manifest.motion?.enabled!==false
+        };
+        scenes.push({type:'intro',competition,athletes:participants,results:[result],presentation});
+        for(const person of participants){
+          scenes.push({type:'athlete',athlete:{
+            id:person.profileId||'',
+            name:person.name,
+            bild_url:person.profileMedia||'',
+            presentation_context:'team',
+            competition_name:competition.name||'',
+            wettkaempfe:[{title:result.discipline||'',round:result.round||result.category||''}].filter(item=>item.title),
+            letzte_erfolge:[{title:teamName,result_text:performance,placement:result.placement||null,medal:result.medal||null}]
+          },dynamicPresentationMember:true});
+        }
+        scenes.push({type:'summary',competition,athletes:participants,results:[result],presentation});
+      }else{
+        throw Error('Der ausgewählte Ergebnistyp wird nicht unterstützt.');
+      }
+    }
+    broadcastTeamWiedergabeStoppen();
+    document.body.dataset.broadcastMode='result';
+    document.body.dataset.broadcastFormat=
+      ['split','reel'].includes(manifest.format)?manifest.format:'events';
+    document.body.dataset.broadcastMotion=manifest.motion?.enabled===false?'off':'on';
+    teamScenes=scenes;
+    teamSceneIndex=0;
+    renderTeamScene(teamScenes[0]);
+    broadcastTeamWiedergabeStarten();
+    return;
+  }
+
   if(manifest.mode==='team-result'){
     const result=manifest.result;
     const participants=Array.isArray(result?.participants)?result.participants:[];
@@ -5141,6 +5223,9 @@ async function broadcastVideoExportStarten(){
     broadcastVideoAufraeumen();
   }
 }
+
+window.broadcastResultStandaloneHtml=broadcastResultStandaloneHtml;
+window.broadcastDynamicStandaloneHtml=broadcastDynamicStandaloneHtml;
 
 async function broadcastBootstrap(){
 

@@ -948,18 +948,23 @@ async function renderSportsStoryFeed(canvas, viewModel) {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Die Social-Vorschau konnte nicht gestartet werden.');
-  if (typeof zeichneSocialFormat === 'function') {
-    try {
-      await zeichneSocialFormat(canvas.id, sportsStoryOriginalEntity(viewModel), 'beitrag');
-      if (!ctx.getImageData(0, 0, 1, 1).data[3]) {
-        throw new Error('Der Renderer hat kein Bild erzeugt.');
-      }
-    } catch (error) {
-      console.error('[Sports Story] Social-Rendering fehlgeschlagen:', error);
-      throw new Error('Die Social-Vorschau konnte nicht erstellt werden. Bitte prüfe die Freigabe und versuche es erneut.');
-    }
-    return canvas;
+  if (typeof zeichneSocialFormat !== 'function') {
+    throw new Error('Der verbindliche Social-Originalrenderer ist nicht geladen.');
   }
+  try {
+    await zeichneSocialFormat(canvas.id, sportsStoryOriginalEntity(viewModel), 'beitrag');
+    if (!ctx.getImageData(0, 0, 1, 1).data[3]) {
+      throw new Error('Der Renderer hat kein Bild erzeugt.');
+    }
+  } catch (error) {
+    console.error('[Sports Story] Social-Rendering fehlgeschlagen:', error);
+    throw new Error('Die Social-Vorschau konnte nicht erstellt werden. Bitte prüfe die Freigabe und versuche es erneut.');
+  }
+  return canvas;
+  /*
+   * Kein statischer Ersatzrenderer. Die folgende Legacy-Zeichenroutine
+   * bleibt aus historischen Gründen nicht erreichbar.
+   */
   if (typeof ladeMontserrat === 'function') await ladeMontserrat();
   if (typeof ladeLogo === 'function') await ladeLogo();
 
@@ -1294,29 +1299,115 @@ async function sportsStoryDynamicPresentations(story, competition) {
   if (selected.some(({ row, result }) => String(row.id || result.id) !== String(result.id || ''))) {
     throw new Error('Das ausgewählte Ergebnis ist nicht eindeutig zugeordnet.');
   }
-  const photo = story.athlete.photo
-    ? { source: 'profile', profileId: story.profileId, url: story.athlete.photo }
-    : null;
-  const first = await broadcastErgebnisPresentationBauen(
-    { competition, result: selected[0].row }, photo, { x: 0.5, y: 0.22, zoom: 1 },
-    story.motion.enabled
-  );
-  const presentations = selected.map(({ row, result }) => {
+  const presentations = [];
+  let athleteOutput = null;
+  for (const { row, result } of selected) {
     const sportingStatus = sportsStorySourceStatus(row, result);
     const blocked = sportsStoryStatusBlocks(sportingStatus);
-    return createDynamicResultPresentationModel({
+    const participant = (result.participants || []).find(person => person.profileId) ||
+      ((result.participants || []).length === 1 ? (result.participants || [])[0] : null);
+    const profileId = String(participant?.profileId || row?.athlete_profile_id || '');
+    if (!profileId) {
+      throw new Error(`Für Ergebnis ${result.id} fehlt eine stabile Athleten-ID.`);
+    }
+    const profileRow = (competition.participants || []).find(profile =>
+      String(profile.id) === profileId
+    ) || participant?.profile || null;
+    const profile = {
+      id: profileId,
+      name: profileRow?.name || participant?.name || '',
+      vorname: profileRow?.vorname || '',
+      nachname: profileRow?.nachname || '',
+      sportart: profileRow?.sportart || '',
+      klasse: profileRow?.klasse || '',
+      kader: profileRow?.kader || '',
+      bild_url: participant?.profileMedia || profileRow?.bild_url || ''
+    };
+    const storyResult = (story.results || []).find(item => String(item.id) === String(result.id));
+    const selectedMedia = storyResult?.selectedMedia?.url || null;
+    const photo = selectedMedia
+      ? { source: 'result', resultId: result.id, url: selectedMedia }
+      : profile.bild_url
+        ? { source: 'profile', profileId, url: profile.bild_url }
+        : null;
+    const first = await broadcastErgebnisPresentationBauen(
+      { competition, result: row }, photo,
+      storyResult?.crop || { x: 0.5, y: 0.22, zoom: 1 },
+      story.motion.enabled
+    );
+    athleteOutput = athleteOutput || first.athleteOutput;
+    presentations.push(createDynamicResultPresentationModel({
       ...result,
       sportingStatus,
       placement: blocked ? null : result.placement,
       medal: blocked ? null : result.medal
-    }, competition, story.athlete, first.athleteOutput, {
+    }, competition, profile, athleteOutput, {
       motionEnabled: story.motion.enabled
-    });
-  });
-  presentations[0].athlete.bild_url = first.athlete.bild_url;
-  presentations[0].athlete.image_crop = first.athlete.image_crop;
-  presentations.slice(1).forEach(presentation => { delete presentation.athleteOutput; });
+    }));
+  }
   return presentations;
+}
+
+async function sportsStorySelectedDynamicManifest(story, competition) {
+  const blocks = [];
+  for (const result of story.results) {
+    const resultType = String(result.resultType || '').toLowerCase();
+    if (['team', 'relay', 'mixed', 'match'].includes(resultType) || result.isTeam) {
+      blocks.push({ type: 'team', result });
+      continue;
+    }
+    const miniStory = {
+      ...story,
+      athlete: null,
+      resultIds: [result.id],
+      results: [result]
+    };
+    const presentations = await sportsStoryDynamicPresentations(miniStory, competition);
+    blocks.push({ type: 'individual', presentation: presentations[0] });
+  }
+  return {
+    mode: 'sports-story-selected',
+    storyType: story.storyType,
+    competition: story.competition,
+    blocks,
+    format: story.format === 'screen-split'
+      ? 'split'
+      : story.format === 'reel-9x16'
+        ? 'reel'
+        : 'events',
+    motion: story.motion
+  };
+}
+
+async function sportsStorySelectedDynamicManifest(story, competition) {
+  const blocks = [];
+  for (const result of story.results) {
+    const resultType = String(result.resultType || '').toLowerCase();
+    if (['team', 'relay', 'mixed', 'match'].includes(resultType) || result.isTeam) {
+      blocks.push({ type: 'team', result });
+      continue;
+    }
+    const miniStory = {
+      ...story,
+      athlete: null,
+      resultIds: [result.id],
+      results: [result]
+    };
+    const presentations = await sportsStoryDynamicPresentations(miniStory, competition);
+    blocks.push({ type: 'individual', presentation: presentations[0] });
+  }
+  return {
+    mode: 'sports-story-selected',
+    storyType: story.storyType,
+    competition: story.competition,
+    blocks,
+    format: story.format === 'screen-split'
+      ? 'split'
+      : story.format === 'reel-9x16'
+        ? 'reel'
+        : 'events',
+    motion: story.motion
+  };
 }
 
 function openSportsStoryOutput(competitionId, initialStoryType = 'single-result', context = {}) {
@@ -1686,17 +1777,36 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       if (version !== previewVersion) return;
       restoreCrops(currentViewModel);
       previewArea.replaceChildren();
-      if (storyType === 'athlete-selected-results' && ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format)) {
-        const presentations = await sportsStoryDynamicPresentations(currentViewModel, competition);
+      const sportsBroadcastUrl = window.location.pathname.includes('/slzb-v3/')
+        ? 'sports-broadcast.html'
+        : '../../slzb-v3/sports-broadcast.html';
+      if (
+        ['single-result', 'athlete-selected-results', 'selected-event-results'].includes(storyType) &&
+        ['screen-16x9', 'screen-split', 'reel-9x16'].includes(format)
+      ) {
+        let manifest;
+        let frameTitle;
+        if (storyType === 'selected-event-results') {
+          manifest = await sportsStorySelectedDynamicManifest(currentViewModel, competition);
+          frameTitle = 'Vorschau der dynamischen ausgewählten Event-Ergebnisse';
+        } else {
+          const presentations = await sportsStoryDynamicPresentations(currentViewModel, competition);
+          manifest = {
+            mode: 'result',
+            presentations,
+            dynamicAthlete: true,
+            format: format === 'screen-split' ? 'split' : format === 'reel-9x16' ? 'reel' : 'events'
+          };
+          frameTitle = storyType === 'single-result'
+            ? 'Vorschau des dynamischen Einzelergebnisses'
+            : 'Vorschau der dynamischen Athleten-Ergebnisse';
+        }
         if (version !== previewVersion) return;
         const manifestId = `slzb_story_preview_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-        localStorage.setItem(manifestId, JSON.stringify({
-          mode: 'result', presentations, dynamicAthlete: true,
-          format: format === 'screen-split' ? 'split' : format === 'reel-9x16' ? 'reel' : 'events'
-        }));
+        localStorage.setItem(manifestId, JSON.stringify(manifest));
         pendingManifestId = manifestId;
         const frame = document.createElement('iframe');
-        frame.title = 'Vorschau der dynamischen Athleten-Ergebnisse';
+        frame.title = frameTitle;
         const ratio = format === 'screen-split' ? '8/9' : format === 'reel-9x16' ? '9/16' : '16/9';
         const width = format === 'screen-split' ? 'min(100%, 53.333vh)'
           : format === 'reel-9x16' ? 'min(100%, 33.75vh)' : '100%';
@@ -1706,7 +1816,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
           if (pendingManifestId === manifestId) pendingManifestId = null;
           if (version !== previewVersion) return;
           try {
-            outputHtml = frame.contentWindow.broadcastResultStandaloneHtml();
+            outputHtml = typeof frame.contentWindow.broadcastResultStandaloneHtml === 'function'
+              ? frame.contentWindow.broadcastResultStandaloneHtml()
+              : frame.contentWindow.broadcastDynamicStandaloneHtml();
             createButton.textContent = 'Standalone herunterladen';
             createButton.disabled = false;
           } catch (error) {
@@ -1715,7 +1827,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             errorArea.hidden = false;
           }
         }, { once: true });
-        frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
+        frame.src = `${sportsBroadcastUrl}?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
         previewArea.append(frame);
       } else if (
         ['team-result', 'relay-result'].includes(storyType) &&
@@ -1753,7 +1865,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             errorArea.hidden = false;
           }
         }, { once: true });
-        frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
+        frame.src = `${sportsBroadcastUrl}?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
         previewArea.append(frame);
       } else if (format === 'feed-4x5') {
         if (typeof zeichneSocialFormat !== 'function') {
@@ -1920,6 +2032,8 @@ if (typeof window !== 'undefined') {
   window.paginateStoryResults = paginateStoryResults;
   window.renderSportsStoryFeed = renderSportsStoryFeed;
   window.renderSportsStoryA3Canvas = renderSportsStoryA3Canvas;
+  window.sportsStoryDynamicPresentations = sportsStoryDynamicPresentations;
+  window.sportsStorySelectedDynamicManifest = sportsStorySelectedDynamicManifest;
   window.openSportsStoryOutput = openSportsStoryOutput;
 }
 if (typeof module !== 'undefined' && module.exports) {
@@ -1934,6 +2048,8 @@ if (typeof module !== 'undefined' && module.exports) {
     sportsStoryApprovedMediaViewModel,
     sportsStoryOriginalEntity,
     renderSportsStoryFeed,
-    renderSportsStoryA3Canvas
+    renderSportsStoryA3Canvas,
+    sportsStoryDynamicPresentations,
+    sportsStorySelectedDynamicManifest
   };
 }
