@@ -1149,13 +1149,23 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
 }
 
 test("sports-story formats render representative previews and standalone exports", async ({ page }, testInfo) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.addEventListener("message", event => {
+      if (event.data?.type === "slzb-broadcast-manifest") {
+        window.syntheticManifestSize = JSON.stringify(unpackBroadcastManifest(event.data.payload)).length;
+        window.syntheticTransferSize = JSON.stringify(event.data.payload).length;
+      }
+    });
+  });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/tests/e2e/blank.html");
+  await page.setContent('<!doctype html><html lang="de"><head></head><body><main id="main-page"></main></body></html>');
   await page.addScriptTag({ path: path.join(root, "slzb-v3/app.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
+  await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/workspace.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/media/image-crop.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/vendor/jszip.min.js") });
@@ -1166,7 +1176,23 @@ test("sports-story formats render representative previews and standalone exports
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/dynamic-result-presentation.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/broadcast-studio.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const makePortrait = (background, shirt) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 180;
+      canvas.height = 240;
+      const context = canvas.getContext("2d");
+      context.fillStyle = background;
+      context.fillRect(0, 0, 180, 240);
+      context.fillStyle = shirt;
+      context.fillRect(40, 135, 100, 105);
+      context.fillStyle = "#e7b994";
+      context.beginPath();
+      context.arc(90, 75, 38, 0, Math.PI * 2);
+      context.fill();
+      return canvas.toDataURL();
+    };
+    const photos = { p1: makePortrait("#5387b3", "#f0d454"), p2: makePortrait("#40745d", "#8acbea") };
     const participants = (ids, names, roles = []) => ids.map((id, index) => ({
       athlete_profile_id: id,
       participant_role: roles[index] || "athlete",
@@ -1175,29 +1201,27 @@ test("sports-story formats render representative previews and standalone exports
       profile: {
         id,
         name: names[index],
-        bild_url: id === "p1"
-          ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
-          : null
+        bild_url: photos[id] || null
       }
     }));
     const rows = [
       {
         id: "story-r1", competition_id: "story-event", athlete_profile_id: "p1",
-        result_type: "individual", discipline: "100 m", round: "Finale",
+        result_type: "individual", discipline: "1000 m", round: "Finale",
         placement: 1, result_text: "12,34 s", status: "bestaetigt",
         source_data: { _import: { category: "U18", result_status: "OK" } },
         participants: participants(["p1"], ["Alex Strongfield"])
       },
       {
         id: "story-r2", competition_id: "story-event", athlete_profile_id: "p1",
-        result_type: "individual", discipline: "200 m", round: "Finale",
+        result_type: "individual", discipline: "Mehrkampf 500 m/1500 m/1000 m/3000 m", round: "Finale",
         placement: 2, result_text: "25,67 s", status: "bestaetigt",
         source_data: { _import: { category: "U18", result_status: "OK" } },
         participants: participants(["p1"], ["Alex Strongfield"])
       },
       {
         id: "story-r3", competition_id: "story-event", athlete_profile_id: "p2",
-        result_type: "individual", discipline: "400 m", round: "Finale",
+        result_type: "individual", discipline: "500 m", round: "Finale",
         placement: 3, result_text: "58,90 s", status: "bestaetigt",
         source_data: { _import: { category: "U18", result_status: "OK" } },
         participants: participants(["p2"], ["Jordan Strongfield"])
@@ -1248,7 +1272,19 @@ test("sports-story formats render representative previews and standalone exports
     window.zeichneSlzbHeader = () => {};
     window.zeichneSlzbKarte = () => {};
     window.zeichneSlzbFooterNeu = () => {};
-    window.SLZB_DB = { getSportart: () => null };
+    window.SLZB_DB = { getSportart: () => null, erfolge: [] };
+    window.Auth = { rolle: () => "trainer", id: () => "synthetic-trainer", canDo: () => true };
+    window.ladeCompetitionVerwaltung = async () => {};
+    for (const name of [
+      "renderNeueMeldung", "renderErgebnisErfassung", "renderMeineMeldungen",
+      "renderRueckfragen", "renderRedaktion", "renderErfolgDetail", "renderEinwilligungen",
+      "renderDatenschutzImport", "renderAusgaben", "renderHighlightsSeite",
+      "renderNachwuchswahlSeite", "renderCountdownSeite", "renderKalender",
+      "renderVeranstaltungen", "zeigeAthletenProfileVerwaltung", "renderJubilaeumSeite",
+      "renderSchulnachrichtenSeite", "renderArchiv", "renderStammdaten", "renderImport",
+      "renderNutzerverwaltung", "renderMeinProfil", "renderVotingVerwaltung",
+      "renderJahreschronik", "renderDiagnose", "renderPapierkorb"
+    ]) window[name] = () => "";
     window.zeichneSocialFormat = async canvasId => {
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
@@ -1275,9 +1311,25 @@ test("sports-story formats render representative previews and standalone exports
       }))
     });
     window.ladeLogo = async () => null;
-    window.openSportsStoryOutput(competition.id, "single-result");
+    competitionWorkspaceQualityLoad = async () => ({
+      competition,
+      quality: {
+        participants: { total: 3, missing: 0, matched: 3, status: "ready" },
+        starts: { total: 3, withoutTime: 0, status: "ready" },
+        results: { total: rows.length, status: "ready" },
+        achievements: { total: 0, status: "blocked" },
+        outputs: Object.fromEntries(["team", "starts", "schedule", "results", "review"]
+          .map(key => [key, { status: "ready", reason: "Bereit" }])),
+        actions: []
+      }
+    });
+    await competitionWorkspaceDashboardTest(competition.id);
   });
 
+  await expect(page.getByRole("heading", { name: "Veranstaltungsübersicht" })).toBeVisible();
+  await page.getByRole("button", { name: "Ausgaben öffnen" }).click();
+  await expect(page.locator("#broadcast-competition")).toHaveValue("story-event");
+  await page.getByRole("button", { name: "Ausgewählte Event-Ergebnisse", exact: true }).click();
   const type = page.locator("#sports-story-type");
   const format = page.locator("#sports-story-format");
   const result = id => page.locator(`#sports-story-results input[value="${id}"]`);
@@ -1289,21 +1341,56 @@ test("sports-story formats render representative previews and standalone exports
       else await motion.check();
     }
     await page.locator("#sports-story-preview-button").click();
-    await page.waitForTimeout(300);
-    if (await page.locator("#sports-story-create-button").isDisabled()) {
-      throw new Error(await page.locator("#sports-story-error").textContent() || "Sports-Story-Vorschau bleibt deaktiviert.");
-    }
-    await expect(page.locator("#sports-story-create-button")).toBeEnabled();
+    await expect(page.locator("#sports-story-create-button")).toBeEnabled({ timeout: 15000 });
   };
   const screenshotFrame = async (title, filename) => {
     const frame = page.getByTitle(title);
     await expect(frame).toBeVisible();
+    if (title.startsWith("Vorschau der dynamischen") || title.startsWith("Vorschau des dynamischen")) {
+      const child = await frame.elementHandle().then(handle => handle.contentFrame());
+      await expect(child.locator(".athlete-photo.crop-photo")).toHaveCSS("background-image", /data:image/);
+    }
     await frame.screenshot({ path: testInfo.outputPath(filename) });
     return frame;
   };
+  const verifyOffline = async expectedName => {
+    const download = page.waitForEvent("download");
+    await page.locator("#sports-story-create-button").click();
+    const html = await readFile(await (await download).path(), "utf8");
+    expect(html).not.toMatch(/https?:\/\/|localStorage|supabase/i);
+    const offline = await page.context().newPage();
+    await offline.route("**/*", route => route.abort());
+    await offline.emulateMedia({ reducedMotion: "reduce" });
+    await offline.setContent(html);
+    await expect(offline.locator("body")).toContainText(expectedName);
+    await expect(offline.locator(".athlete-photo.crop-photo")).toHaveCSS("background-image", /data:image/);
+    await offline.close();
+  };
 
-  await expect(page.getByRole("heading", { name: "Ausgabe erstellen · Ergebnis" })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem("synthetic-existing-data", "x".repeat(5 * 1024 * 1024 - 1024));
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith("slzb_story_preview_") || key.startsWith("slzb_team_result_preview_")) {
+        throw new Error("Dynamic preview must not write a storage manifest");
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  await expect(page.locator("#sports-story-type")).toHaveValue("selected-event-results");
+  await type.selectOption("single-result");
   await result("story-r1").check();
+  for (const screen of ["screen-16x9", "screen-split", "reel-9x16"]) {
+    await preview(screen, true);
+    if (screen === "screen-16x9") {
+      await screenshotFrame("Vorschau des dynamischen Einzelergebnisses", "single-full.png");
+    }
+    const singleChild = await page.getByTitle("Vorschau des dynamischen Einzelergebnisses")
+      .elementHandle().then(handle => handle.contentFrame());
+    expect(await singleChild.evaluate(() => teamScenes.filter(scene => scene.type === "intro")
+      .map(scene => scene.results[0].id))).toEqual(["story-r1"]);
+    await verifyOffline("Alex Strongfield");
+  }
   await preview("screen-split", true);
   const split = await screenshotFrame("Vorschau des dynamischen Einzelergebnisses", "single-split.png");
   expect((await split.evaluate(frame => frame.contentDocument.body.innerText)).toLocaleLowerCase("de")).toContain("alex strongfield");
@@ -1326,10 +1413,19 @@ test("sports-story formats render representative previews and standalone exports
   for (const id of ["story-r5", "story-r6", "story-r7", "story-r8"]) {
     await result(id).check();
   }
+  for (const screen of ["screen-16x9", "screen-split"]) {
+    await preview(screen, true);
+    if (screen === "screen-16x9") {
+      await screenshotFrame("Vorschau der dynamischen Athleten-Ergebnisse", "athlete-full.png");
+    }
+    await verifyOffline("Alex Strongfield");
+  }
   await preview("reel-9x16", false);
   const reel = await screenshotFrame("Vorschau der dynamischen Athleten-Ergebnisse", "athlete-reel.png");
   const reelText = await reel.evaluate(frame => frame.contentDocument.body.textContent.toLocaleLowerCase("de"));
   expect(reelText).toContain("alex strongfield");
+  await expect(page.getByTitle("Vorschau der dynamischen Athleten-Ergebnisse")
+    .contentFrame().locator("#root header")).toHaveCount(0);
   const reelFrame = await reel.elementHandle().then(handle => handle.contentFrame());
   const reelIds = await reelFrame.evaluate(() =>
     teamScenes.flatMap(scene => scene.results || []).map(result => String(result.id || result.resultId || "")).filter(Boolean)
@@ -1354,6 +1450,132 @@ test("sports-story formats render representative previews and standalone exports
   await preview("print-a3-landscape");
   const print = await screenshotFrame("Vorschau Sports Story A3 quer", "athlete-a3.png");
 
+  await type.selectOption("selected-event-results");
+  for (const id of ["story-r1", "story-r2", "story-r3"]) await result(id).check();
+  for (const screen of ["screen-16x9", "screen-split", "reel-9x16"]) {
+    await preview(screen, true);
+    const eventFrame = await screenshotFrame(
+      "Vorschau der dynamischen ausgewählten Event-Ergebnisse", `three-${screen}.png`
+    );
+    const child = await eventFrame.elementHandle().then(handle => handle.contentFrame());
+    const details = await child.evaluate(() => ({
+      ids: teamScenes.filter(scene => scene.type === "intro")
+        .map(scene => scene.results[0].id),
+      photos: teamScenes.filter(scene => scene.type === "athlete")
+        .map(scene => ({ id: scene.athlete.id, photo: scene.athlete.bild_url }))
+    }));
+    expect(details.ids).toEqual(["story-r1", "story-r2", "story-r3"]);
+    expect(details.photos.map(item => item.id)).toEqual(["p1", "p1", "p2"]);
+    expect(details.photos[0].photo).toBe(details.photos[1].photo);
+    expect(details.photos[0].photo).not.toBe(details.photos[2].photo);
+    expect(details.photos.every(item => item.photo.startsWith("data:image/"))).toBe(true);
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#sports-story-create-button").click();
+    const file = await downloadPromise;
+    const html = await readFile(await file.path(), "utf8");
+    expect(html).not.toMatch(/https?:\/\/|localStorage|supabase/i);
+    const offline = await page.context().newPage();
+    await offline.route("**/*", route => route.abort());
+    await offline.emulateMedia({ reducedMotion: "reduce" });
+    await offline.setContent(html);
+    const sceneData = await offline.locator("#scene-data").textContent();
+    const standaloneData = JSON.parse(sceneData);
+    const scenes = standaloneData.scenes;
+    expect(scenes.length).toBe(9);
+    expect(standaloneData.durations).toEqual(await child.evaluate(() =>
+      teamScenes.map(broadcastTeamSceneDuration)
+    ));
+    expect(scenes.filter(scene => scene.includes("Alex Strongfield")).length).toBeGreaterThan(0);
+    expect(scenes.filter(scene => scene.includes("Jordan Strongfield")).length).toBeGreaterThan(0);
+    if (screen === "screen-16x9") {
+      await expect(offline.locator(".athlete-photo.crop-photo")).toHaveCSS("background-image", /data:image/);
+      await offline.screenshot({ path: testInfo.outputPath("three-offline.png") });
+      await offline.locator("#next").click();
+      await expect(offline.locator(".result-standalone-scene.active")).toContainText("1000 m");
+      await offline.screenshot({ path: testInfo.outputPath("three-offline-result.png") });
+    }
+    await offline.close();
+    if (screen === "screen-16x9") {
+      await child.evaluate(() => renderTeamScene(teamScenes[6]));
+      await expect(child.locator(".athlete-photo.crop-photo")).toHaveCSS("background-image", /data:image/);
+      await eventFrame.screenshot({ path: testInfo.outputPath("three-second-person.png") });
+      await child.evaluate(() => renderTeamScene(teamScenes[1]));
+      await eventFrame.screenshot({ path: testInfo.outputPath("three-result-scene.png") });
+    }
+  }
+  await page.evaluate(() => {
+    const makePhoto = seed => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 650;
+      const context = canvas.getContext("2d");
+      const pixels = context.createImageData(650, 650);
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        pixels.data[index] = seed >>> 24;
+        pixels.data[index + 1] = seed >>> 16 & 255;
+        pixels.data[index + 2] = seed >>> 8 & 255;
+        pixels.data[index + 3] = 255;
+      }
+      context.putImageData(pixels, 0, 0);
+      return canvas.toDataURL("image/png");
+    };
+    const photos = { p1: makePhoto(1), p2: makePhoto(2) };
+    window.originalSyntheticPhotos = [];
+    for (const row of window._competitionsVerwaltung[0].results) {
+      for (const participant of row.participants) {
+        if (!photos[participant.athlete_profile_id]) continue;
+        window.originalSyntheticPhotos.push([participant, participant.profile.bild_url]);
+        participant.profile.bild_url = photos[participant.athlete_profile_id];
+      }
+    }
+  });
+  await preview("screen-16x9", true);
+  const largeFrame = await page.getByTitle("Vorschau der dynamischen ausgewählten Event-Ergebnisse")
+    .elementHandle().then(handle => handle.contentFrame());
+  const [manifestSize, transferSize] = await largeFrame.evaluate(() =>
+    [window.syntheticManifestSize, window.syntheticTransferSize]
+  );
+  expect(manifestSize).toBeGreaterThan(5 * 1024 * 1024);
+  expect(transferSize).toBeLessThan(manifestSize);
+  console.log(`Synthetic three-result manifest: ${manifestSize} characters; packed: ${transferSize}`);
+  const largeDownload = page.waitForEvent("download");
+  await page.locator("#sports-story-create-button").click();
+  const largeHtml = await readFile(await (await largeDownload).path(), "utf8");
+  expect(largeHtml.length).toBeGreaterThan(5 * 1024 * 1024);
+  expect(largeHtml).not.toMatch(/https?:\/\/|localStorage|supabase/i);
+  await page.evaluate(() => {
+    for (const [participant, url] of window.originalSyntheticPhotos) participant.profile.bild_url = url;
+  });
+  for (const id of ["story-r1", "story-r2", "story-r3"]) await result(id).uncheck();
+  await result("story-r4").check();
+  await result("story-r1").check();
+  await preview("screen-16x9", true);
+  const mixedDownload = page.waitForEvent("download");
+  await page.locator("#sports-story-create-button").click();
+  const mixedHtml = await readFile(await (await mixedDownload).path(), "utf8");
+  expect(mixedHtml).toContain("Taylor Relay");
+  expect(mixedHtml).toContain("Alex Strongfield");
+  expect(mixedHtml).toContain('id="wipe"');
+  await type.selectOption("relay-result");
+  await result("story-r4").check();
+  for (const screen of ["screen-16x9", "screen-split", "reel-9x16"]) {
+    await preview(screen, false);
+    const relay = await page.getByTitle("Vorschau der dynamischen Staffelausgabe")
+      .elementHandle().then(handle => handle.contentFrame());
+    expect(await relay.evaluate(() => teamScenes.map(scene => scene.type)))
+      .toEqual(["intro", "athlete", "athlete", "summary"]);
+    if (screen === "screen-16x9") {
+      expect(await relay.evaluate(() => {
+        window._resultWipe.show(1);
+        return document.querySelector("#wipe").classList.contains("go");
+      })).toBe(true);
+    }
+    const downloadRelay = page.waitForEvent("download");
+    await page.locator("#sports-story-create-button").click();
+    const relayHtml = await readFile(await (await downloadRelay).path(), "utf8");
+    expect(relayHtml).toContain("Taylor Relay");
+    expect(relayHtml).not.toMatch(/https?:\/\/|localStorage|supabase/i);
+  }
   await type.selectOption("selected-event-results");
   for (let index = 1; index <= 10; index += 1) {
     await result(`story-r${index}`).check();
@@ -1410,7 +1632,98 @@ test("sports-story formats render representative previews and standalone exports
     canvases.map(canvas => [canvas.width, canvas.height])
   );
   expect(printSizes).toEqual([[1587, 1123], [1587, 1123]]);
+  expect(await page.evaluate(() => localStorage.getItem("synthetic-existing-data").length))
+    .toBe(5 * 1024 * 1024 - 1024);
+
+  await page.route("**/sports-broadcast.html?mode=manifest&transport=message**", route =>
+    route.fulfill({ contentType: "text/html", body: `<!doctype html><script>
+      const manifestId=new URLSearchParams(location.search).get('manifestId');
+      parent.postMessage({type:'slzb-broadcast-accepted',manifestId},location.origin);
+      parent.postMessage({type:'slzb-broadcast-ready',manifestId:'wrong'},location.origin);
+    </script>` })
+  );
+  await format.selectOption("screen-16x9");
+  await page.locator("#sports-story-preview-button").click();
+  await expect(page.getByTitle("Vorschau der dynamischen ausgewählten Event-Ergebnisse")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.locator("#sports-story-create-button")).toBeDisabled();
+  await format.selectOption("screen-split");
+  await expect(page.getByTitle("Vorschau der dynamischen ausgewählten Event-Ergebnisse")).toHaveCount(0);
+  await page.locator("#sports-story-preview-button").click();
+  await expect(page.locator("#sports-story-error")).toContainText(
+    "Die dynamische Vorschau konnte nicht geladen werden", { timeout: 18000 }
+  );
+  await expect(page.locator("#sports-story-create-button")).toBeDisabled();
+  await page.locator("[data-story-close]").click();
+  await page.unroute("**/sports-broadcast.html?mode=manifest&transport=message**");
+  await page.evaluate(() => window.openSportsStoryOutput("story-event", "single-result"));
+  await result("story-r1").check();
+  await preview("screen-16x9", true);
   expect(errors).toEqual([]);
+});
+
+test("broadcast manifest handshake rejects wrong source, origin, id and malformed payload", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.evaluate(() => {
+    window.received = [];
+    window.addEventListener("message", event => window.received.push(event.data));
+    const frame = document.createElement("iframe");
+    frame.id = "receiver";
+    frame.src = "/slzb-v3/sports-broadcast.html?mode=manifest&transport=message&manifestId=expected";
+    document.body.append(frame);
+  });
+  await expect.poll(() => page.evaluate(() => window.received.some(message =>
+    message?.type === "slzb-broadcast-ready" && message.manifestId === "expected"
+  ))).toBe(true);
+  const frame = await page.locator("#receiver").elementHandle().then(handle => handle.contentFrame());
+  await page.evaluate(() => {
+    const target = document.querySelector("#receiver").contentWindow;
+    target.postMessage({ type: "slzb-broadcast-manifest", manifestId: "wrong", payload: {} }, location.origin);
+    target.postMessage({ type: "wrong-type", manifestId: "expected", payload: {} }, location.origin);
+    const sibling = document.createElement("iframe");
+    sibling.srcdoc = `<script>parent.document.querySelector('#receiver').contentWindow.postMessage(
+      {type:'slzb-broadcast-manifest',manifestId:'expected',payload:{}},location.origin
+    )<\/script>`;
+    document.body.append(sibling);
+  });
+  await frame.evaluate(() => window.dispatchEvent(new MessageEvent("message", {
+    origin: "https://untrusted.invalid",
+    source: window.parent,
+    data: { type: "slzb-broadcast-manifest", manifestId: "expected", payload: {} }
+  })));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.received.map(message => message?.type)))
+    .toEqual(["slzb-broadcast-ready"]);
+  await page.evaluate(() => document.querySelector("#receiver").contentWindow.postMessage({
+    type: "slzb-broadcast-manifest", manifestId: "expected",
+    payload: { manifest: { $slzbImageRef: 4 }, images: [] }
+  }, location.origin));
+  await expect.poll(() => page.evaluate(() => window.received.at(-1)?.type))
+    .toBe("slzb-broadcast-rejected");
+  await page.evaluate(() => document.querySelector("#receiver").contentWindow.postMessage({
+    type: "slzb-broadcast-manifest", manifestId: "expected", payload: {}
+  }, location.origin));
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.received.map(message => message?.type)))
+    .toEqual(["slzb-broadcast-ready", "slzb-broadcast-rejected"]);
+});
+
+test("legacy storage manifests remain readable and remove only their own key", async ({ page }) => {
+  await page.goto("/tests/e2e/blank.html");
+  await page.evaluate(() => {
+    localStorage.setItem("other-application-data", "unchanged");
+    localStorage.setItem("legacy-synthetic-manifest", JSON.stringify({
+      mode: "program",
+      competition: { name: "Synthetic event", location: "Berlin" },
+      entries: [{ discipline: "500 m", athlete_name: "Synthetic athlete" }]
+    }));
+  });
+  await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=legacy-synthetic-manifest");
+  await expect(page.locator("#root")).toContainText("500 m");
+  expect(await page.evaluate(() => [
+    localStorage.getItem("legacy-synthetic-manifest"),
+    localStorage.getItem("other-application-data")
+  ])).toEqual([null, "unchanged"]);
 });
 
 test("Broadcast Studio separates result and editorial sources and blocks unapproved or conflicting reports", async ({ page }) => {

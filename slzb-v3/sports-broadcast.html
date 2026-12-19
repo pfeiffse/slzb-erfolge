@@ -603,7 +603,7 @@ body[data-broadcast-format="story"] .program-progress{
     width:calc(100vw - 24px);
   }
 }
-</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b2c"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261219-output-006b6a"></script><script>
+</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b2c"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261219-output-006b6c"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
 function resolveSportName(value){const raw=String(value??'').trim(),key=raw.toUpperCase();return sports[raw]||sports[key]||SPORT_NAMES[key]||'SPORT';}
@@ -1962,8 +1962,8 @@ function broadcastResultStandaloneHtml(){
   if(document.body.dataset.broadcastMode!=='result'||teamScenes.length<3){
     throw new Error('Standalone-Export für die dynamische Einzelergebnis-Präsentation nicht verfügbar.');
   }
-  const presentation=teamScenes[0]?.athlete?.presentation;
-  if(!presentation?.resultId){
+  const presentation=teamScenes[0]?.athlete?.presentation||teamScenes[0]?.presentation;
+  if(!presentation?.resultId&&!presentation?.result?.id){
     throw new Error('Die Ergebnisdaten für den Standalone-Export fehlen.');
   }
   const activeIndex=teamSceneIndex;
@@ -1986,7 +1986,7 @@ function broadcastResultStandaloneHtml(){
   const data=JSON.stringify({
     scenes,
     durations:teamScenes.map(broadcastTeamSceneDuration),
-    athleteOutput:teamScenes[0].athlete.renderer_output,
+    athleteOutput:teamScenes[0].athlete?.renderer_output||null,
     motionEnabled:presentation.motionEnabled!==false
   }).replace(/</g,'\\u003c');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8">
@@ -2627,44 +2627,47 @@ async function loadTargetTeamMode(){
 }
 
 
-function loadBroadcastManifestMode(){
-  const manifestId=
-    broadcastParam('manifestId');
+function loadBroadcastManifestMode(manifest){
+  if(manifest===undefined){
+    const manifestId=
+      broadcastParam('manifestId');
 
-  if(!manifestId){
-    throw Error(
-      'Broadcast-Manifest fehlt.'
-    );
-  }
+    if(!manifestId){
+      throw Error(
+        'Broadcast-Manifest fehlt.'
+      );
+    }
 
-  const raw=
-    localStorage.getItem(
+    const raw=
+      localStorage.getItem(
+        manifestId
+      );
+
+    if(!raw){
+      throw Error(
+        'Broadcast-Manifest nicht gefunden.'
+      );
+    }
+
+    try{
+      manifest=JSON.parse(raw);
+    }catch(error){
+      throw Error(
+        'Broadcast-Manifest ist ungültig.'
+      );
+    }
+
+    /*
+     * Manifest nur einmal verwenden und danach
+     * aus dem Browser-Speicher entfernen.
+     */
+    localStorage.removeItem(
       manifestId
     );
-
-  if(!raw){
-    throw Error(
-      'Broadcast-Manifest nicht gefunden.'
-    );
   }
-
-  let manifest;
-
-  try{
-    manifest=JSON.parse(raw);
-  }catch(error){
-    throw Error(
-      'Broadcast-Manifest ist ungültig.'
-    );
+  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)){
+    throw Error('Broadcast-Manifest ist ungültig.');
   }
-
-  /*
-   * Manifest nur einmal verwenden und danach
-   * aus dem Browser-Speicher entfernen.
-   */
-  localStorage.removeItem(
-    manifestId
-  );
 
   const competition=
     manifest.competition||{};
@@ -5227,6 +5230,52 @@ async function broadcastVideoExportStarten(){
 window.broadcastResultStandaloneHtml=broadcastResultStandaloneHtml;
 window.broadcastDynamicStandaloneHtml=broadcastDynamicStandaloneHtml;
 
+function unpackBroadcastManifest(payload){
+  if(!payload||!Array.isArray(payload.images)||!payload.manifest||
+    payload.images.some(image=>typeof image!=='string'||
+      !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(image))){
+    throw Error('Broadcast-Manifest ist ungültig.');
+  }
+  const unpack=value=>{
+    if(Array.isArray(value))return value.map(unpack);
+    if(value&&typeof value==='object'){
+      if(Object.hasOwn(value,'$slzbImageRef')){
+        const index=value.$slzbImageRef;
+        if(Object.keys(value).length!==1||!Number.isInteger(index)||index<0||index>=payload.images.length){
+          throw Error('Broadcast-Manifest ist ungültig.');
+        }
+        return payload.images[index];
+      }
+      return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,unpack(item)]));
+    }
+    return value;
+  };
+  return unpack(payload.manifest);
+}
+
+function receiveBroadcastManifest(){
+  const manifestId=broadcastParam('manifestId');
+  const origin=window.location.origin;
+  if(!manifestId||origin==='null'||window.parent===window){
+    throw Error('Die Broadcast-Vorschau konnte nicht verbunden werden.');
+  }
+  const receive=event=>{
+    if(event.origin!==origin||event.source!==window.parent||
+      event.data?.type!=='slzb-broadcast-manifest'||
+      event.data.manifestId!==manifestId)return;
+    window.removeEventListener('message',receive);
+    try{
+      loadBroadcastManifestMode(unpackBroadcastManifest(event.data.payload));
+      window.parent.postMessage({type:'slzb-broadcast-accepted',manifestId},origin);
+    }catch(error){
+      broadcastTargetError('Die dynamische Vorschau konnte nicht geladen werden.');
+      window.parent.postMessage({type:'slzb-broadcast-rejected',manifestId},origin);
+    }
+  };
+  window.addEventListener('message',receive);
+  window.parent.postMessage({type:'slzb-broadcast-ready',manifestId},origin);
+}
+
 async function broadcastBootstrap(){
 
   const initialFormat=
@@ -5247,7 +5296,11 @@ async function broadcastBootstrap(){
 
   if(mode==='manifest'){
     try{
-      loadBroadcastManifestMode();
+      if(broadcastParam('transport')==='message'){
+        receiveBroadcastManifest();
+      }else{
+        loadBroadcastManifestMode();
+      }
     }catch(error){
       console.error(
         '[Broadcast Manifest]',
