@@ -2681,6 +2681,7 @@ function loadBroadcastManifestMode(manifest){
     const imageIsEmbedded=url=>!url||
       /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(url);
     const scenes=[];
+    const introducedProfileIds=new Set();
     for(const block of blocks){
       if(block.type==='individual'){
         const presentation=block.presentation;
@@ -2695,9 +2696,12 @@ function loadBroadcastManifestMode(manifest){
           renderer_output:presentation.athleteOutput,
           presentation
         };
+        const profileId=String(presentation.profileId);
+        if(!introducedProfileIds.has(profileId)){
+          scenes.push({type:'athlete',athlete,presentation,dynamicAthlete:true});
+          introducedProfileIds.add(profileId);
+        }
         scenes.push(
-          {type:'athlete',athlete,presentation,dynamicAthlete:true},
-          {type:'intro',competition:presentation.competition,athletes:[presentation.athlete],results:[presentation.result],presentation},
           {type:'summary',competition:presentation.competition,athletes:[presentation.athlete],results:[presentation.result],presentation}
         );
       }else if(block.type==='team'){

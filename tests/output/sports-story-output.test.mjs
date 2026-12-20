@@ -18,7 +18,8 @@ const {
   paginateStoryResults,
   sportsStoryOriginalEntity,
   sportsStoryApprovedMediaViewModel,
-  sportsStoryDynamicPresentations
+  sportsStoryDynamicPresentations,
+  sportsStorySelectedDynamicManifest
 } = require('../../slzb-v3/features/output/sports-story-output.js');
 
 const competition = {
@@ -559,6 +560,88 @@ test('dynamic presentations use each result profile’s approved photo and prese
       { x: 0.8, y: 0.6, zoom: 1.7 }
     ]);
     assert.ok(calls.every(call => call.motionEnabled === false));
+  } finally {
+    if (original === undefined) delete globalThis.broadcastErgebnisPresentationBauen;
+    else globalThis.broadcastErgebnisPresentationBauen = original;
+  }
+});
+
+test('selected event manifests preserve interleaved results and stable profile IDs', async () => {
+  const original = globalThis.broadcastErgebnisPresentationBauen;
+  const calls = [];
+  globalThis.broadcastErgebnisPresentationBauen = async (selection, photo, crop) => {
+    calls.push({
+      resultId: selection.result.id,
+      profileId: photo?.profileId || null,
+      photo: photo?.url || null,
+      crop
+    });
+    return {
+      athleteOutput: {
+        width: 1920,
+        height: 1080,
+        dataUrl: 'data:image/png;base64,UE5H'
+      },
+      athlete: { bild_url: photo?.url || '', image_crop: crop }
+    };
+  };
+  const rows = [
+    result('selected-one', { profileId: 'p1', name: 'Helena Unterdörfel' }),
+    result('selected-two', {
+      profileId: 'p2',
+      name: 'Alexandra Sauer',
+      discipline: '500 m'
+    }),
+    result('selected-three', {
+      profileId: 'p1',
+      name: 'Helena Unterdörfel',
+      discipline: 'Mehrkampf 500m/1500m/1000m/3000m'
+    })
+  ];
+  const event = {
+    ...competition,
+    results: rows,
+    participants: [
+      { id: 'p1', name: 'Helena Unterdörfel', sportart: 'Eisschnelllauf' },
+      { id: 'p2', name: 'Alexandra Sauer', sportart: 'Eisschnelllauf' }
+    ]
+  };
+  const media = {
+    p1: 'data:image/png;base64,UE5HMQ==',
+    p2: 'data:image/png;base64,UE5HMg=='
+  };
+  try {
+    const story = createSportsStoryViewModel(
+      definition('selected-event-results', rows.map(row => row.id), {
+        format: 'screen-16x9'
+      }),
+      rows,
+      event,
+      { approvedProfileMediaById: media }
+    );
+    story.results.forEach((item, index) => {
+      item.crop = { x: 0.2 + index * 0.2, y: 0.3, zoom: 1 + index * 0.1 };
+    });
+    const manifest = await sportsStorySelectedDynamicManifest(story, event);
+
+    assert.deepEqual(manifest.blocks.map(block => block.presentation.resultId), [
+      'selected-one',
+      'selected-two',
+      'selected-three'
+    ]);
+    assert.deepEqual(manifest.blocks.map(block => block.presentation.profileId), [
+      'p1',
+      'p2',
+      'p1'
+    ]);
+    assert.deepEqual(calls.map(call => [call.resultId, call.profileId, call.photo]), [
+      ['selected-one', 'p1', media.p1],
+      ['selected-two', 'p2', media.p2],
+      ['selected-three', 'p1', media.p1]
+    ]);
+    assert.deepEqual(calls.map(call => call.crop), story.results.map(item => item.crop));
+    assert.equal(manifest.blocks[2].presentation.result.discipline,
+      'Mehrkampf 500m/1500m/1000m/3000m');
   } finally {
     if (original === undefined) delete globalThis.broadcastErgebnisPresentationBauen;
     else globalThis.broadcastErgebnisPresentationBauen = original;
