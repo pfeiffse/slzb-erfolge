@@ -2929,7 +2929,7 @@ async function broadcastErgebnisFreigegebeneFotosLaden(selection, channel) {
       });
     }
   }
-  return candidates.filter(photo => photo.source === 'profile');
+  return candidates;
 }
 
 

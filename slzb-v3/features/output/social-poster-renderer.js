@@ -173,7 +173,7 @@ async function zeichneSocialBeitragLandscape(ctx, e, bild, meta, W, H) {
   zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum, 'rot', true);
-  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
+  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, fitResults: true, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
     ergebnis: e.ergebnisWert ? `${e.ergebnisWert}${e.ergebnisEinheit?' '+e.ergebnisEinheit:''}` : (e.ergebnisText||null),
     ort: e.ort||null });
   // "Folge uns auf Instagram"-Hinweis
@@ -253,7 +253,7 @@ async function zeichneSocialBeitragPortrait(ctx, e, bild, meta, W, H) {
   zeichneSlzbHintergrundMitFallback(ctx, W, H, bild, 'rot', sportart, meta?.crop);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum, 'rot', true);
-  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
+  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, fitResults: true, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: nachname?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
     ergebnis: e.ergebnisWert ? `${e.ergebnisWert}${e.ergebnisEinheit?' '+e.ergebnisEinheit:''}` : (e.ergebnisText||null),
     ort: e.ort||null });
   // "Folge uns auf Instagram"-Hinweis
@@ -281,7 +281,7 @@ async function zeichneSocialBeitragKeinBild(ctx, e, W, H) {
   zeichneSlzbHintergrund(ctx, W, H, null);
   zeichneSlzbDeko(ctx, W, H);
   zeichneSlzbHeader(ctx, W, H, sportart, datum, 'rot', true);
-  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, vorname: vorname||null, nachname: nachname||null, fitNames: true, titel: (vorname||nachname)?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
+  zeichneSlzbKarte(ctx, W, H, { subtitle: socialPosterSportartLabel(e), fitSubtitle: true, fitResults: true, vorname: vorname||null, nachname:nachname||null, fitNames: true, titel: (vorname||nachname)?null:titel, platz, medaille, zusatz:null, wettbewerb:e.wettbewerbText,
     ergebnis: e.ergebnisWert ? `${e.ergebnisWert}${e.ergebnisEinheit?' '+e.ergebnisEinheit:''}` : (e.ergebnisText||null),
     ort: e.ort||null });
   // "Folge uns auf Instagram"-Hinweis

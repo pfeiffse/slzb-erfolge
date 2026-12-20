@@ -1,9 +1,197 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+test("recovered A3 and Social renderers wrap multi-results and preserve single-result pixels", async ({ page }, testInfo) => {
+  const baseCommit = "ab1e779a28d2717832a6dc72c1f52cdc6c47973e";
+  const baseSources = [
+    "slzb-v3/poster.js",
+    "slzb-v3/features/output/a3-print-renderer.js",
+    "slzb-v3/features/output/a3-layout-renderers.js",
+    "slzb-v3/features/output/social-poster-renderer.js"
+  ].map(file => execFileSync("git", ["show", `${baseCommit}:${file}`], {
+    cwd: root,
+    encoding: "utf8"
+  }));
+  const initialize = async (targetPage, sources) => {
+    await targetPage.goto("/tests/e2e/blank.html");
+    for (const source of sources) {
+      if (typeof source === "string" && source.includes("function ")) {
+        await targetPage.addScriptTag({ content: source });
+      } else {
+        await targetPage.addScriptTag({ path: path.join(root, source) });
+      }
+    }
+    await targetPage.evaluate(() => {
+      window.SLZB_DB = { getSportart: () => null };
+      window.ladeMontserrat = async () => {};
+      window.ladeLogo = async () => null;
+      window.zeigeDatenschutzAusgabeSperre = async () => true;
+    });
+  };
+  const renderSingle = async targetPage => targetPage.evaluate(async () => {
+    const photoCanvas = document.createElement("canvas");
+    photoCanvas.width = 320;
+    photoCanvas.height = 240;
+    const photoContext = photoCanvas.getContext("2d");
+    photoContext.fillStyle = "#003366";
+    photoContext.fillRect(0, 0, 160, 240);
+    photoContext.fillStyle = "#e2001a";
+    photoContext.fillRect(160, 0, 160, 240);
+    const entity = {
+      bilder: [{ signedUrl: photoCanvas.toDataURL("image/png") }],
+      sportartText: "Eisschnelllauf",
+      disziplin: "500 m",
+      platzierung: 1,
+      medaille: "Gold",
+      titel: "Alexandra Sauer",
+      beteiligte: [{ anzeigename: "Alexandra Sauer" }],
+      ergebnisWert: "39,15",
+      ergebnisEinheit: "s",
+      ergebnisText: "39,15 s",
+      wettbewerbText: "Berliner Meisterschaft",
+      datum: "2026-12-10"
+    };
+    const a3 = document.createElement("canvas");
+    a3.id = "single-a3";
+    document.body.replaceChildren(a3);
+    await zeichneA3Vollbild(a3.id, entity);
+    const a3Hash = await crypto.subtle.digest(
+      "SHA-256",
+      a3.getContext("2d").getImageData(0, 0, a3.width, a3.height).data
+    );
+    const a3Pixels = [...new Uint8Array(a3Hash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    const social = document.createElement("canvas");
+    social.id = "single-social";
+    document.body.appendChild(social);
+    await zeichneSocialFormat(social.id, entity, "beitrag");
+    const socialHash = await crypto.subtle.digest(
+      "SHA-256",
+      social.getContext("2d").getImageData(0, 0, social.width, social.height).data
+    );
+    const socialPixels = [...new Uint8Array(socialHash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    return { a3Pixels, socialPixels };
+  });
+
+  const baselinePage = await page.context().newPage();
+  await initialize(baselinePage, baseSources);
+  const baselineHashes = await renderSingle(baselinePage);
+  await baselinePage.locator("#single-a3").screenshot({
+    path: testInfo.outputPath("a3-single-baseline.png")
+  });
+  await baselinePage.locator("#single-social").screenshot({
+    path: testInfo.outputPath("social-single-baseline.png")
+  });
+  await initialize(page, [
+    "slzb-v3/poster.js",
+    "slzb-v3/features/output/a3-print-renderer.js",
+    "slzb-v3/features/output/a3-layout-renderers.js",
+    "slzb-v3/features/output/social-poster-renderer.js"
+  ]);
+  const targetHashes = await renderSingle(page);
+  expect(targetHashes).toEqual(baselineHashes);
+  await page.locator("#single-a3").screenshot({
+    path: testInfo.outputPath("a3-single-target.png")
+  });
+  await page.locator("#single-social").screenshot({
+    path: testInfo.outputPath("social-single-target.png")
+  });
+  await baselinePage.close();
+
+  for (const withPhoto of [false, true]) {
+    for (const resultCount of [2, 3, 4]) {
+      const output = await page.evaluate(async ({ withPhoto, resultCount }) => {
+      const photoCanvas = document.createElement("canvas");
+      photoCanvas.width = 320;
+      photoCanvas.height = 240;
+      const photoContext = photoCanvas.getContext("2d");
+      photoContext.fillStyle = "#003366";
+      photoContext.fillRect(0, 0, 160, 240);
+      photoContext.fillStyle = "#e2001a";
+      photoContext.fillRect(160, 0, 160, 240);
+      const photo = photoCanvas.toDataURL("image/png");
+      const entity = {
+        bilder: withPhoto ? [{ signedUrl: photo }] : [],
+        sportartText: "Eisschnelllauf",
+        disziplin: "Individueller Mehrkampf mit sehr langer Disziplinbezeichnung",
+        titel: "Alexandra Sauer",
+        beteiligte: [{ anzeigename: "Alexandra Sauer" }],
+        ergebnisText: [
+          "Platz 1: 500 m Eisschnelllauf · 39,15 s",
+          "Platz 2: 1000 m Eisschnelllauf · 1:18,42 min",
+          "Platz 3: Individueller Mehrkampf · 184,275 Punkte",
+          "Platz 4: Langstrecken-Gesamtwertung der Berlin-Brandenburgischen Meisterschaften über alle Qualifikationsrunden · 12:04,88 min"
+        ].slice(0, resultCount).join(" | "),
+        wettbewerbText: "Berliner Meisterschaft"
+        };
+      const results = [];
+      window.__recoveryScreenshots = {};
+      for (const [id, draw] of [
+        ["multi-a3", () => zeichneA3Vollbild("multi-a3", entity)],
+        ["multi-social", () => zeichneSocialFormat("multi-social", entity, "beitrag")]
+      ]) {
+        const canvas = document.createElement("canvas");
+        canvas.id = id;
+        document.body.replaceChildren(canvas);
+        const drawnText = [];
+        const context = canvas.getContext("2d");
+        const fillText = context.fillText.bind(context);
+        context.fillText = (text, ...args) => {
+          drawnText.push({ text: String(text), font: context.font });
+          return fillText(text, ...args);
+        };
+        await draw();
+        results.push({
+          id,
+          width: canvas.width,
+          height: canvas.height,
+          text: drawnText.map(item => item.text).join(" "),
+          resultFonts: drawnText
+            .filter(item => /Platz [1-4]|Eisschnelllauf|Mehrkampf|Gesamtwertung/.test(item.text))
+            .map(item => item.font)
+        });
+        window.__recoveryScreenshots[id] = canvas.toDataURL("image/png");
+      }
+      return results;
+      }, { withPhoto, resultCount });
+      const a3 = output.find(item => item.id === "multi-a3");
+      const social = output.find(item => item.id === "multi-social");
+      expect([a3.width, a3.height]).toEqual([1587, 1123]);
+      expect([social.width, social.height]).toEqual([1080, 1350]);
+      for (const result of [a3, social]) {
+        const drawnText = result.text.toLocaleLowerCase("de");
+        for (const required of ["platz 1", `platz ${resultCount}`, "mehrkampf"]) {
+          expect(drawnText).toContain(required);
+        }
+        if (resultCount === 4) expect(drawnText).toContain("gesamtwertung");
+      expect(result.resultFonts.length).toBeGreaterThan(0);
+      const fontSizes = result.resultFonts
+        .map(font => Number(font.match(/(\d+)px/)?.[1] || 0))
+        .filter(Boolean);
+      expect(Math.min(...fontSizes)).toBeGreaterThanOrEqual(result.id === "multi-a3" ? 20 : 18);
+      }
+      if (resultCount === 4) {
+        for (const { id } of output) {
+          const screenshotId = `${id}-screenshot`;
+          await page.evaluate(async ({ canvasId, screenshotId }) => {
+            const image = document.createElement("img");
+            image.id = screenshotId;
+            image.src = window.__recoveryScreenshots[canvasId];
+            await image.decode();
+            document.body.appendChild(image);
+          }, { canvasId: id, screenshotId });
+          await page.locator(`#${screenshotId}`).screenshot({
+            path: testInfo.outputPath(`${id}-${withPhoto ? "photo" : "no-photo"}.png`)
+          });
+        }
+      }
+    }
+  }
+});
 
 test("social, reel and A3 output layouts render without clipping", async ({ page }, testInfo) => {
   test.setTimeout(150_000);

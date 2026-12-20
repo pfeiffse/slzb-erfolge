@@ -584,7 +584,7 @@ test('media selection prefers exact result images, uses profiles only for one id
   );
 });
 
-test('result-linked media requires explicit channel photo permission and an exact stable result reference', async () => {
+test('result-linked media requires an unblocked channel and an exact stable result reference', async () => {
   const row = result('event-photo-result', 1, 'Event Photo Athlete');
   row.media = [{
     id: 'media-1',
@@ -604,14 +604,15 @@ test('result-linked media requires explicit channel photo permission and an exac
     privacy: globalThis.pruefeDatenschutzKanal,
     backend: globalThis.Backend
   };
-  let photoConsent = true;
+  let photoBlocked = true;
+  let hasPrivacyEntry = true;
   globalThis.pruefeDatenschutzKanal = async names => ({
     allowed: true,
     decisions: names.map(name => ({
       name,
       nameBlocked: false,
-      photoBlocked: false,
-      entry: { foto_social: photoConsent }
+      photoBlocked,
+      entry: hasPrivacyEntry ? { foto_social: photoBlocked } : null
     }))
   });
   globalThis.Backend = {
@@ -635,7 +636,7 @@ test('result-linked media requires explicit channel photo permission and an exac
       ),
       {}
     );
-    photoConsent = false;
+    photoBlocked = false;
     const approved = await podiumApprovedEventMediaByResultId(
       vm,
       definition('feed-4x5', [row, results[1], results[2]]),
@@ -646,6 +647,16 @@ test('result-linked media requires explicit channel photo permission and an exac
     assert.equal(approved[row.id].mediaId, 'media-1');
     assert.deepEqual(approved[row.id].cropSettings, row.media[0].crop_settings);
     assert.equal(approved[row.id].url, 'https://media.example/achievement-media/event/result-1.jpg');
+
+    hasPrivacyEntry = false;
+    const allowedWithoutRestrictionEntry = await podiumApprovedEventMediaByResultId(
+      vm,
+      definition('feed-4x5', [row, results[1], results[2]]),
+      'social',
+      { ...competition, results: [row, results[1], results[2]] }
+    );
+    assert.equal(allowedWithoutRestrictionEntry[row.id].mediaId, 'media-1');
+    hasPrivacyEntry = true;
 
     const teamRow = result('team-photo-result', 1, 'Relay Member A', {
       names: ['Relay Member A', 'Relay Member B']

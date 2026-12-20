@@ -170,6 +170,9 @@ async function zeichneA3Vollbild(canvasId, e) {
     ? resultText.split(/\s+\|\s+|\n/).filter(Boolean)
       .flatMap(line => slzbWrapPosterText(ctx, line, TW))
     : [];
+  const resultEntries = resultText
+    ? resultText.split(/\s+\|\s+|\n/).filter(Boolean)
+    : [];
   const competitionLines = e.wettbewerbText
     ? slzbWrapPosterText(ctx, String(e.wettbewerbText).toUpperCase(), TW)
     : [];
@@ -182,6 +185,37 @@ async function zeichneA3Vollbild(canvasId, e) {
   if (resultLines.length) cardH += resultLines.length * 28 + 8;
   if (_datumV) cardH += 22;
   cardH += CARD_PAD;
+  let resultFontSize = 22;
+  let resultLineHeight = 28;
+  let renderedResultLines = resultLines;
+  if (resultEntries.length > 1) {
+    const cardHeightWithoutResults = cardH - resultLines.length * 28 - 8;
+    const maxCardHeight = H - 80 - FOOTER_H_V - 20;
+    ctx.font = '600 20px Montserrat, Arial, sans-serif';
+    renderedResultLines = resultEntries.flatMap(line =>
+      slzbWrapPosterText(ctx, line, TW)
+    );
+    resultFontSize = 20;
+    resultLineHeight = 26;
+    cardH = cardHeightWithoutResults + renderedResultLines.length * resultLineHeight + 8;
+    for (let fontSize = 28; fontSize >= 20; fontSize -= 1) {
+      ctx.font = `600 ${fontSize}px Montserrat, Arial, sans-serif`;
+      const wrappedLines = resultEntries.flatMap(line =>
+        slzbWrapPosterText(ctx, line, TW)
+      );
+      const lineHeight = Math.round(fontSize * 1.3);
+      if (
+        cardHeightWithoutResults + wrappedLines.length * lineHeight + 8 <=
+        maxCardHeight
+      ) {
+        resultFontSize = fontSize;
+        resultLineHeight = lineHeight;
+        renderedResultLines = wrappedLines;
+        cardH = cardHeightWithoutResults + wrappedLines.length * lineHeight + 8;
+        break;
+      }
+    }
+  }
   cardH = Math.min(cardH, H - 80 - FOOTER_H_V - 20);
 
   const CARD_Y = H - FOOTER_H_V - cardH - 10;
@@ -246,9 +280,13 @@ async function zeichneA3Vollbild(canvasId, e) {
   }
 
   if (resultLines.length) {
-    ctx.fillStyle='#243d56'; ctx.font='600 22px Montserrat, Arial, sans-serif';
+    ctx.fillStyle='#243d56';
+    ctx.font=`600 ${resultFontSize}px Montserrat, Arial, sans-serif`;
     ctx.textAlign='left'; ctx.textBaseline='top';
-    resultLines.forEach(line => { ctx.fillText(line, TX, y); y+=28; });
+    renderedResultLines.forEach(line => {
+      ctx.fillText(line, TX, y);
+      y += resultLineHeight;
+    });
   }
 
   // Datum

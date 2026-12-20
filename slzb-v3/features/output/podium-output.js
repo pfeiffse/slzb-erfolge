@@ -1462,8 +1462,7 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
 
 async function podiumApprovedEventMediaByResultId(vm, definition, channel, competition) {
   if (definition.media.mode === 'none' || definition.media.mode === 'profile') return {};
-  const consentField = podiumPhotoConsentField(channel);
-  if (!consentField) return {};
+  if (!podiumPhotoConsentField(channel)) return {};
 
   const peopleByResultId = new Map(
     vm.results.map(result => [String(result.id), result.participants])
@@ -1505,8 +1504,6 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
   const allowedNames = new Set(
     (photoCheck.decisions || [])
       .filter(decision =>
-        decision.entry &&
-        decision.entry[consentField] === false &&
         !decision.nameBlocked &&
         !decision.photoBlocked
       )

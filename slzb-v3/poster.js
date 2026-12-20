@@ -269,6 +269,21 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
   const cardX = Math.round(W*0.026);
   const cardW = W - 2*cardX;
   const nameWidth = cardW - cardPad*2 - 20;
+  const resultEntries = opts.ergebnis
+    ? (String(opts.ergebnis).includes(' | ')
+      ? String(opts.ergebnis).split(' | ').filter(line => line.trim())
+      : String(opts.ergebnis).split('\n').filter(line => line.trim()))
+    : [];
+  const fitMultipleResults = Boolean(opts.fitResults && resultEntries.length > 1);
+  const resultWidth = cardW - cardPad*2;
+  let estimatedResultLineCount = resultEntries.length;
+  if (fitMultipleResults) {
+    ctx.font = '600 26px Montserrat, Arial, sans-serif';
+    estimatedResultLineCount = resultEntries.reduce(
+      (count, line) => count + slzbWrapPosterText(ctx, line, resultWidth).length,
+      0
+    );
+  }
   const subtitleFont = `800 ${Math.round(H*0.017)}px Montserrat, Arial, sans-serif`;
   ctx.font = subtitleFont;
   ctx.letterSpacing = opts.fitSubtitle ? '6px' : '0px';
@@ -360,8 +375,12 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       ? String(opts.ergebnis).split(' | ').filter(z=>z.trim())
       : String(opts.ergebnis).split('\n').filter(z=>z.trim());
     const _ergAnz = Math.max(1, _ergZeilen.length);
-    const _ergSzEst = Math.max(Math.round(H*0.012), Math.min(Math.round(H*0.015), Math.floor((H*0.35) / (_ergAnz * 1.4))));
-    _contentH += _ergAnz * Math.round(_ergSzEst * 1.45) + Math.round(H*0.01);
+    if (fitMultipleResults) {
+      _contentH += estimatedResultLineCount * Math.round(26 * 1.35) + Math.round(H*0.01);
+    } else {
+      const _ergSzEst = Math.max(Math.round(H*0.012), Math.min(Math.round(H*0.015), Math.floor((H*0.35) / (_ergAnz * 1.4))));
+      _contentH += _ergAnz * Math.round(_ergSzEst * 1.45) + Math.round(H*0.01);
+    }
   }
   if (opts.ort) _contentH += Math.round(H*0.020);
   _contentH += Math.round(H*(opts.fitNames ? 0.02 : 0.03)); // unterer Innenabstand
@@ -590,7 +609,39 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       ctx.textAlign='left';
       const listX = cardX + cardPad;
       const verfH = cardTop_dyn + cardH - y - Math.round(H*0.03);
-      y = zeichneErgebnisListe(ctx, String(opts.ergebnis), listX, y, maxErgW, verfH, ergSz);
+      if (fitMultipleResults) {
+        let resultFontSize = 26;
+        let resultLines;
+        let resultLineHeight = Math.round(resultFontSize * 1.35);
+        ctx.font = '600 18px Montserrat, Arial, sans-serif';
+        resultLines = resultEntries.flatMap(line =>
+          slzbWrapPosterText(ctx, line, maxErgW)
+        );
+        resultFontSize = 18;
+        resultLineHeight = Math.round(resultFontSize * 1.35);
+        for (let size = 28; size >= 18; size -= 1) {
+          ctx.font = `600 ${size}px Montserrat, Arial, sans-serif`;
+          const wrappedLines = resultEntries.flatMap(line =>
+            slzbWrapPosterText(ctx, line, maxErgW)
+          );
+          const lineHeight = Math.round(size * 1.35);
+          if (wrappedLines.length * lineHeight <= verfH) {
+            resultFontSize = size;
+            resultLines = wrappedLines;
+            resultLineHeight = lineHeight;
+            break;
+          }
+        }
+        ctx.fillStyle = '#1B1C1F';
+        ctx.font = `600 ${resultFontSize}px Montserrat, Arial, sans-serif`;
+        ctx.textBaseline = 'top';
+        for (const line of resultLines) {
+          ctx.fillText(line, listX, y);
+          y += resultLineHeight;
+        }
+      } else {
+        y = zeichneErgebnisListe(ctx, String(opts.ergebnis), listX, y, maxErgW, verfH, ergSz);
+      }
     } else {
       // Einzelne Ergebnis-Zeile
       ctx.fillStyle='#1B1C1F'; ctx.font=`700 ${ergSz}px Montserrat, Arial, sans-serif`;
