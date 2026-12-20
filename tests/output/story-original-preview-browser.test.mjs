@@ -151,8 +151,12 @@ test('event output dialog renders and exports the original A3 and social canvase
             ? '1000 m · Mehrkampf 500m/1500m/1000m/3000m'
             : '1000 m'
         );
-        assert.match(call.entity.ergebnisText, /15:42,18/);
-        if (story === 'athlete') assert.match(call.entity.ergebnisText, /170,228/);
+        assert.equal(
+          call.entity.ergebnisText,
+          story === 'athlete'
+            ? '1000 m · 1. Platz · 15:42,18 min | Mehrkampf 500m/1500m/1000m/3000m · 2. Platz · 170,228'
+            : '1. Platz: 15:42,18 min'
+        );
         await canvas.screenshot({ path: path.join(screenshotDir, `${label}-${story}-photo.png`) });
         assert.ok(call.entity.bilder?.[0]?.signedUrl);
         await page.locator('#sports-story-media').selectOption('none');
@@ -232,6 +236,24 @@ test('event output dialog renders and exports the original A3 and social canvase
           const pdf = await popup.pdf({ preferCSSPageSize: true });
           assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
           await popup.close();
+        }
+        if (story === 'athlete') {
+          if (label === 'social') {
+            const downloadPromise = page.waitForEvent('download');
+            await page.locator('#sports-story-create-button').click();
+            const download = await downloadPromise;
+            assert.equal((await readFile(await download.path())).toString('base64'), noPhotoInfo.data.split(',')[1]);
+          } else {
+            const popupPromise = page.waitForEvent('popup');
+            await page.locator('#sports-story-create-button').click();
+            const popup = await popupPromise;
+            await popup.locator('img').waitFor();
+            assert.equal(await popup.locator('img').count(), 1);
+            assert.equal(await popup.locator('img').getAttribute('src'), noPhotoInfo.data);
+            const pdf = await popup.pdf({ preferCSSPageSize: true });
+            assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
+            await popup.close();
+          }
         }
         await page.locator('[data-story-close]').click();
       }

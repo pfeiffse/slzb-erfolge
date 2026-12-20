@@ -114,6 +114,77 @@ const eventResults = [
   result('r3', { profileId: 'p2', name: 'Jordan Strongfield', placement: 2 })
 ];
 
+test('original entity assigns each multi-result discipline to its own placement and performance', () => {
+  const rows = [
+    result('1000m', {
+      profileId: 'p1',
+      name: 'Helena Unterdörfel',
+      discipline: '1000 m',
+      placement: 1,
+      resultText: ''
+    }),
+    result('mehrkampf', {
+      profileId: 'p1',
+      name: 'Helena Unterdörfel',
+      discipline: 'Mehrkampf 500m/1500m/1000m/3000m',
+      placement: 2,
+      resultText: '170,228'
+    }),
+    result('3000m', {
+      profileId: 'p1',
+      name: 'Helena Unterdörfel',
+      discipline: '3000 m',
+      placement: 3,
+      resultText: '4:56,78 min'
+    }),
+    result('long-discipline', {
+      profileId: 'p1',
+      name: 'Helena Unterdörfel',
+      discipline: 'Individueller Mehrkampf mit langer Disziplinbezeichnung',
+      placement: 4,
+      resultText: '184,275'
+    })
+  ];
+  const event = {
+    ...competition,
+    participants: [{ id: 'p1', name: 'Helena Unterdörfel', sportart: 'Eisschnelllauf' }]
+  };
+  const expectedLines = [
+    '1000 m · 1. Platz',
+    'Mehrkampf 500m/1500m/1000m/3000m · 2. Platz · 170,228',
+    '3000 m · 3. Platz · 4:56,78 min',
+    'Individueller Mehrkampf mit langer Disziplinbezeichnung · 4. Platz · 184,275'
+  ];
+
+  for (let count = 1; count <= rows.length; count += 1) {
+    const story = createSportsStoryViewModel(
+      definition('athlete-selected-results', rows.slice(0, count).map(row => row.id), {
+        profileId: 'p1'
+      }),
+      rows,
+      event
+    );
+    const entity = sportsStoryOriginalEntity(story);
+    assert.equal(entity.sportartText, 'Eisschnelllauf');
+    assert.equal(
+      entity.ergebnisText,
+      count === 1 ? '1. Platz' : expectedLines.slice(0, count).join(' | ')
+    );
+  }
+});
+
+test('multi-result entity omits missing fields without inventing labels or separators', () => {
+  const entity = sportsStoryOriginalEntity({
+    results: [
+      { discipline: '', placement: null, resultText: 'stored performance' },
+      { discipline: '1000 m', placement: null, resultText: '' },
+      { discipline: '500 m', placement: 3, resultText: '' }
+    ]
+  });
+
+  assert.equal(entity.ergebnisText, 'stored performance | 1000 m | 500 m · 3. Platz');
+});
+
 test('athlete monitor presentation accepts one result and multiple results', () => {
   const story = createSportsStoryViewModel(
     definition('athlete-selected-results', ['r1'], { profileId: 'p1', format: 'screen-16x9' }),

@@ -918,12 +918,19 @@ function sportsStoryOriginalEntity(viewModel) {
     seen.add(participant.anzeigename);
     uniqueParticipants.push(participant);
   }
-  const resultTexts = results.map(result =>
-    [
-      result.placement ? `${result.placement}. Platz` : '',
-      sportsStoryResultText(result)
-    ].filter(Boolean).join(': ')
-  ).filter(Boolean);
+  const resultTexts = results.map(result => {
+    const details = results.length > 1
+      ? [
+          String(result?.discipline || '').trim(),
+          result.placement ? `${result.placement}. Platz` : '',
+          sportsStoryResultText(result)
+        ]
+      : [
+          result.placement ? `${result.placement}. Platz` : '',
+          sportsStoryResultText(result)
+        ];
+    return details.filter(Boolean).join(results.length > 1 ? ' · ' : ': ');
+  }).filter(Boolean);
   const selected = results
     .map(result => ({
       url: result?.mediaSelection === 'none'
