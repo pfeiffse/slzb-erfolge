@@ -224,6 +224,28 @@ test('selected event scenes deduplicate athletes, retain result order and work i
       .filter(scene => scene.presentation?.family === 'sports-team-result')
       .map(scene => scene.type)), ['intro', 'summary']);
 
+    const wipeManifest = manifest([
+      individualBlock(profiles[0], 'wipe-result-one', '1000 m', 1, '1:26,18 min'),
+      individualBlock(profiles[0], 'wipe-result-two', '500 m', 2, '45,12 s')
+    ]);
+    wipeManifest.motion.enabled = true;
+    for (const block of wipeManifest.blocks) block.presentation.motionEnabled = true;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await load('selected-original-wipe', wipeManifest, dimensions.events);
+    await page.evaluate(() => {
+      window._nativeSceneController.next();
+    });
+    assert.equal(await page.locator('#wipe.go').count(), 1);
+    await page.waitForTimeout(1100);
+    assert.equal(await page.locator('#wipe.go').count(), 0);
+    const wipeStandalone = await page.evaluate(() => broadcastDynamicStandaloneHtml());
+    await page.setContent(wipeStandalone);
+    await page.evaluate(() => document.getElementById('next').click());
+    assert.equal(await page.locator('#wipe.go').count(), 1);
+    await page.waitForTimeout(1100);
+    assert.equal(await page.locator('#wipe.go').count(), 0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
     for (const [format, size] of Object.entries(dimensions)) {
       await load(`selected-reference-${format}`, manifest(referenceBlocks, format), size);
       assert.deepEqual(await page.evaluate(() => teamScenes.map(scene => scene.type)), expectedTypes);
