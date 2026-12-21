@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { chromium } from '@playwright/test';
 
+// All fixtures are synthetic, local-only, and never written to Supabase.
 const root = path.resolve('slzb-v3');
 const screenshotDir = path.join(os.tmpdir(), 'slzb-output-006b2e');
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
