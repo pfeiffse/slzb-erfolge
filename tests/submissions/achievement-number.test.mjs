@@ -11,6 +11,10 @@ const schemaSource = await readFile(
   resolve(root, 'supabase/migrations/20261130154835_remote_schema.sql'),
   'utf8'
 );
+const sequenceMigrationSource = await readFile(
+  resolve(root, 'supabase/migrations/20261221170000_fix_achievement_number_sequence.sql'),
+  'utf8'
+);
 const groupReportSource = await readFile(
   resolve(root, 'supabase/migrations/20261216093000_core_001b3_group_reports.sql'),
   'utf8'
@@ -154,6 +158,16 @@ test('database defaults number new individual and group reports with the canonic
   assert.doesNotMatch(groupInsertColumns, /\bachievement_no\b/);
 });
 
+test('sequence synchronization is repeatable, monotonic, and serializes inserts', () => {
+  assert.match(sequenceMigrationSource, /LOCK TABLE public\.achievements IN ACCESS EXCLUSIVE MODE/);
+  assert.match(sequenceMigrationSource, /v_max > v_last OR \(v_max = v_last AND NOT v_is_called\)/);
+  assert.match(sequenceMigrationSource, /setval\([\s\S]*?'public\.achievement_no_seq'/);
+  assert.match(sequenceMigrationSource, /SELECT public\.sync_achievement_no_seq\(\)/);
+  assert.match(sequenceMigrationSource, /REVOKE ALL ON FUNCTION public\.sync_achievement_no_seq\(\) FROM PUBLIC/);
+  assert.doesNotMatch(sequenceMigrationSource, /ALTER\s+SEQUENCE[\s\S]*?RESTART|RESTART\s+WITH/i);
+  assert.match(schemaSource, /ADD CONSTRAINT "achievements_achievement_no_key" UNIQUE \("achievement_no"\)/);
+});
+
 test('duplicate-report inserts omit the number and read it from the stored row', () => {
   const duplicateFlow = messageManagementSource.slice(
     messageManagementSource.indexOf('async function dupliziereMeldung'),
@@ -167,14 +181,18 @@ test('duplicate-report inserts omit the number and read it from the stored row',
 
 test('insert errors propagate and missing returned numbers are not reported as success', async () => {
   const failed = createBackendContext({
-    insertError: { message: 'unique constraint violation' }
+    insertError: {
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "achievements_achievement_no_key"'
+    }
   });
   await assert.rejects(
     vm.runInContext('DB.erstelleErfolg(input)', Object.assign(failed.context, {
       input: achievement()
     })),
-    /unique constraint violation/
+    /achievements_achievement_no_key/
   );
+  assert.equal(failed.calls.filter(call => call.table === 'achievements').length, 1);
 
   const missingNumber = createBackendContext({ omitReturnedNumber: true });
   await assert.rejects(

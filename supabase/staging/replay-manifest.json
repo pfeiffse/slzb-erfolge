@@ -9,7 +9,8 @@
     "supabase/migrations/20261130163036_close_legacy_anon_access.sql",
     "supabase/migrations/20261201090000_workspace_schema_replay.sql",
     "supabase/migrations/20261210081500_competition_result_media.sql",
-    "supabase/migrations/20261210084500_competition_result_storage.sql"
+    "supabase/migrations/20261210084500_competition_result_storage.sql",
+    "supabase/migrations/20261221170000_fix_achievement_number_sequence.sql"
   ],
   "schemaEvidence": [
     ".agent/human-input/STAGING-001-production-schema-metadata.md",
