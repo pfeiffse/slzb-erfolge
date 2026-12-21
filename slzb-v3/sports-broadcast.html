@@ -2,6 +2,7 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020b18;color:#fff;font-family:Segoe UI,Arial,sans-serif}.scene{position:absolute;inset:0;overflow:hidden}.photo{position:absolute;inset:-2%;width:104%;height:104%;background-repeat:no-repeat;background-position:50% 50%;filter:brightness(.90) saturate(1.03);animation:cam 10s linear both}.scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(2,11,24,.86) 0%,rgba(2,11,24,.44) 30%,rgba(2,11,24,.08) 58%,transparent 78%),linear-gradient(90deg,rgba(2,11,24,.42) 0%,rgba(2,11,24,.16) 38%,transparent 67%)}.grid{position:absolute;inset:0;opacity:.12;background-image:linear-gradient(#78d5ff33 1px,transparent 1px),linear-gradient(90deg,#78d5ff22 1px,transparent 1px);background-size:60px 60px}.content{position:absolute;left:5vw;right:5vw;bottom:7vh;z-index:5}.sport{display:inline-block;background:#78d5ff;color:#03152d;padding:7px 16px;font-weight:900;letter-spacing:.15em;text-transform:uppercase;clip-path:polygon(0 0,94% 0,100% 100%,0 100%);animation:strip .45s .4s both}.headline{font-size:clamp(40px,6.4vw,112px);line-height:.9;text-transform:uppercase;font-style:italic;font-weight:950;letter-spacing:-.045em;max-width:1050px;margin:17px 0;animation:head .8s .75s both}.headline.long{font-size:clamp(34px,5.2vw,82px);line-height:.96}.headline.very-long{font-size:clamp(29px,4.35vw,68px);line-height:1}.details{display:flex;flex-wrap:wrap;gap:12px 20px;font-size:clamp(17px,1.55vw,27px);font-weight:650}.detail{opacity:0;transform:translateX(-30px);animation:detail .55s 1.55s both}.detail:nth-child(2){animation-delay:1.72s}.detail:nth-child(3){animation-delay:1.89s}.result{border-left:5px solid #78d5ff;padding:8px 15px;background:#063a72aa}.desc{margin-top:15px;max-width:min(920px,88vw);font-size:clamp(14px,1.15vw,20px);line-height:1.28;color:#e9f4fccc;animation:detail .6s 2.1s both}.wipe{position:fixed;inset:-20%;z-index:50;background:linear-gradient(90deg,#03152d 0 40%,#78d5ff 40% 47%,#fff 47% 50%,#063a72 50%);transform:translateX(-145%) skewX(-14deg)}.wipe.go{animation:wipe 1s cubic-bezier(.76,0,.24,1)}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 70% 30%,#0a3768,#020b18 65%)}.empty strong{font-size:28px}.empty small{display:block;margin-top:10px;color:#bad5e7}.championship .sport{background:#dfb84d}.championship .result{border-color:#dfb84d}.podium .headline:before{content:attr(data-place);font-size:1.8em;color:transparent;-webkit-text-stroke:2px #ffffffaa;margin-right:.15em}.record .result{font-size:1.4em;color:#78d5ff}.team .content{text-align:center}.team .headline,.team .details,.team .desc{margin-left:auto;margin-right:auto}.team .details{justify-content:center}.story .headline{font-size:clamp(42px,5.8vw,106px)}@keyframes cam{from{transform:scale(1.01)}to{transform:scale(1.07)}}@keyframes strip{from{opacity:0;transform:translateX(-100px)}to{opacity:1;transform:none}}@keyframes head{from{opacity:0;transform:translateY(80px);clip-path:inset(100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0)}}@keyframes detail{to{opacity:1;transform:none}}@keyframes wipe{0%{transform:translateX(-145%) skewX(-14deg)}50%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(145%) skewX(-14deg)}}
 
 .athlete-scene{position:absolute;inset:0;overflow:hidden;background:#020b18}.athlete-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;filter:brightness(.72) saturate(1.05);animation:cam 12s linear both}.athlete-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,11,24,.96) 0%,rgba(2,11,24,.76) 42%,rgba(2,11,24,.12) 76%),linear-gradient(0deg,rgba(2,11,24,.88),transparent 60%)}.athlete-content{position:absolute;z-index:5;left:5vw;right:5vw;bottom:7vh}.athlete-kicker{display:inline-block;padding:8px 18px;background:#dfb84d;color:#03152d;font-weight:950;letter-spacing:.13em;text-transform:uppercase}.athlete-name{font-size:clamp(46px,6.6vw,112px);line-height:.92;text-transform:uppercase;font-style:italic;font-weight:950;margin:18px 0}.athlete-meta{font-size:clamp(17px,1.55vw,27px);font-weight:750;color:#d9edf9}.athlete-text{margin-top:14px;max-width:780px;font-size:clamp(16px,1.25vw,22px);line-height:1.35}.athlete-wins{display:grid;gap:7px;margin-top:18px;max-width:850px}.athlete-win{background:#063a72b8;border-left:5px solid #78d5ff;padding:8px 12px;font-size:clamp(14px,1.15vw,20px)}
+.athlete-reserve-label{display:table;margin:10px 0 0;padding:8px 16px;background:#dfb84d;color:#03152d;font-size:clamp(18px,2vw,32px);font-weight:950;letter-spacing:.14em;line-height:1;text-transform:uppercase}
 .result-presentation .content{left:6vw;right:6vw;top:50%;bottom:auto;transform:translateY(-50%);text-align:center}
 .result-presentation .headline{max-width:84vw;overflow-wrap:anywhere}
 .result-presentation-performance .detail.result{font-size:clamp(28px,4vw,70px);line-height:1.05}
@@ -15,6 +16,7 @@ body[data-broadcast-mode="result"] .athlete-photo.crop-photo{background-repeat:n
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-content{left:6vw;right:6vw;bottom:7vh}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-name{font-size:clamp(20px,7vw,76px);line-height:1}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-kicker{font-size:clamp(10px,2.2vw,24px)}
+body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-reserve-label{font-size:clamp(16px,3vw,30px)}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-meta{font-size:clamp(12px,2.6vw,28px)}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation .content{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;min-height:40vh}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation .content>*{flex-shrink:0}
@@ -995,6 +997,11 @@ function renderAthlete(a){
         <div class="athlete-kicker">
           ${esc(kicker)}
         </div>
+
+        ${a.presentation_context==='team'&&a.isRelay===true&&a.isReserve===true
+          ?'<div class="athlete-reserve-label">RESERVE</div>'
+          :''
+        }
 
         <h1 class="athlete-name">
           ${esc(a.name)}
@@ -2785,6 +2792,8 @@ function loadBroadcastManifestMode(manifest){
             name:person.name,
             bild_url:person.profileMedia||'',
             presentation_context:'team',
+            isRelay:teamType==='relay',
+            isReserve:person.isReserve===true,
             competition_name:competition.name||'',
             wettkaempfe:[{title:result.discipline||'',round}].filter(item=>item.title),
             letzte_erfolge:[{title:teamName,result_text:performance,placement:result.placement||null,medal:result.medal||null}]
@@ -2846,6 +2855,8 @@ function loadBroadcastManifestMode(manifest){
         name:person.name,
         bild_url:person.profileMedia||'',
         presentation_context:'team',
+        isRelay:expectedType==='relay',
+        isReserve:person.isReserve===true,
         competition_name:competition.name||'',
         wettkaempfe:[{
           title:result.discipline||'',

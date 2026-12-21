@@ -634,6 +634,22 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
       }
       await previewFrame.locator('#native-scene-controls button').nth(1).click();
       await previewFrame.getByText('Zoe Zweite').waitFor();
+      assert.equal(await previewFrame.locator('#root .athlete-reserve-label').count(), 0);
+      if (expectedReserve) {
+        for (let sceneIndex = 2; sceneIndex <= expectedPeople; sceneIndex += 1) {
+          await previewFrame.locator('#native-scene-controls button').nth(1).click();
+          await previewFrame.locator('body').evaluate((_, expected) => {
+            if (teamSceneIndex !== expected) {
+              throw new Error(`Expected scene ${expected}, got ${teamSceneIndex}`);
+            }
+          }, sceneIndex);
+        }
+        assert.equal(await previewFrame.locator('#root .athlete-reserve-label').textContent(),
+          'RESERVE');
+        while (await previewFrame.locator('body').evaluate(() => teamSceneIndex) > 1) {
+          await previewFrame.locator('#native-scene-controls button').nth(0).click();
+        }
+      }
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.locator('#sports-story-create-button').click()
@@ -671,6 +687,14 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
         check();
       }));
       assert.deepEqual(standaloneCrop, previewCrop);
+      if (expectedReserve) {
+        for (let index = 0; index < expectedPeople; index += 1) {
+          await standalonePage.locator('#next').click({ force: true });
+        }
+        assert.equal(await standalonePage.locator(
+          '.dynamic-standalone-scene.active .athlete-reserve-label'
+        ).textContent(), 'RESERVE');
+      }
       await standalonePage.close();
       await page.locator('.modal-overlay').first().evaluate(node => node.remove());
     }
