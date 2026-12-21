@@ -265,6 +265,8 @@ function createSportsStoryViewModel(definition, results, competition, options = 
       resultType,
       isTeam: ['team', 'relay', 'mixed', 'match'].includes(resultType.toLowerCase()) ||
         participants.length > 1,
+      sportartText: [...new Set(participants.map(person => person.sportart).filter(Boolean))]
+        .join(' · '),
       teamName: String(
         result.resultTitle ||
         result.sourceContext?.relay_name ||
@@ -1534,6 +1536,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             <option value="print-a3-landscape">A3 quer</option>
           </select>
         </label>
+        <div id="sports-story-format-support" class="text-sm text-muted" role="status" hidden></div>
         <label>Fotos
           <select id="sports-story-media" style="display:block;width:100%;margin-top:5px">
             <option value="auto">Automatisch freigegebene Fotos</option>
@@ -1573,6 +1576,7 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
 
   const typeSelect = modal.querySelector('#sports-story-type');
   const formatSelect = modal.querySelector('#sports-story-format');
+  const formatSupport = modal.querySelector('#sports-story-format-support');
   const profileSelect = modal.querySelector('#sports-story-profile');
   const profileLabel = modal.querySelector('#sports-story-profile-label');
   const resultList = modal.querySelector('#sports-story-results');
@@ -1592,6 +1596,10 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       option.disabled = dynamicTeamResult &&
         !['screen-16x9', 'screen-split', 'reel-9x16'].includes(option.value);
     }
+    formatSupport.hidden = !dynamicTeamResult;
+    formatSupport.textContent = dynamicTeamResult
+      ? 'Mannschafts- und Staffelergebnisse sind derzeit nur für Monitor Full, Monitor Split und Reel verfügbar. A3 quer und Social 4:5 werden nicht unterstützt.'
+      : '';
     if (dynamicTeamResult) formatSelect.value = 'screen-16x9';
   };
   configureTeamFormats();

@@ -603,7 +603,7 @@ body[data-broadcast-format="story"] .program-progress{
     width:calc(100vw - 24px);
   }
 }
-</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b2c"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261219-output-006b6c"></script><script>
+</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b2c"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261221-output-006b7b"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
 function resolveSportName(value){const raw=String(value??'').trim(),key=raw.toUpperCase();return sports[raw]||sports[key]||SPORT_NAMES[key]||'SPORT';}
@@ -1432,7 +1432,13 @@ function renderTeamIntro(
     const result=presentation.result||{};
     const teamName=presentation.teamName||
       (presentation.teamType==='relay'?'Staffel':'Mannschaft');
+    const sportartText=result.sportartText||
+      result.participants?.find(person=>person.sportart)?.sportart||'';
+    const teamPhoto=presentation.teamPhoto
+      ?broadcastCropPhoto(presentation.teamPhoto,result.crop||{},'photo','Freigegebenes Mannschafts- oder Staffelfoto')
+      :'';
     const details=[
+      sportartText?`<div class="detail">${esc(sportartText)}</div>`:'',
       result.discipline?`<div class="detail result">${esc(result.discipline)}</div>`:'',
       result.category?`<div class="detail">${esc(result.category)}</div>`:'',
       result.round?`<div class="detail">${esc(result.round)}</div>`:'',
@@ -1440,7 +1446,7 @@ function renderTeamIntro(
     ].filter(Boolean).join('');
     root.innerHTML=`
       <section class="scene team championship result-presentation">
-        ${presentation.teamPhoto?`<img class="photo" src="${esc(presentation.teamPhoto)}" alt="" style="object-fit:cover">`:''}
+        ${teamPhoto}
         <div class="scrim"></div>
         <div class="grid"></div>
         <div class="content">
@@ -1451,6 +1457,7 @@ function renderTeamIntro(
         </div>
       </section>
     `;
+    root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
     return;
   }
 
@@ -1581,6 +1588,9 @@ function renderTeamSummary(
       (result.resultValue===null||result.resultValue===undefined
         ?''
         :`${result.resultValue}${result.resultUnit?` ${result.resultUnit}`:''}`);
+    const teamPhoto=presentation.teamPhoto
+      ?broadcastCropPhoto(presentation.teamPhoto,result.crop||{},'photo','Freigegebenes Mannschafts- oder Staffelfoto')
+      :'';
     const details=[
       performance?`<div class="detail result">${esc(performance)}</div>`:'',
       result.category?`<div class="detail result-placement">${esc(result.category)}</div>`:'',
@@ -1588,7 +1598,7 @@ function renderTeamSummary(
     ].filter(Boolean).join('');
     root.innerHTML=`
       <section class="scene team championship result-presentation result-presentation-performance ${medalClass({placement,medal:result.medal})}">
-        ${presentation.teamPhoto?`<img class="photo" src="${esc(presentation.teamPhoto)}" alt="" style="object-fit:cover">`:''}
+        ${teamPhoto}
         <div class="scrim"></div>
         <div class="grid"></div>
         <div class="content">
@@ -1599,6 +1609,7 @@ function renderTeamSummary(
         </div>
       </section>
     `;
+    root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
     return;
   }
 
@@ -2098,6 +2109,9 @@ function broadcastDynamicStandaloneHtml(){
 <main id="root"></main><div id="wipe" class="wipe"></div><nav id="controls" class="scene-controls" aria-label="Szenen wechseln" hidden>
 <button type="button" id="previous">Zurück</button><button type="button" id="next">Weiter</button></nav>
 <script type="application/json" id="scene-data">${data}<\/script><script>
+${outputBildCropNormalisieren.toString()}
+${outputBildCropGeometrie.toString()}
+${applyBroadcastPhotoCrop.toString()}
 ${ausgabeSzenenSteuerung.toString()}
 ${broadcastResultWipe.toString()}
 const data=JSON.parse(document.getElementById('scene-data').textContent);
@@ -2112,6 +2126,7 @@ function render(index){
   scene.classList.toggle('active',i===index);
   scene.innerHTML=i===index?data.scenes[index]:'';
  });
+ scenes[index].querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
 }
 const controls=document.getElementById('controls');
 const transition=broadcastResultWipe(document.getElementById('wipe'),data.motionEnabled,render);
@@ -2731,13 +2746,15 @@ function loadBroadcastManifestMode(manifest){
         };
         scenes.push({type:'intro',competition,athletes:participants,results:[result],presentation});
         for(const person of participants){
+          const round=[result.round||result.category,person.isReserve?'Reserve':null]
+            .filter(Boolean).join(' · ');
           scenes.push({type:'athlete',athlete:{
             id:person.profileId||'',
             name:person.name,
             bild_url:person.profileMedia||'',
             presentation_context:'team',
             competition_name:competition.name||'',
-            wettkaempfe:[{title:result.discipline||'',round:result.round||result.category||''}].filter(item=>item.title),
+            wettkaempfe:[{title:result.discipline||'',round}].filter(item=>item.title),
             letzte_erfolge:[{title:teamName,result_text:performance,placement:result.placement||null,medal:result.medal||null}]
           },dynamicPresentationMember:true});
         }
@@ -2800,7 +2817,10 @@ function loadBroadcastManifestMode(manifest){
         competition_name:competition.name||'',
         wettkaempfe:[{
           title:result.discipline||'',
-          round:result.round||result.category||''
+          round:[
+            result.round||result.category,
+            person.isReserve?'Reserve':null
+          ].filter(Boolean).join(' · ')
         }].filter(item=>item.title),
         letzte_erfolge:[{
           title:teamName,
