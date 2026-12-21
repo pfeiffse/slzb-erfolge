@@ -26,6 +26,8 @@ body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broa
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation .desc{max-width:100%;overflow-wrap:anywhere;font-size:clamp(11px,2.2vw,24px)}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation-performance .detail.result{font-size:clamp(24px,6vw,65px)}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation-performance .result-placement{font-size:clamp(18px,3.8vw,41px)}
+body[data-broadcast-mode="result"] .result-presentation .headline{overflow-wrap:normal!important;word-break:normal!important}
+body[data-broadcast-mode="result"] .result-presentation .headline.single-word-fallback{overflow-wrap:anywhere!important}
 body[data-broadcast-mode="result"] #broadcast-video-export{display:none!important}
 body[data-broadcast-motion="off"] .athlete-meta,body[data-broadcast-motion="off"] .athlete-text,body[data-broadcast-motion="off"] .athlete-wins{opacity:1!important;transform:none!important}
 @media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] .athlete-meta,body[data-broadcast-mode="team"] .athlete-text,body[data-broadcast-mode="team"] .athlete-wins,body[data-broadcast-mode="result"] .athlete-meta,body[data-broadcast-mode="result"] .athlete-text,body[data-broadcast-mode="result"] .athlete-wins{opacity:1!important;transform:none!important}}
@@ -640,6 +642,35 @@ function renderReferenceLayout(html){
 }
 function template(e){const h=[e.title,e.short_info,e.result_text,e.level].join(' ').toLowerCase(),n=(e.achievement_participants||[]).length;if(/rekord|bestzeit|bestleistung/.test(h))return'record';if(n>2||/team|mannschaft|staffel/.test(h))return'team';if(/meister|champion|titel/.test(h)||String(e.medal).toLowerCase()==='gold')return'championship';if(e.placement||/silber|bronze|gold/.test(String(e.medal).toLowerCase()))return'podium';return'story'}
 function headlineClass(title){const n=String(title||'').length;return n>62?'very-long':n>38?'long':''}
+function broadcastFitTeamName(node){
+  if(!node)return;
+  node.classList.remove('single-word-fallback');
+  node.style.fontSize='';
+  const format=document.body.dataset.broadcastFormat;
+  const splitLike=['split','reel'].includes(format);
+  const minimum=splitLike?20:28;
+  let size=parseFloat(getComputedStyle(node).fontSize)||minimum;
+  const available=node.clientWidth;
+  if(!available)return;
+  const words=String(node.textContent||'').trim().split(/\s+/).filter(Boolean);
+  const longestWord=words.reduce((longest,word)=>Array.from(word).length>Array.from(longest).length?word:longest,'');
+  const canvas=document.createElement('canvas');
+  const context=canvas.getContext('2d');
+  if(!context||!longestWord)return;
+  const style=getComputedStyle(node);
+  while(size>minimum){
+    node.style.fontSize=size+'px';
+    context.font=`${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
+    if(context.measureText(longestWord).width<=available &&
+      node.scrollWidth<=node.clientWidth+1)return;
+    size-=1;
+  }
+  node.style.fontSize=minimum+'px';
+  context.font=`${style.fontStyle} ${style.fontWeight} ${minimum}px ${style.fontFamily}`;
+  if(context.measureText(longestWord).width>available){
+    node.classList.add('single-word-fallback');
+  }
+}
 function medalClass(e){const m=String(e?.medal??'').trim().toLowerCase(),p=Number(e?.placement);if(m.includes('gold')||p===1)return 'medal-gold';if(m.includes('silber')||m.includes('silver')||p===2)return 'medal-silver';if(m.includes('bronze')||p===3)return 'medal-bronze';return '';}
 function render(e){const t=template(e),people=(e.achievement_participants||[]).map(x=>x.participant_role).filter(Boolean).join(' · '),sport=resolveSportName(e.sport_id),img=image(e),visual=resultVisualHtml(e),place=e.placement?String(e.placement).replace(/\. Platz$/,''):'';root.innerHTML=`<section class="scene ${t} ${medalClass(e)}">${visual}<div class="scrim"></div><div class="grid"></div><div class="content"><div class="sport">${esc(sport)}</div><h1 class="headline ${headlineClass(e.title)}" data-place="${esc(place)}">${esc(e.title||'Sportlicher Erfolg')}</h1><div class="details">${people?`<div class="detail">${esc(people)}</div>`:''}${e.level?`<div class="detail">${esc(e.level)}</div>`:''}${(e.result_text||e.medal||e.placement)?`<div class="detail result">${esc(e.result_text||e.medal||(e.placement+'. Platz'))}</div>`:''}</div>${e.short_info?`<div class="desc">${esc(e.short_info)}</div>`:''}</div></section>`;root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop)}
 async function api(path,params=''){
@@ -1457,6 +1488,7 @@ function renderTeamIntro(
         </div>
       </section>
     `;
+    broadcastFitTeamName(root.querySelector('.headline'));
     root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
     return;
   }

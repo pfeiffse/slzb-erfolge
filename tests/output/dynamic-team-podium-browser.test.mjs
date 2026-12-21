@@ -208,6 +208,24 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
         assert.equal(await page.locator('#root .content').first().evaluate(node =>
           node.scrollHeight <= node.clientHeight + 1
         ), true);
+        assert.equal(await page.locator('#root .headline').evaluate(node => {
+          const style = getComputedStyle(node);
+          const longest = Array.from(node.textContent || '').join('').trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .sort((left, right) => right.length - left.length)[0] || '';
+          const range = document.createRange();
+          const text = node.firstChild;
+          const index = node.textContent.indexOf(longest);
+          if (!text || index < 0) return false;
+          range.setStart(text, index);
+          range.setEnd(text, index + longest.length);
+          const minimum = ['split', 'reel'].includes(document.body.dataset.broadcastFormat) ? 20 : 28;
+          return node.scrollWidth <= node.clientWidth + 1 &&
+            parseFloat(style.fontSize) >= minimum &&
+            range.getClientRects().length === 1 &&
+            node.classList.contains('single-word-fallback') === false;
+        }), true);
         await page.screenshot({ path: path.join(screenshotDir, `${prefix}-${format}.png`) });
         const controls = page.locator('#native-scene-controls button');
         for (let sceneIndex = 1; sceneIndex < result.participants.length + 2; sceneIndex += 1) {
@@ -246,6 +264,22 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
         assert.equal(await page.locator('.dynamic-standalone-scene').count(), result.participants.length + 2);
       }
     }
+
+    const singleWord = teamResult('team-single-word-split', 'team', 'split');
+    singleWord.teamName = 'Langstreckenleistungsnachwuchsleistungsgruppenmeisterschaftsvereinigungsberlinerlandesauswahlmannschaftsleistungsgruppe';
+    await load('fixture-team-single-word-split', {
+      mode: 'team-result',
+      storyType: 'team-result',
+      competition,
+      result: singleWord,
+      format: 'split',
+      motion: { enabled: false }
+    }, sizes.split);
+    assert.equal(await page.locator('#root .headline').evaluate(node =>
+      node.scrollWidth <= node.clientWidth + 1 &&
+      node.classList.contains('single-word-fallback')
+    ), true);
+    await page.screenshot({ path: path.join(screenshotDir, 'team-split-long-single-word.png') });
 
     const fullPodium = {
       mode: 'podium',
