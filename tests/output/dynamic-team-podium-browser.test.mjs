@@ -592,6 +592,7 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
       );
       assert.equal(previewCrop.backgroundPosition, `${expectedCrop.x * 100}% ${expectedCrop.y * 100}%`);
       if (resultId === 'ui-team-full') {
+        await page.waitForTimeout(1100);
         await previewFrame.locator('#root .scene').screenshot({
           path: path.join(screenshotDir, 'team-events-approved-photo.png')
         });
@@ -747,7 +748,7 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
       for (const [mode, format] of wipeChecks) {
         await motionPage.emulateMedia({ reducedMotion: 'no-preference' });
         await motionPage.setViewportSize(sizes[format]);
-        await motionPage.goto(origin);
+        await motionPage.goto(`${origin}/slzb-v3/fixture.html`);
         const id = `wipe-${mode}-${format}`;
         const manifest = mode === 'podium'
           ? { ...fullPodium, format, motion: { enabled: true } }
