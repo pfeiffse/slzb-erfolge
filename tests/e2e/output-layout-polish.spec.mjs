@@ -205,6 +205,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     "slzb-v3/features/output/a3-layout-renderers.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/athletes/athlete-renderers.js",
+    "slzb-v3/features/output/social-poster-renderer.js",
     "slzb-v3/features/output/sports-story-output.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
@@ -241,6 +242,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     window.SLZB_DB = { getSportart: () => null };
     window.ladeMontserrat = async () => {};
     window.ladeLogo = async () => logo;
+    window.zeigeDatenschutzAusgabeSperre = async () => true;
     const response = await fetch("/slzb-v3/slzb-logo.png");
     if (!response.ok) throw new Error("SLZB logo could not be loaded");
     const logoData = await new Promise((resolve, reject) => {
@@ -310,6 +312,7 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
     );
     await page.evaluate(async viewModel => {
       const canvas = document.createElement("canvas");
+      canvas.id = "social-preview";
       document.body.replaceChildren(canvas);
       await window.renderSportsStoryFeed(canvas, viewModel);
     }, story);
@@ -719,12 +722,19 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
 
 test("event previews, monitor HTML and result broadcast reuse the same layouts", async ({ page }) => {
   await page.goto("/tests/e2e/blank.html");
+  await page.evaluate(() => {
+    const base = document.createElement("base");
+    base.href = "/slzb-v3/";
+    document.head.append(base);
+  });
   for (const script of [
     "slzb-v3/features/events/competition-result-view-model.js",
     "slzb-v3/features/media/image-crop.js",
+    "slzb-v3/features/output/dynamic-result-presentation.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/output/sports-story-output.js",
     "slzb-v3/features/athletes/athlete-renderers.js",
+    "slzb-v3/features/output/social-poster-renderer.js",
     "slzb-v3/features/output/broadcast-studio.js"
   ]) {
     await page.addScriptTag({ path: path.join(root, script) });
@@ -770,28 +780,43 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     const croppedHtml = createSportsStoryScreenHtml(cropped);
     cropped.results.forEach(result => { result.mediaSelection = "none"; });
     const noPhotoHtml = createSportsStoryScreenHtml(cropped);
-    const resultPreview = document.querySelector("#broadcast-result-preview .reference-result").outerHTML;
     modal._broadcastApprovedPhotos = [{ key: "photo", url: "data:image/png;base64,UE5H" }];
     modal._broadcastCropState = new Map([["photo", { x: .3, y: .2, zoom: 1.5 }]]);
     document.getElementById("broadcast-result-photo").innerHTML = '<option value="photo">photo</option>';
-    broadcastErgebnisVorschauAktualisieren();
     const athletePreview = document.querySelector("#broadcast-athlete-preview .reference-athlete").outerHTML;
     const previewCanvas = document.createElement("canvas");
     previewCanvas.width = 1080;
     previewCanvas.height = 1350;
     const previewDataUrl = previewCanvas.toDataURL("image/png");
-    window.athletAusgabeAlsBild = async () => ({
-      width: 1080,
-      height: 1350,
-      dataUrl: previewDataUrl
-    });
+    window.athletAusgabeAlsBild = async (_athlete, width, height) => {
+      if (width === 1920 && height === 1080) {
+        const monitorCanvas = document.createElement("canvas");
+        monitorCanvas.width = width;
+        monitorCanvas.height = height;
+        return { width, height, dataUrl: monitorCanvas.toDataURL("image/png") };
+      }
+      return { width: 1080, height: 1350, dataUrl: previewDataUrl };
+    };
     document.getElementById("broadcast-athlete-format").value = "split";
     await broadcastAthletVorschauAktualisieren();
+    await broadcastErgebnisVorschauAktualisieren();
     const originalPreview = document.querySelector("#broadcast-athlete-preview img");
     await originalPreview.decode();
+    const resultPreviewFrame = document.querySelector("#broadcast-result-preview iframe");
+    if (!resultPreviewFrame) {
+      throw new Error(`Dynamic result preview failed: ${document.querySelector("#broadcast-result-preview").textContent}`);
+    }
+    const presentation = await broadcastErgebnisPresentationBauen(
+      { competition, result: rows[0] },
+      null,
+      { x: .5, y: .22, zoom: 1 },
+      false
+    );
     return {
-      resultPreview,
-      croppedResultPreview: document.querySelector("#broadcast-result-preview .reference-photo").outerHTML,
+      resultPreviewFrame: {
+        title: resultPreviewFrame?.title,
+        src: resultPreviewFrame?.src
+      },
       athletePreview,
       originalPreview: {
         targetWidth: Number(originalPreview.parentElement.dataset.targetWidth),
@@ -807,12 +832,11 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
       croppedHtml, noPhotoHtml,
       profile, competition, rows,
       manifest: {
-        mode: "result", format: "events", competition,
-        result: {
-          id: "r1", discipline: "100 m", category: "U18", round: "Finale", result_type: "individual",
-          result_text: "12,34 s", placement: 2, medal: "Silber",
-          canonical_participants: [{ profileId: "p1", name: profile.name, role: "athlete", position: 1, isReserve: false }]
-        }
+        mode: "result",
+        format: "events",
+        dynamicAthlete: true,
+        motion: { enabled: false },
+        presentation
       }
     };
   });
@@ -829,8 +853,12 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   await standalone.route("**/*", route => route.abort());
   await standalone.emulateMedia({ reducedMotion: "reduce" });
   await standalone.setContent(fixture.resultHtml);
-  expect(await standalone.locator(".reference-result").evaluate(node => node.outerHTML))
-    .toBe(fixture.resultPreview);
+  await expect(standalone.locator(".reference-result"))
+    .toContainText("Alexandria Strongfield");
+  await expect(standalone.locator(".reference-result"))
+    .toContainText("12,34 s");
+  expect(fixture.resultPreviewFrame.title).toBe("Vorschau der dynamischen Ergebnispräsentation");
+  expect(fixture.resultPreviewFrame.src).toContain("mode=manifest");
   await standalone.close();
   const athleteStandalone = await page.context().newPage();
   await athleteStandalone.route("**/*", route => route.abort());
@@ -848,7 +876,6 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
   await cropStandalone.emulateMedia({ reducedMotion: "reduce" });
   await cropStandalone.setContent(fixture.croppedHtml);
   const croppedPhoto = cropStandalone.locator(".scene.active .reference-photo");
-  expect(fixture.croppedResultPreview).toContain('data-crop-x="0.3" data-crop-y="0.2" data-crop-zoom="1.5"');
   await expect(croppedPhoto).toHaveAttribute("data-crop-x", "0.3");
   await expect(croppedPhoto).toHaveAttribute("data-crop-y", "0.2");
   await expect(croppedPhoto).toHaveAttribute("data-crop-zoom", "1.5");
@@ -861,9 +888,10 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
 
   await page.evaluate(manifest => localStorage.setItem("reference-layout-test", JSON.stringify(manifest)), fixture.manifest);
   await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=reference-layout-test");
-  await expect(page.locator("#root .reference-result")).toBeVisible();
-  expect(await page.locator("#root .reference-result").evaluate(node => node.outerHTML))
-    .toBe(fixture.resultPreview);
+  await expect(page.locator("#root")).toContainText("Alexandria Strongfield");
+  await page.evaluate(() => window._nativeSceneController.next());
+  await page.evaluate(() => window._nativeSceneController.next());
+  await expect(page.locator("#root")).toContainText("12,34 s");
 
   await page.route("**/slzb-v3/config.js", route => route.fulfill({
     contentType: "application/javascript",
