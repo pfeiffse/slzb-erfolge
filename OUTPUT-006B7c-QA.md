@@ -6,8 +6,9 @@
 - Basisbranch: `agent/OUTPUT-006B7b2-relay-reserve-label`
 - Expected and verified base commit: `338517479c63f84db0c16b90dd6aed8a0ee1ec74`
 - Target branch: `agent/OUTPUT-006B7c-final-output-qa`
-- Commit / remote SHA: pending
-- Working tree: changes are limited to E2E test fixtures and this report; screenshots and temporary artifacts are excluded.
+- QA checkpoint commit: `1a3c66d769c7e54e04e941893421627e4c794886`
+- Remote SHA verified after checkpoint push: `1a3c66d769c7e54e04e941893421627e4c794886`
+- Working tree after checkpoint push: clean. Screenshots and temporary artifacts are excluded.
 
 ## Canonical types, formats, and status
 
