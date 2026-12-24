@@ -16,7 +16,8 @@
     "test:e2e:result-import": "playwright test --project result-import-browser",
     "test:e2e:podium": "playwright test --project podium-workspace",
     "test:e2e:staging": "playwright test --project staging-authenticated",
-    "test:e2e:staging-proxy": "playwright test --config playwright.staging-proxy.config.mjs"
+    "test:e2e:staging-proxy": "playwright test --config playwright.staging-proxy.config.mjs",
+    "diagnose:windows-e2e": "node scripts/diagnostics/windows-e2e.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0"
