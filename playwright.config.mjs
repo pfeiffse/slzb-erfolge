@@ -26,7 +26,21 @@ export default defineConfig({
     },
     {
       name: "podium-workspace",
-      testMatch: ["**/podium-workspace.spec.mjs", "**/output-layout-polish.spec.mjs"]
+      testMatch: ["**/podium-workspace.spec.mjs", "**/output-layout-polish.spec.mjs"],
+      use: {
+        serviceWorkers: "block"
+      }
+    },
+    {
+      name: "windows-e2e-diagnostics",
+      testMatch: "**/windows-e2e-diagnostics.spec.mjs",
+      use: {
+        serviceWorkers: "block"
+      }
+    },
+    {
+      name: "service-worker",
+      testMatch: "**/service-worker.spec.mjs"
     },
     {
       name: "staging-auth-setup",

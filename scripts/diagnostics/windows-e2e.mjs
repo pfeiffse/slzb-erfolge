@@ -5,11 +5,27 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { loadScriptsOnce } from "./windows-e2e-helpers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const outputDir = path.join(root, ".diagnostics", "windows-e2e");
-const browserProbeDir = path.join(outputDir, "probe");
-const testOutputDir = path.join(outputDir, "playwright");
+const expectedBasisCommit = "32f5eb359694454182607da7d24364f1c8eb13fd";
+const expectedBasisBranch = "agent/OUTPUT-006B7c1c-windows-e2e-diagnostics";
+const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
+const runDir = path.join(outputDir, "runs", runId);
+const browserProbeDir = path.join(runDir, "probe");
+const testOutputDir = path.join(runDir, "playwright");
+
+const basisCheck = spawnSync("git", [
+  "merge-base",
+  "--is-ancestor",
+  expectedBasisCommit,
+  "HEAD"
+], { cwd: root });
+if (basisCheck.status !== 0) {
+  console.error(`STOP: HEAD does not contain required base ${expectedBasisCommit}.`);
+  process.exit(2);
+}
 
 const cases = [
   {
@@ -74,16 +90,8 @@ const cases = [
   }
 ];
 
-await fsp.rm(outputDir, { recursive: true, force: true });
 await fsp.mkdir(browserProbeDir, { recursive: true });
 await fsp.mkdir(testOutputDir, { recursive: true });
-
-const command = process.platform === "win32"
-  ? (process.env.ComSpec || "cmd.exe")
-  : process.execPath;
-const commandArgs = process.platform === "win32"
-  ? (process.env.npm_execpath ? [""] : ["/d", "/s", "/c", "npx.cmd"])
-  : [path.join(root, "node_modules", "@playwright", "test", "cli.js")];
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -91,16 +99,22 @@ function escapeRegex(value) {
 
 function runPlaywright(testCase) {
   return new Promise(resolve => {
-    const args = process.platform === "win32"
-      ? ["/d", "/s", "/c", "npx.cmd", "playwright", "test", testCase.file,
-        "--project=podium-workspace", `--grep=${escapeRegex(testCase.title)}`,
-        "--reporter=json", `--output=${path.join(testOutputDir, testCase.id)}`]
-      : [path.join(root, "node_modules", "@playwright", "test", "cli.js"),
-        "test", testCase.file, "--project=podium-workspace",
-        `--grep=${escapeRegex(testCase.title)}`, "--reporter=json",
-        `--output=${path.join(testOutputDir, testCase.id)}`];
+    const playwrightArgs = [
+      "test",
+      testCase.file,
+      `--project=${testCase.project || "podium-workspace"}`,
+      ...(testCase.grep === false || !testCase.title
+        ? []
+        : [`--grep=${escapeRegex(testCase.title)}`]),
+      "--reporter=json",
+      `--output=${path.join(testOutputDir, testCase.id)}`
+    ];
+    const args = [
+      path.join(root, "node_modules", "@playwright", "test", "cli.js"),
+      ...playwrightArgs
+    ];
     const start = Date.now();
-    const child = spawn(command, args, {
+    const child = spawn(process.execPath, args, {
       cwd: root,
       env: { ...process.env, CI: "1" },
       shell: false
@@ -109,6 +123,15 @@ function runPlaywright(testCase) {
     let stderr = "";
     child.stdout.on("data", data => { stdout += data.toString(); });
     child.stderr.on("data", data => { stderr += data.toString(); });
+    child.on("error", error => {
+      resolve({
+        exitCode: 1,
+        durationMs: Date.now() - start,
+        stdout,
+        stderr: `${stderr}\n${error.stack || error.message}`,
+        json: null
+      });
+    });
     child.on("close", exitCode => {
       let json = null;
       try { json = JSON.parse(stdout); } catch {}
@@ -129,7 +152,7 @@ async function sha256(file) {
   return hash.digest("hex");
 }
 
-async function probeBrowser() {
+async function probeBrowser(baseUrl) {
   let playwright;
   try {
     playwright = await import("@playwright/test");
@@ -137,47 +160,58 @@ async function probeBrowser() {
     return { error: `Playwright konnte nicht geladen werden: ${error.message}` };
   }
   let browser;
+  let context;
+  let page;
+  let tracingStarted = false;
   const events = {
     console: [],
     pageErrors: [],
     requestFailures: [],
     httpErrors: [],
     scripts: [],
-    requests: []
+    requests: [],
+    cleanupErrors: []
   };
   try {
     browser = await playwright.chromium.launch({ headless: true });
-    const context = await browser.newContext({
+    context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
       locale: "de-DE",
-      timezoneId: "Europe/Berlin"
+      timezoneId: "Europe/Berlin",
+      serviceWorkers: "block"
     });
     await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
-    const page = await context.newPage();
-    page.on("console", message => events.console.push({ type: message.type(), text: message.text() }));
-    page.on("pageerror", error => events.pageErrors.push(error.message));
-    page.on("requestfailed", request => events.requestFailures.push({
-      url: request.url(),
-      failure: request.failure()?.errorText || null
-    }));
-    page.on("request", request => events.requests.push(request.url()));
-    page.on("response", response => {
-      if (response.status() >= 400) events.httpErrors.push({
-        status: response.status(), url: response.url()
+    tracingStarted = true;
+    const captureEvents = target => {
+      target.on("console", message => events.console.push({
+        type: message.type(),
+        text: message.text()
+      }));
+      target.on("pageerror", error => events.pageErrors.push(error.message));
+      target.on("requestfailed", request => events.requestFailures.push({
+        url: request.url(),
+        failure: request.failure()?.errorText || null
+      }));
+      target.on("request", request => events.requests.push(request.url()));
+      target.on("response", response => {
+        if (response.status() >= 400) events.httpErrors.push({
+          status: response.status(),
+          url: response.url()
+        });
       });
-    });
-    await page.goto("http://127.0.0.1:4173/slzb-v3/index.html");
-    for (const script of [
-      "slzb-v3/features/events/competition-result-view-model.js",
+    };
+    page = await context.newPage();
+    captureEvents(page);
+    await page.goto(`${baseUrl}/tests/e2e/blank.html`);
+    const scriptLoading = await loadScriptsOnce(page, [
       "slzb-v3/features/media/image-crop.js",
+      "slzb-v3/features/athletes/athlete-renderers.js",
+      "slzb-v3/features/events/competition-result-view-model.js",
       "slzb-v3/features/output/podium-output.js",
-      "slzb-v3/features/output/dynamic-result-presentation.js",
       "slzb-v3/features/output/sports-story-output.js",
-      "slzb-v3/features/athletes/athlete-renderers.js"
-    ]) {
-      await page.addScriptTag({ path: path.join(root, script) });
-    }
+      "slzb-v3/features/output/dynamic-result-presentation.js"
+    ]);
     const implementation = await page.evaluate(async () => {
       const logoResponse = await fetch("/slzb-v3/slzb-logo.png");
       let logo = null;
@@ -229,33 +263,106 @@ async function probeBrowser() {
         }
       };
     });
-    await page.goto("http://127.0.0.1:4173/slzb-v3/sports-broadcast.html?mode=manifest&transport=message&manifestId=diagnostic");
-    const broadcastProbe = await page.evaluate(() => ({
-      url: location.href,
-      manifestId: new URLSearchParams(location.search).get("manifestId"),
-      transport: new URLSearchParams(location.search).get("transport"),
-      rootPresent: Boolean(document.querySelector("#root")),
-      loadedFunctions: {
-        broadcastDynamicStandaloneHtml: typeof window.broadcastDynamicStandaloneHtml,
-        renderOriginalAthleteOutput: typeof window.renderOriginalAthleteOutput,
-        loadBroadcastManifestMode: typeof window.loadBroadcastManifestMode,
-        ausgabeSzenenSteuerung: typeof window.ausgabeSzenenSteuerung,
-        _nativeSceneController: typeof window._nativeSceneController
-      }
+
+    const parent = await context.newPage();
+    captureEvents(parent);
+    await parent.goto(`${baseUrl}/tests/e2e/blank.html`);
+    const broadcastHandshake = await parent.evaluate(() => new Promise(resolve => {
+      const manifestId = `diagnostic-${Date.now()}`;
+      const frame = document.createElement("iframe");
+      const timeout = setTimeout(() => finish({ status: "timeout" }), 10000);
+      const finish = result => {
+        clearTimeout(timeout);
+        window.removeEventListener("message", onMessage);
+        resolve(result);
+      };
+      const onMessage = event => {
+        if (event.origin !== location.origin ||
+            event.source !== frame.contentWindow ||
+            event.data?.manifestId !== manifestId) return;
+        if (event.data.type === "slzb-broadcast-ready") {
+          frame.contentWindow.postMessage({
+            type: "slzb-broadcast-manifest",
+            manifestId,
+            payload: {
+              manifest: {
+                mode: "program",
+                competition: { id: "diagnostic", name: "Diagnostic event" },
+                entries: [{
+                  discipline: "500 m",
+                  athlete_name: "Diagnostic athlete"
+                }]
+              },
+              images: []
+            }
+          }, location.origin);
+        } else if (
+          event.data.type === "slzb-broadcast-accepted" ||
+          event.data.type === "slzb-broadcast-rejected"
+        ) {
+          finish({ status: event.data.type, manifestId });
+        }
+      };
+      window.addEventListener("message", onMessage);
+      frame.src = `/slzb-v3/sports-broadcast.html?mode=manifest&transport=message&manifestId=${encodeURIComponent(manifestId)}`;
+      document.body.append(frame);
     }));
+    const broadcastProbe = await parent.evaluate(handshake => {
+      const frame = document.querySelector("iframe");
+      const child = frame?.contentWindow;
+      return {
+        ...handshake,
+        url: frame?.src || null,
+        rootPresent: Boolean(frame?.contentDocument?.querySelector("#root")),
+        rootText: frame?.contentDocument?.querySelector("#root")?.textContent || "",
+        loadedFunctions: {
+          broadcastDynamicStandaloneHtml: typeof child?.broadcastDynamicStandaloneHtml,
+          renderOriginalAthleteOutput: typeof child?.renderOriginalAthleteOutput,
+          loadBroadcastManifestMode: typeof child?.loadBroadcastManifestMode,
+          ausgabeSzenenSteuerung: typeof child?.ausgabeSzenenSteuerung,
+          _nativeSceneController: typeof child?._nativeSceneController
+        }
+      };
+    }, broadcastHandshake);
+    implementation.scriptLoading = scriptLoading;
     implementation.broadcastProbe = broadcastProbe;
     events.scripts = await page.evaluate(() =>
       performance.getEntriesByType("resource")
         .map(entry => entry.name)
         .filter(name => /\.(js|css|png|woff2)(?:$|\?)/.test(name))
     );
-    await page.screenshot({ path: path.join(browserProbeDir, "probe.png"), fullPage: true });
-    await context.tracing.stop({ path: path.join(browserProbeDir, "probe.trace.zip") });
-    await browser.close();
     return { implementation, events };
   } catch (error) {
-    if (browser) await browser.close();
     return { error: error.stack || error.message, events };
+  } finally {
+    if (page) {
+      try {
+        await page.screenshot({ path: path.join(browserProbeDir, "probe.png"), fullPage: true });
+      } catch (error) {
+        events.cleanupErrors.push(`Screenshot: ${error.message}`);
+      }
+    }
+    if (context && tracingStarted) {
+      try {
+        await context.tracing.stop({ path: path.join(browserProbeDir, "probe.trace.zip") });
+      } catch (error) {
+        events.cleanupErrors.push(`Trace: ${error.message}`);
+      }
+    }
+    if (context) {
+      try {
+        await context.close();
+      } catch (error) {
+        events.cleanupErrors.push(`Browser context: ${error.message}`);
+      }
+    }
+    if (browser) {
+      try {
+        await browser.close();
+      } catch (error) {
+        events.cleanupErrors.push(`Browser: ${error.message}`);
+      }
+    }
   }
 }
 
@@ -284,23 +391,26 @@ function summarizeTest(run) {
     for (const child of suite.suites || []) walk(child);
   };
   for (const suite of suites) walk(suite);
-  const spec = specs.find(item => item.tests?.some(test => test.status));
-  const test = spec?.tests?.[0];
-  const result = test?.results?.[0];
-  const errors = (result?.errors || []).map(error => error.message || error.value || String(error));
-  const rawStatus = result?.status || test?.status;
-  const status = rawStatus === "expected" || rawStatus === "passed" ||
-    (!rawStatus && run.exitCode === 0)
-    ? "passed"
-    : rawStatus === "unexpected"
-      ? "failed"
-      : rawStatus || (run.exitCode === 0 ? "passed" : "failed");
+  const tests = specs.flatMap(spec => spec.tests || []);
+  const results = tests.flatMap(test => test.results || []);
+  const errors = [
+    ...results.flatMap(result => result.errors || []),
+    ...(run.json.errors || [])
+  ]
+    .map(error => error.message || error.value || String(error));
+  const rawStatuses = tests.flatMap(test => (test.results || [])
+    .map(result => result.status || test.status));
+  const status = run.exitCode === 0 && (
+    rawStatuses.length
+      ? rawStatuses.every(value => value === "expected" || value === "passed")
+      : true
+  ) ? "passed" : "failed";
   const output = `${run.stdout}\n${run.stderr}`;
   const actualMatch = output.match(/Expected:.*\n.*Received: ([^\n]+)/i);
   return {
     reproduced: status !== "passed",
     status,
-    durationMs: result?.duration ?? run.durationMs,
+    durationMs: results.reduce((total, result) => total + (result.duration || 0), 0) || run.durationMs,
     errors,
     expected: actualMatch?.[1] || null,
     actual: actualMatch?.[1] || null
@@ -310,43 +420,95 @@ function summarizeTest(run) {
 function startProbeServer() {
   const server = spawn(process.execPath, ["scripts/e2e/server.mjs"], {
     cwd: root,
-    env: { ...process.env, PORT: "4173" },
+    env: { ...process.env, PORT: "0" },
     stdio: ["ignore", "pipe", "pipe"]
   });
-  return server;
+  return new Promise((resolve, reject) => {
+    let output = "";
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      server.kill();
+      reject(new Error(`E2E test server did not start: ${output}`));
+    }, 15000);
+    server.stdout.on("data", data => {
+      output += data.toString();
+      const match = output.match(/E2E server listening on (http:\/\/127\.0\.0\.1:\d+)/);
+      if (match && !settled) {
+        settled = true;
+        clearTimeout(timeout);
+        resolve({ child: server, url: match[1] });
+      }
+    });
+    server.stderr.on("data", data => { output += data.toString(); });
+    server.on("error", error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(error);
+    });
+    server.on("close", code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(new Error(`E2E test server exited (${code}): ${output}`));
+    });
+  });
 }
 
-async function waitForServer(timeoutMs = 15000) {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    try {
-      const response = await fetch("http://127.0.0.1:4173/");
-      if (response.ok) return true;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  return false;
+async function stopProbeServer(server) {
+  if (!server || server.child.exitCode !== null) return;
+  await new Promise(resolve => {
+    server.child.once("close", resolve);
+    server.child.kill();
+  });
 }
 
 const testRuns = [];
+const selfTest = {
+  id: "00-diagnostic-selftest",
+  title: "diagnostic harness self-tests",
+  file: "tests/e2e/windows-e2e-diagnostics.spec.mjs",
+  project: "windows-e2e-diagnostics",
+  category: "diagnostic-selftest",
+  grep: false
+};
+const selfTestRun = await runPlaywright(selfTest);
+testRuns.push({
+  ...selfTest,
+  ...summarizeTest(selfTestRun),
+  exitCode: selfTestRun.exitCode,
+  commandOutput: path.join(runDir, `${selfTest.id}.log.txt`)
+});
+await fsp.writeFile(
+  path.join(runDir, `${selfTest.id}.log.txt`),
+  `stdout:\n${selfTestRun.stdout}\n\nstderr:\n${selfTestRun.stderr}\n`
+);
 for (const testCase of cases) {
   const run = await runPlaywright(testCase);
   testRuns.push({
     ...testCase,
     ...summarizeTest(run),
     exitCode: run.exitCode,
-    commandOutput: path.join(outputDir, `${testCase.id}.log.txt`)
+    commandOutput: path.join(runDir, `${testCase.id}.log.txt`)
   });
   await fsp.writeFile(
-    path.join(outputDir, `${testCase.id}.log.txt`),
+    path.join(runDir, `${testCase.id}.log.txt`),
     `stdout:\n${run.stdout}\n\nstderr:\n${run.stderr}\n`
   );
 }
 
-const probeServer = startProbeServer();
-await waitForServer();
-const probe = await probeBrowser();
-if (!probeServer.killed) probeServer.kill();
+let probe = null;
+let probeServer = null;
+try {
+  probeServer = await startProbeServer();
+  probe = await probeBrowser(probeServer.url);
+} catch (error) {
+  probe = { error: error.stack || error.message };
+} finally {
+  await stopProbeServer(probeServer);
+}
 
 const fixtureFiles = [
   "tests/output/fixtures/athlete-006b1b-reference.png",
@@ -380,14 +542,26 @@ const podiumSource = staticSources["slzb-v3/features/output/podium-output.js"];
 const sportsSource = staticSources["slzb-v3/features/output/sports-story-output.js"];
 const athleteSource = staticSources["slzb-v3/features/athletes/athlete-renderers.js"];
 const broadcastSource = staticSources["slzb-v3/sports-broadcast.html"];
+const probeEvents = probe?.events;
+const browserProbePassed =
+  probe?.implementation?.broadcastProbe?.status === "slzb-broadcast-accepted" &&
+  probe?.implementation?.scriptLoading?.loaded?.length === 6 &&
+  probeEvents?.pageErrors?.length === 0 &&
+  probeEvents?.requestFailures?.length === 0 &&
+  probeEvents?.httpErrors?.length === 0 &&
+  probeEvents?.console?.every(message => message.type !== "error") &&
+  probeEvents?.cleanupErrors?.length === 0;
 
 const summary = {
-  status: testRuns.every(testCase => testCase.status === "passed")
+  status: testRuns.every(testCase => testCase.status === "passed") && browserProbePassed
     ? "ALL_PLAYWRIGHT_CASES_PASSED"
     : "E2E_FAILURES_RECORDED",
+  runId,
   generatedAt: new Date().toISOString(),
   repository: "pfeiffse/slzb-erfolge",
-  expectedBasisCommit: "29c9db0542034f152589c8e796889a2f08ed8a87",
+  basisBranch: expectedBasisBranch,
+  targetBranch: "agent/OUTPUT-006B7c1d-windows-initialization-fixes",
+  expectedBasisCommit,
   headCommit: gitValue(["rev-parse", "HEAD"]),
   branch: gitValue(["branch", "--show-current"]),
   workingTree: gitValue(["status", "--porcelain"]),
@@ -404,7 +578,7 @@ const summary = {
     })()
   },
   staticImplementation: {
-      podumCanonicalPhases: fs.readFileSync(
+    podiumCanonicalPhases: fs.readFileSync(
         path.join(root, "tests/e2e/podium-workspace.spec.mjs"),
         "utf8"
       ).includes('["intro", "place-3", "place-2", "place-1", "podium"]'),
@@ -435,6 +609,8 @@ const report = `# Windows E2E Diagnostics
 
 - Generated: ${summary.generatedAt}
 - Repository: ${summary.repository}
+- Basis branch: ${summary.basisBranch}
+- Target branch: ${summary.targetBranch}
 - Branch: ${summary.branch || "unknown"}
 - HEAD: ${summary.headCommit || "unknown"}
 - Expected basis: ${summary.expectedBasisCommit}
@@ -448,7 +624,7 @@ const report = `# Windows E2E Diagnostics
 - Locale: ${summary.environment.locale || "unknown"}
 - Timezone: ${summary.environment.timezone}
 
-## Ten reproduced cases
+## Diagnostic self-test and ten targeted E2E cases
 
 | ID | Test | Status | Duration | Category | Reproduction |
 |---|---|---|---:|---|---|
@@ -457,11 +633,12 @@ ${caseRows}
 ## Browser probe
 
 Browser console, page errors, failed requests and HTTP errors are stored in \`diagnostics-summary.json\`.
-The browser trace is \`probe/probe.trace.zip\` and the screenshot is \`probe/probe.png\`.
+The valid parent/iframe handshake status is \`${summary.browserProbe?.implementation?.broadcastProbe?.status || "unavailable"}\`.
+The browser trace is \`runs/${runId}/probe/probe.trace.zip\` and the screenshot is \`runs/${runId}/probe/probe.png\`.
 
 ## Implementation evidence
 
-- Canonical PODIUM phases: ${summary.staticImplementation.podumCanonicalPhases ? "present" : "not found"}
+- Canonical PODIUM phases: ${summary.staticImplementation.podiumCanonicalPhases ? "present" : "not found"}
 - Manifest message transport: ${summary.staticImplementation.podiumManifestMessageMode ? "present" : "not found"}
 - Native scene controller: ${summary.staticImplementation.podiumSceneController ? "present" : "not found"}
 - Sports-story validation: ${summary.staticImplementation.sportsStoryValidationPresent ? "present" : "not found"}
@@ -477,12 +654,13 @@ This report separates confirmed reproduction from implementation evidence. A pas
 
 ## Complete logs
 
-Per-test logs are stored next to this report; Playwright traces and screenshots remain in \`playwright/<case-id>/\`.
+Per-test logs and Playwright traces are stored under \`runs/${runId}/\`; prior runs are retained.
 `;
 
 await fsp.writeFile(path.join(outputDir, "diagnostics-report.md"), report);
 
-const failed = testRuns.filter(testCase => testCase.status !== "passed").length;
+const failed = testRuns.filter(testCase => testCase.status !== "passed").length +
+  (browserProbePassed ? 0 : 1);
 console.log(`Diagnostics report: ${path.join(outputDir, "diagnostics-report.md")}`);
 console.log(`Diagnostics summary: ${path.join(outputDir, "diagnostics-summary.json")}`);
 console.log(`Status: ${summary.status}; failures: ${failed}`);

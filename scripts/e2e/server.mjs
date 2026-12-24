@@ -8,6 +8,7 @@ const root = path.resolve(
   "../.."
 );
 const appRoot = path.join(root, "slzb-v3");
+const productionBasePath = "/slzb-erfolge/slzb-v3";
 const port = Number(process.env.PORT ?? 4173);
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -20,7 +21,7 @@ const contentTypes = new Map([
   [".woff2", "font/woff2"]
 ]);
 
-http.createServer((request, response) => {
+const server = http.createServer((request, response) => {
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
@@ -34,14 +35,21 @@ http.createServer((request, response) => {
     return;
   }
 
+  const isProductionAppPath =
+    pathname === productionBasePath ||
+    pathname.startsWith(`${productionBasePath}/`);
   const requestedPath = pathname === "/"
     ? path.join(root, "index.html")
-    : path.resolve(root, `.${pathname}`);
+    : isProductionAppPath
+      ? path.resolve(appRoot, `.${pathname.slice(productionBasePath.length)}`)
+      : path.resolve(root, `.${pathname}`);
   const isPublicPage = requestedPath === path.join(root, "index.html");
+  const isBlankE2eFixture =
+    requestedPath === path.join(root, "tests/e2e/blank.html");
   const isAppAsset =
     requestedPath === appRoot ||
     requestedPath.startsWith(`${appRoot}${path.sep}`);
-  if (!isPublicPage && !isAppAsset) {
+  if (!isPublicPage && !isBlankE2eFixture && !isAppAsset) {
     response.writeHead(404).end("Not found");
     return;
   }
@@ -65,6 +73,9 @@ http.createServer((request, response) => {
     return;
   }
   fs.createReadStream(filePath).pipe(response);
-}).listen(port, "127.0.0.1", () => {
-  console.log(`E2E server listening on http://127.0.0.1:${port}`);
+});
+
+server.listen(port, "127.0.0.1", () => {
+  const address = server.address();
+  console.log(`E2E server listening on http://127.0.0.1:${address.port}`);
 });
