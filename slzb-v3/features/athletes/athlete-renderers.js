@@ -39,9 +39,18 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
   zeichneSlzbHeader(ctx, W, H, opts.sportart||'SLZB', '', akzent);
 
   // Glasbox unten
-  const erfolgTextP = (opts.erfolge||[]).length > 0
-    ? (opts.erfolge||[]).join(' | ')
+  const erfolge = opts.erfolge || [];
+  const erfolgTextP = erfolge.length > 0
+    ? erfolge.join(' | ')
     : null;
+  const nameText = [opts.vorname, opts.nachname].filter(Boolean).join(' ') ||
+    String(opts.name || '');
+  const fitNames = nameText.length > 32;
+  const inferredNameParts = fitNames && !opts.vorname && !opts.nachname
+    ? nameText.trim().split(/\s+/)
+    : [];
+  const vorname = opts.vorname || inferredNameParts[0] || '';
+  const nachname = opts.nachname || inferredNameParts.slice(1).join(' ');
 
   // Ort + Veranstaltung kombinieren
   const wettbewerbMitOrt = opts.ort
@@ -50,9 +59,12 @@ async function zeichneAthletPortrait(ctx, W, H, opts) {
 
   zeichneSlzbKarte(ctx, W, H, {
     subtitle: opts.kader || opts.sportart || '',
-    vorname: opts.vorname || '',
-    nachname: opts.nachname || '',
-    titel: (!opts.vorname && !opts.nachname) ? opts.name : null,
+    vorname,
+    nachname,
+    fitNames,
+    fitResults: erfolge.length > 3 ||
+      erfolge.some(result => String(result).length > 60),
+    titel: (!vorname && !nachname) ? opts.name : null,
     zusatz: opts.klasse || null,
     wettbewerb: wettbewerbMitOrt,
     ergebnis: erfolgTextP,

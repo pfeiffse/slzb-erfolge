@@ -274,8 +274,14 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
       ? String(opts.ergebnis).split(' | ').filter(line => line.trim())
       : String(opts.ergebnis).split('\n').filter(line => line.trim()))
     : [];
-  const fitMultipleResults = Boolean(opts.fitResults && resultEntries.length > 1);
   const resultWidth = cardW - cardPad*2;
+  if (opts.fitResults && resultEntries.length === 1) {
+    ctx.font = '600 26px Montserrat, Arial, sans-serif';
+  }
+  const fitMultipleResults = Boolean(opts.fitResults && (
+    resultEntries.length > 1 ||
+    (resultEntries.length === 1 && ctx.measureText(resultEntries[0]).width > resultWidth)
+  ));
   let estimatedResultLineCount = resultEntries.length;
   if (fitMultipleResults) {
     ctx.font = '600 26px Montserrat, Arial, sans-serif';
@@ -597,7 +603,7 @@ function zeichneSlzbKarte(ctx, W, H, opts, akzent='rot') {
     const ergZeilen = ergRaw.includes(' | ')
       ? ergRaw.split(' | ').filter(z=>z.trim())
       : ergRaw.split('\n').filter(z=>z.trim());
-    const istMehrzeilig = ergZeilen.length > 1;
+    const istMehrzeilig = ergZeilen.length > 1 || fitMultipleResults;
     const ergSz = istMehrzeilig
       ? Math.max(Math.round(H*0.012), Math.min(Math.round(H*0.015), Math.floor((cardH * 0.45) / (ergZeilen.length * 1.4))))
       : Math.round(H*0.018);

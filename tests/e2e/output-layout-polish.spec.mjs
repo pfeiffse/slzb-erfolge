@@ -720,12 +720,25 @@ test("social, reel and A3 output layouts render without clipping", async ({ page
   await motionOffPage.close();
 });
 
-test("event previews, monitor HTML and result broadcast reuse the same layouts", async ({ page }) => {
+test("event previews, monitor HTML and result broadcast reuse the same layouts", async ({ page }, testInfo) => {
+  const browserErrors = [];
   await page.goto("/tests/e2e/blank.html");
   await page.evaluate(() => {
     const base = document.createElement("base");
     base.href = "/slzb-v3/";
     document.head.append(base);
+  });
+  page.on("console", message => {
+    if (message.type() === "error") browserErrors.push(message.text());
+  });
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("requestfailed", request =>
+    browserErrors.push(`${request.url()}: ${request.failure()?.errorText || "request failed"}`)
+  );
+  page.on("response", response => {
+    if (response.status() >= 400) {
+      browserErrors.push(`${response.status()} ${response.url()}`);
+    }
   });
   for (const script of [
     "slzb-v3/features/events/competition-result-view-model.js",
@@ -897,26 +910,70 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     contentType: "application/javascript",
     body: "window.SLZB_CONFIG={supabaseUrl:location.origin,supabaseAnonKey:'test'};"
   }));
+  const directProfile = {
+    ...fixture.profile,
+    name: "Alexandria Wilhelmine Maximiliane von Hohenstein Beispiel Athletin"
+  };
+  const directResults = [
+    {
+      id: "athlete-r1", athlete_profile_id: "p1", competition_id: "event",
+      result_type: "individual", discipline: "100 m Freistil", round: "Finale",
+      result_text: "12,34 s", placement: 2, medal: "Silber",
+      source_data: { _import: { category: "U18" } }
+    },
+    {
+      id: "athlete-r2", athlete_profile_id: "p1", competition_id: "event",
+      result_type: "individual",
+      discipline: "200 m Freistil im überregionalen Nachwuchswettbewerb mit verlängerter Qualifikationsrunde",
+      round: "Halbfinale", placement: 3, medal: "Bronze",
+      source_data: { _import: { category: "U18", result_status: "DNF" } }
+    },
+    {
+      id: "athlete-r3", athlete_profile_id: "p1", competition_id: "event",
+      result_type: "individual", discipline: "400 m Freistil", round: "Finale",
+      result_value: 271.26, result_unit: "s",
+      source_data: { _import: { category: "U20" } }
+    },
+    {
+      id: "athlete-r4", athlete_profile_id: "p1", competition_id: "event",
+      result_type: "individual",
+      discipline: "800 m Freistil bei den offenen Berliner Meisterschaften",
+      round: "Vorlauf", result_text: "9:12,87 min",
+      source_data: { _import: { category: "Offene Klasse" } }
+    }
+  ];
   await page.route("**/rest/v1/**", route => {
     const table = new URL(route.request().url()).pathname.split("/").at(-1);
     const values = {
-      athleten_profile: [fixture.profile],
+      athleten_profile: [directProfile],
       competitions: [fixture.competition],
-      competition_results: fixture.rows,
+      competition_results: directResults,
       competition_result_participants: [],
       datenschutz_widerspruch: []
     };
     return route.fulfill({ json: values[table] || [] });
   });
-  await page.goto("/slzb-v3/sports-broadcast.html?mode=athlete&athleteId=p1&competitionId=event&format=events");
-  const athleteOutput = page.locator("#root #original-athlete-output");
-  await expect(athleteOutput).toBeVisible();
-  await expect.poll(() => athleteOutput.evaluate(image =>
-    [image.naturalWidth, image.naturalHeight]
-  )).toEqual([1080, 1350]);
-  await expect(page.locator("#root #original-athlete-stage")).toHaveAttribute("data-target-width", "1920");
-  await expect(page.locator("#root #original-athlete-stage")).toHaveAttribute("data-target-height", "1080");
-  await expect(page.locator("#broadcast-video-export")).toBeHidden();
+  for (const target of [
+    { format: "events", width: 1920, height: 1080 },
+    { format: "split", width: 1080, height: 1215 },
+    { format: "reel", width: 1080, height: 1920 }
+  ]) {
+    await page.setViewportSize({ width: target.width, height: target.height });
+    await page.goto(`/slzb-v3/sports-broadcast.html?mode=athlete&athleteId=p1&competitionId=event&format=${target.format}`);
+    const athleteOutput = page.locator("#root #original-athlete-output");
+    const stage = page.locator("#root #original-athlete-stage");
+    await expect(athleteOutput).toBeVisible();
+    await expect.poll(() => athleteOutput.evaluate(image =>
+      [image.naturalWidth, image.naturalHeight]
+    )).toEqual([target.width, target.height]);
+    await expect(stage).toHaveAttribute("data-target-width", String(target.width));
+    await expect(stage).toHaveAttribute("data-target-height", String(target.height));
+    await expect(page.locator("#broadcast-video-export")).toBeHidden();
+    await page.screenshot({
+      path: testInfo.outputPath(`athlete-${target.format}.png`)
+    });
+  }
+  expect(browserErrors).toEqual([]);
 });
 
 test("full, split, and reel stages reuse the original athlete PNG without overlays", async ({ page }, testInfo) => {

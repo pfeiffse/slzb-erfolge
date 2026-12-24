@@ -485,8 +485,8 @@ test('A3 team members keep canonical order, separators and complete long names',
     .join(' · '));
 });
 
-test('DNS, DNF and DSQ never render as a place or medal', () => {
-  for (const status of ['DNS', 'DNF', 'DSQ']) {
+test('non-finishing result statuses suppress stale places and medals in story outputs', () => {
+  for (const status of ['DNS', 'DNF', 'DSQ', 'WDR', 'ABORTED']) {
     const row = result(`status-${status}`, {
       sportingStatus: status,
       placement: 1,
@@ -501,7 +501,34 @@ test('DNS, DNF and DSQ never render as a place or medal', () => {
     assert.equal(model.results[0].medal, null);
     assert.equal(model.results[0].resultText, '12,34 s');
     assert.match(createSportsStoryPrintHtml(model), new RegExp(status));
+    const screenHtml = createSportsStoryScreenHtml(model);
+    assert.match(screenHtml, new RegExp(status));
+    assert.doesNotMatch(screenHtml, /1\. Platz|Gold/);
   }
+
+  for (const [placement, medal] of [[1, 'Gold'], [2, 'Silber'], [3, 'Bronze']]) {
+    const row = result(`regular-place-${placement}`, { placement, medal });
+    const model = createSportsStoryViewModel(
+      definition('single-result', [row.id]),
+      [row],
+      competition
+    );
+    assert.equal(model.results[0].placement, placement);
+    assert.equal(model.results[0].medal, medal);
+  }
+
+  const missingStatus = {
+    ...result('missing-status', { placement: 1, medal: 'Gold' }),
+    source_data: { _import: { category: 'U18' } }
+  };
+  const missingStatusModel = createSportsStoryViewModel(
+    definition('single-result', [missingStatus.id]),
+    [missingStatus],
+    competition
+  );
+  assert.equal(missingStatusModel.results[0].sportingStatus, 'OK');
+  assert.equal(missingStatusModel.results[0].placement, 1);
+  assert.equal(missingStatusModel.results[0].medal, 'Gold');
 });
 
 test('only explicitly approved profile media enters the story model', async () => {

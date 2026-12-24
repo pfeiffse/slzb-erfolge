@@ -40,6 +40,7 @@ body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broa
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation-performance .detail.result{font-size:clamp(24px,6vw,65px)}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation-performance .result-placement{font-size:clamp(18px,3.8vw,41px)}
 body[data-broadcast-mode="result"] .result-presentation .headline{overflow-wrap:normal!important;word-break:normal!important}
+body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .result-presentation .headline{width:100%}
 body[data-broadcast-mode="result"] .result-presentation .headline.single-word-fallback{overflow-wrap:anywhere!important}
 body[data-broadcast-mode="result"] #broadcast-video-export{display:none!important}
 body[data-broadcast-motion="off"] .athlete-meta,body[data-broadcast-motion="off"] .athlete-text,body[data-broadcast-motion="off"] .athlete-wins{opacity:1!important;transform:none!important}
@@ -635,7 +636,7 @@ body[data-broadcast-format="story"] .program-progress{
     width:calc(100vw - 24px);
   }
 }
-</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261216-output-006b1b"></script><script src="features/athletes/athlete-renderers.js?v=20261217-output-006b2c"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261221-output-006b7b"></script><script>
+</style><style>@media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] *,body[data-broadcast-mode="result"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}body[data-broadcast-mode="team"] .detail,body[data-broadcast-mode="result"] .detail{opacity:1!important;transform:none!important}}</style></head><body><main id="root"></main><div id="wipe" class="wipe"></div><script src="config.js"></script><script src="features/media/image-crop.js?v=20261218-output-006b3-5c"></script><script src="poster.js?v=20261224-output-006b7c1b"></script><script src="features/athletes/athlete-renderers.js?v=20261224-output-006b7c1b"></script><script src="features/output/podium-output.js?v=20261218-output-006b3-5e"></script><script src="features/output/sports-story-output.js?v=20261224-output-006b7c1b"></script><script>
 const P=new URLSearchParams(location.search),D=Math.min(12000,Math.max(8000,+P.get('sceneDuration')||10000));let items=[],i=0,sports={},sb=null,athletes=[],athleteIndex=0,sceneCount=0;
 const SPORT_NAMES={SP01:'Basketball',SP02:'Beachvolleyball',SP03:'Bogenschießen',SP04:'Boxen',SP05:'Eishockey',SP06:'Eiskunstlauf',SP07:'Eisschnelllauf',SP08:'Gewichtheben',SP09:'Handball',SP10:'Judo',SP11:'Leichtathletik',SP12:'Para-Schwimmen',SP13:'Radsport',SP14:'Schwimmen',SP15:'Turnen (männlich)',SP16:'Volleyball',SP17:'Wasserspringen',SP18:'Fußball'};
 function resolveSportName(value){const raw=String(value??'').trim(),key=raw.toUpperCase();return sports[raw]||sports[key]||SPORT_NAMES[key]||'SPORT';}
@@ -688,16 +689,25 @@ function broadcastFitTeamName(node){
   const context=canvas.getContext('2d');
   if(!context||!longestWord)return;
   const style=getComputedStyle(node);
+  const letterSpacing=parseFloat(style.letterSpacing)||0;
+  const renderedWord=style.textTransform==='uppercase'
+    ?word=>word.toLocaleUpperCase('de-DE')
+    :word=>word;
+  const wordWidth=word=>{
+    const text=renderedWord(word);
+    return context.measureText(text).width+
+      Math.max(0,Array.from(text).length-1)*letterSpacing;
+  };
   while(size>minimum){
     node.style.fontSize=size+'px';
     context.font=`${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
-    if(context.measureText(longestWord).width<=available &&
+    if(wordWidth(longestWord)<=available &&
       node.scrollWidth<=node.clientWidth+1)return;
     size-=1;
   }
   node.style.fontSize=minimum+'px';
   context.font=`${style.fontStyle} ${style.fontWeight} ${minimum}px ${style.fontFamily}`;
-  if(context.measureText(longestWord).width>available){
+  if(wordWidth(longestWord)>available){
     node.classList.add('single-word-fallback');
   }
 }
@@ -1372,7 +1382,7 @@ async function loadTargetAthleteMode(){
   }
 
   if(
-    ['events','split','story'].includes(format)
+    ['events','split','story','reel'].includes(format)
   ){
     if(typeof athletAusgabeAlsBild!=='function'){
       throw Error('Originalrenderer für die Athletenausgabe nicht verfügbar.');
@@ -1393,15 +1403,27 @@ async function loadTargetAthleteMode(){
       kader:athlete.kader||'',
       klasse:athlete.klasse||'',
       ziel:competition?.name||'',
-      erfolge:athleteResults.slice(0,6).map(result=>
-        [
+      erfolge:athleteResults.slice(0,6).map(result=>{
+        const sportingStatus=sportsStorySourceStatus(result,result);
+        const blocked=sportsStoryStatusBlocks(sportingStatus);
+        return [
           result.discipline,
+          result.source_data?._import?.category,
           result.round,
-          result.result_text,
-          result.placement?result.placement+' . Platz':'',
-          result.medal
-        ].filter(Boolean).join(' · ')
-      ),
+          result.result_text||
+            (result.result_value!=null
+              ?[
+                result.result_value,
+                result.result_unit
+              ].filter(Boolean).join(' ')
+              :null),
+          blocked?null:result.placement?result.placement+' . Platz':'',
+          blocked?null:result.medal,
+          sportingStatus&&!['OK','VALID','RESULT'].includes(sportingStatus.toUpperCase())
+            ?sportingStatus
+            :null
+        ].filter(Boolean).join(' · ');
+      }),
       bild
     },
     format==='events'?1920:
@@ -1419,7 +1441,7 @@ async function loadTargetAthleteMode(){
     athlete,
     competition || {},
     athleteResults.map(result=>{
-      const sportingStatus=String(result.source_data?._import?.result_status||'').trim();
+      const sportingStatus=sportsStorySourceStatus(result,result);
       const blocked=sportsStoryStatusBlocks(sportingStatus);
       return {
         id:result.id,
@@ -1570,6 +1592,7 @@ function renderTeamIntro(
         </div>
       </section>
     `;
+    broadcastFitTeamName(root.querySelector('.headline'));
     return;
   }
 
@@ -1676,6 +1699,7 @@ function renderTeamSummary(
         </div>
       </section>
     `;
+    broadcastFitTeamName(root.querySelector('.headline'));
     root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
     return;
   }
@@ -1707,6 +1731,7 @@ function renderTeamSummary(
         </div>
       </section>
     `;
+    broadcastFitTeamName(root.querySelector('.headline'));
     return;
   }
 
@@ -2072,6 +2097,39 @@ function renderTeamScene(scene){
   }
 }
 
+function broadcastResultScenesHaveOverflow(){
+  if(document.body.dataset.broadcastMode!=='result')return false;
+  const activeIndex=teamSceneIndex;
+  const previousViewport=window._broadcastOutputViewport;
+  try{
+    for(const scene of teamScenes){
+      if(scene.type==='athlete')continue;
+      renderTeamScene(scene);
+      const rendered=root.querySelector('.scene');
+      const content=rendered?.querySelector('.content');
+      if(!rendered||!content){
+        throw new Error('Dynamische Ergebnis-Szene konnte nicht geprüft werden.');
+      }
+      const sceneBounds=rendered.getBoundingClientRect();
+      const contentBounds=content.getBoundingClientRect();
+      if(
+        content.scrollWidth>content.clientWidth+1||
+        contentBounds.left<sceneBounds.left-1||
+        contentBounds.right>sceneBounds.right+1||
+        contentBounds.top<sceneBounds.top-1||
+        contentBounds.bottom>sceneBounds.bottom+1
+      ){
+        return true;
+      }
+    }
+    return false;
+  }finally{
+    if(previousViewport===undefined)delete window._broadcastOutputViewport;
+    else window._broadcastOutputViewport=previousViewport;
+    renderTeamScene(teamScenes[activeIndex]||teamScenes[0]);
+  }
+}
+
 function positionOriginalAthleteOutput(stage,image,output,width,height){
   const layout=athletAusgabeSzenenLayout(output,'events',width,height);
   stage.dataset.targetWidth=layout.targetWidth;
@@ -2088,11 +2146,22 @@ function positionOriginalAthleteOutput(stage,image,output,width,height){
 }
 
 function renderOriginalAthleteOutput(output,athlete=null){
+  const mode=document.body.dataset.broadcastMode;
+  const format=document.body.dataset.broadcastFormat||'events';
+  const targetDimensions={
+    events:[1920,1080],
+    split:[1080,1215],
+    story:[1080,1920],
+    reel:[1080,1920]
+  }[format];
+  const isDynamicAthleteOutput=broadcastParam('mode')==='athlete'&&targetDimensions&&
+    output?.width===targetDimensions[0]&&output?.height===targetDimensions[1];
   if(
     !output?.dataUrl||
     !(
       (output.width===1080&&output.height===1350)||
-      (document.body.dataset.broadcastMode==='result'&&output.width===1920&&output.height===1080)
+      (mode==='result'&&output.width===1920&&output.height===1080)||
+      isDynamicAthleteOutput
     )
   ){
     throw Error('Originalausgabe hat ein ungültiges Format.');
@@ -2105,7 +2174,6 @@ function renderOriginalAthleteOutput(output,athlete=null){
     return;
   }
 
-  const format=document.body.dataset.broadcastFormat||'events';
   document.body.dataset.originalAthleteOutput='true';
   const exportPanel=document.getElementById('broadcast-video-export');
   if(exportPanel)exportPanel.hidden=true;
@@ -2164,6 +2232,9 @@ function renderOriginalAthleteOutput(output,athlete=null){
 function broadcastResultStandaloneHtml(){
   if(document.body.dataset.broadcastMode!=='result'||teamScenes.length<3){
     throw new Error('Standalone-Export für die dynamische Einzelergebnis-Präsentation nicht verfügbar.');
+  }
+  if(broadcastResultScenesHaveOverflow()){
+    throw new Error('Die Angaben passen nicht vollständig in die Szenen. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.');
   }
   const presentation=teamScenes[0]?.athlete?.presentation||teamScenes[0]?.presentation;
   if(!presentation?.resultId&&!presentation?.result?.id){
@@ -2243,7 +2314,13 @@ document.getElementById('next').addEventListener('click',controller.next);
 }
 
 function broadcastResultStandaloneHerunterladen(){
-  const html=broadcastResultStandaloneHtml();
+  let html;
+  try{
+    html=broadcastResultStandaloneHtml();
+  }catch(error){
+    broadcastTargetError(error.message||'Die Standalone-Ausgabe konnte nicht erstellt werden.');
+    return;
+  }
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const link=document.createElement('a');
   link.href=url;

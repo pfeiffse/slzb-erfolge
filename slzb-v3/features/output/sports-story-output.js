@@ -1772,6 +1772,23 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       } else if (event.data.type === 'slzb-broadcast-accepted' && sent) {
         cleanup();
         try {
+          if (manifest.mode === 'result') {
+            const checkOverflow = frame.contentWindow.broadcastResultScenesHaveOverflow;
+            if (typeof checkOverflow !== 'function') {
+              currentViewModel = null;
+              createButton.disabled = true;
+              errorArea.textContent = 'Die dynamische Szenenprüfung ist nicht verfügbar. Bitte lade die Seite neu.';
+              errorArea.hidden = false;
+              return;
+            }
+            if (checkOverflow.call(frame.contentWindow)) {
+              currentViewModel = null;
+              createButton.disabled = true;
+              errorArea.textContent = 'Die Angaben passen nicht vollständig in die Szenen. Bitte Ergebnisse auswählen oder die Auswahl reduzieren.';
+              errorArea.hidden = false;
+              return;
+            }
+          }
           outputHtml = manifest.mode === 'team-result'
             ? frame.contentWindow.broadcastDynamicStandaloneHtml()
             : frame.contentWindow.broadcastResultStandaloneHtml();

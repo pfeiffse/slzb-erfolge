@@ -1203,8 +1203,8 @@ test("sports-story formats render representative previews and standalone exports
       {
         id: "story-r2", competition_id: "story-event", athlete_profile_id: "p1",
         result_type: "individual", discipline: "Mehrkampf 500 m/1500 m/1000 m/3000 m", round: "Finale",
-        placement: 2, result_text: "25,67 s", status: "bestaetigt",
-        source_data: { _import: { category: "U18", result_status: "OK" } },
+        placement: 2, medal: "Silber", result_text: null, status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "DNF" } },
         participants: participants(["p1"], ["Alex Strongfield"])
       },
       {
@@ -1341,7 +1341,7 @@ test("sports-story formats render representative previews and standalone exports
     await frame.screenshot({ path: testInfo.outputPath(filename) });
     return frame;
   };
-  const verifyOffline = async expectedName => {
+  const verifyOffline = async (expectedName, screenshot = null) => {
     const download = page.waitForEvent("download");
     await page.locator("#sports-story-create-button").click();
     const html = await readFile(await (await download).path(), "utf8");
@@ -1352,6 +1352,17 @@ test("sports-story formats render representative previews and standalone exports
     await offline.setContent(html);
     await expect(offline.locator("body")).toContainText(expectedName);
     await expect(offline.locator(".athlete-photo.crop-photo")).toHaveCSS("background-image", /data:image/);
+    if (screenshot === "athlete-dnf-standalone.png") {
+      const root = offline.locator("#root");
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        if ((await root.innerText()).includes("DNF")) break;
+        await offline.evaluate(() => document.querySelector("#next").click());
+      }
+      await expect(root).toContainText("DNF");
+      await expect(root).not.toContainText("2. Platz");
+      await expect(root).not.toContainText("Silber");
+    }
+    if (screenshot) await offline.screenshot({ path: testInfo.outputPath(screenshot) });
     await offline.close();
   };
 
@@ -1377,7 +1388,10 @@ test("sports-story formats render representative previews and standalone exports
       .elementHandle().then(handle => handle.contentFrame());
     expect(await singleChild.evaluate(() => teamScenes.filter(scene => scene.type === "intro")
       .map(scene => scene.results[0].id))).toEqual(["story-r1"]);
-    await verifyOffline("Alex Strongfield");
+    await verifyOffline(
+      "Alex Strongfield",
+      screen === "screen-16x9" ? "single-full-standalone.png" : null
+    );
   }
   await preview("screen-split", true);
   const split = await screenshotFrame("Vorschau des dynamischen Einzelergebnisses", "single-split.png");
@@ -1405,8 +1419,23 @@ test("sports-story formats render representative previews and standalone exports
     await preview(screen, true);
     if (screen === "screen-16x9") {
       await screenshotFrame("Vorschau der dynamischen Athleten-Ergebnisse", "athlete-full.png");
+      const dnfFrame = await page.getByTitle("Vorschau der dynamischen Athleten-Ergebnisse")
+        .elementHandle().then(handle => handle.contentFrame());
+      const root = dnfFrame.locator("#root");
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        if ((await root.innerText()).includes("DNF")) break;
+        await dnfFrame.evaluate(() => window._nativeSceneController.next());
+      }
+      await expect(root).toContainText("DNF");
+      await expect(root).not.toContainText("2. Platz");
+      await expect(root).not.toContainText("Silber");
+      await page.getByTitle("Vorschau der dynamischen Athleten-Ergebnisse")
+        .screenshot({ path: testInfo.outputPath("athlete-dnf-preview.png") });
     }
-    await verifyOffline("Alex Strongfield");
+    await verifyOffline(
+      "Alex Strongfield",
+      screen === "screen-split" ? "athlete-dnf-standalone.png" : null
+    );
   }
   await preview("reel-9x16", false);
   const reel = await screenshotFrame("Vorschau der dynamischen Athleten-Ergebnisse", "athlete-reel.png");
@@ -1829,9 +1858,11 @@ test("Broadcast Studio separates result and editorial sources and blocks unappro
 });
 
 test("single-result overflow and conflicting categories block sports-story exports", async ({ page }) => {
-  const names = Array.from({ length: 24 }, (_, index) =>
-    `Relay Participant ${index + 1} With A Name That Must Remain Fully Visible`
-  );
+  const athleteName = "Alexandria Wilhelmine Maximiliane von Hohenstein-Beispiel-Athletin";
+  const overflowText = Array.from(
+    { length: 24 },
+    (_, index) => `Leistungsgruppe ${index + 1} der Berliner Meisterschaft`
+  ).join(" ");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/events/competition-result-view-model.js") });
@@ -1843,27 +1874,27 @@ test("single-result overflow and conflicting categories block sports-story expor
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/broadcast-studio.js") });
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/sports-story-output.js") });
   await page.evaluate(() => { window.ladeMontserrat = async () => {}; });
-  await page.evaluate(participantNames => {
-    const participants = participantNames.map((name, index) => ({
-      athlete_profile_id: `relay-profile-${index + 1}`,
-      participant_role: "Läufer",
-      position: index + 1,
-      profile: { id: `relay-profile-${index + 1}`, name }
-    }));
+  await page.evaluate(({ athleteName, overflowText }) => {
+    const participants = [{
+      athlete_profile_id: "individual-profile",
+      participant_role: "athlete",
+      position: 1,
+      profile: { id: "individual-profile", name: athleteName }
+    }];
     window._competitionsVerwaltung = [{
       id: "overflow-event",
-      name: "Synthetic Relay Championship",
-      location: "Berlin",
+      name: `Synthetic Individual Championship ${overflowText}`,
+      location: `Berlin ${overflowText}`,
       results: [{
-        id: "large-relay",
+        id: "large-individual",
         competition_id: "overflow-event",
-        result_type: "relay",
-        discipline: "4 × 100 m",
-        round: "Finale",
+        result_type: "individual",
+        discipline: `Individuelle 100 m Freistil ${overflowText}`,
+        round: `Finale ${overflowText}`,
         placement: 1,
         result_text: "49,20 s",
         status: "bestaetigt",
-        source_data: { _import: { category: "U18", result_status: "OK" } },
+        source_data: { _import: { category: `U18 ${overflowText}`, result_status: "OK" } },
         participants
       }]
     }];
@@ -1876,15 +1907,15 @@ test("single-result overflow and conflicting categories block sports-story expor
     });
     window.ladeLogo = async () => null;
     window.openSportsStoryOutput("overflow-event", "single-result");
-  }, names);
+  }, { athleteName, overflowText });
 
-  await page.locator('#sports-story-results input[value="large-relay"]').check();
+  await page.locator('#sports-story-results input[value="large-individual"]').check();
   await page.locator("#sports-story-format").selectOption("screen-16x9");
   const motion = page.locator("#sports-story-motion");
   const create = page.locator("#sports-story-create-button");
   const error = page.locator("#sports-story-error");
   const previewButton = page.locator("#sports-story-preview-button");
-  const frame = page.getByTitle("Vorschau Sports Story Monitor Full");
+  const frame = page.getByTitle("Vorschau des dynamischen Einzelergebnisses");
   for (const motionEnabled of [true, false]) {
     if (motionEnabled) await motion.check();
     else await motion.uncheck();
@@ -1893,20 +1924,60 @@ test("single-result overflow and conflicting categories block sports-story expor
     await expect(error).toContainText("passen nicht vollständig in die Szenen");
     await expect(create).toBeDisabled();
     await expect(frame).toBeVisible();
-    const output = await frame.evaluate((element, expectedNames) => {
-      const document = element.contentDocument;
-      const card = document.querySelector(".reference-result");
-      const renderedNames = card.querySelector(".reference-names").textContent;
-      const content = card.querySelector(".reference-result-content");
+    const output = await frame.evaluate((element, expected) => {
+      const child = element.contentWindow;
+      const scene = child.eval(`({
+        athlete: teamScenes[1].athletes[0].name,
+        event: teamScenes[1].competition.name,
+        location: teamScenes[1].competition.location,
+        discipline: teamScenes[1].presentation.result.discipline,
+        category: teamScenes[1].presentation.result.category,
+        round: teamScenes[1].presentation.result.round,
+        performance: teamScenes[1].presentation.result.performance
+      })`);
       return {
-        complete: expectedNames.every(name => renderedNames.includes(name)),
-        overflow: content.scrollHeight > card.clientHeight + 1 ||
-          content.scrollWidth > card.clientWidth + 1
+        complete: scene.athlete === expected.athleteName &&
+          scene.event.includes(expected.overflowText) &&
+          scene.location.includes(expected.overflowText) &&
+          scene.discipline.includes(expected.overflowText) &&
+          scene.category.includes(expected.overflowText) &&
+          scene.round.includes(expected.overflowText) &&
+          scene.performance === "49,20 s",
+        overflow: child.broadcastResultScenesHaveOverflow()
       };
-    }, names);
+    }, { athleteName, overflowText });
     expect(output.complete).toBe(true);
     expect(output.overflow).toBe(true);
   }
+
+  await test.step("relay result is rejected for the individual story", async () => {
+    await page.locator("[data-story-close]").click();
+    await page.evaluate(() => {
+      const competition = window._competitionsVerwaltung[0];
+      competition.results = [{
+        id: "invalid-relay",
+        competition_id: competition.id,
+        result_type: "relay",
+        discipline: "4 × 100 m",
+        round: "Finale",
+        placement: 1,
+        result_text: "49,20 s",
+        status: "bestaetigt",
+        source_data: { _import: { category: "U18", result_status: "OK" } },
+        participants: [
+          { athlete_profile_id: "runner-1", participant_role: "Läufer", position: 1, profile: { id: "runner-1", name: "Alex Strongfield" } },
+          { athlete_profile_id: "runner-2", participant_role: "Läufer", position: 2, profile: { id: "runner-2", name: "Sam Strongfield" } }
+        ]
+      }];
+      window.openSportsStoryOutput(competition.id, "single-result");
+    });
+    await page.locator('#sports-story-results input[value="invalid-relay"]').check();
+    await page.locator("#sports-story-format").selectOption("screen-16x9");
+    await previewButton.click();
+    await expect(error).toBeVisible();
+    await expect(error).toContainText("keine eindeutig individuelle Wertung");
+    await expect(create).toBeDisabled();
+  });
 
   await page.locator("[data-story-close]").click();
   await page.evaluate(() => {
