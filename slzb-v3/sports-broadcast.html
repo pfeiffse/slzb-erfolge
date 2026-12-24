@@ -11,6 +11,17 @@
 .result-standalone-scene.active{visibility:visible}
 body[data-broadcast-motion="off"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 body[data-broadcast-motion="off"] .detail{opacity:1!important;transform:none!important}
+/* Applied only to existing PODIUM scenes and copied into their standalone export. */
+.podium-brand{position:fixed;z-index:20;top:3vh;left:4vw;display:flex;align-items:center;gap:12px;pointer-events:none}
+.podium-brand .brand-logo{display:block;width:auto;max-width:min(24vw,240px);height:auto;max-height:7vh;object-fit:contain}
+.podium-brand .brand-text,.podium-brand .brand-label{font-size:clamp(14px,1.8vw,28px);font-weight:900;letter-spacing:.08em;text-shadow:0 2px 8px #020b18}
+.podium-brand .brand-label{position:fixed;top:3vh;right:4vw;color:#dfb84d;letter-spacing:.16em}
+.podium-footer{position:fixed;z-index:20;left:4vw;right:4vw;bottom:2vh;text-align:center;color:#e9f4fccc;font-size:clamp(10px,1.1vw,17px);font-weight:650;pointer-events:none;text-shadow:0 2px 8px #020b18}
+.podium-finish-list{display:grid!important;grid-template-columns:1fr;gap:clamp(8px,1.4vh,18px);width:min(100%,1500px);margin:0 auto}
+.podium-finish-row{display:grid;grid-template-columns:minmax(120px,.32fr) minmax(0,1.8fr) minmax(110px,.55fr);align-items:center;gap:12px;padding:clamp(10px,1.5vh,20px) clamp(14px,2vw,28px);border-left:5px solid #dfb84d;border-radius:4px;background:#063a72cc;text-align:left;font-size:clamp(14px,1.65vw,28px);font-weight:750;line-height:1.15;overflow-wrap:anywhere}
+.podium-finish-row .place{font-size:clamp(16px,1.9vw,32px);font-weight:950;color:#dfb84d}
+.podium-finish-row .name{font-size:inherit;font-style:normal;text-transform:none;letter-spacing:normal;line-height:inherit;max-width:none}
+.podium-finish-row .value{text-align:right;font-size:inherit;line-height:inherit;margin:0}
 body[data-broadcast-mode="result"] .athlete-name{overflow-wrap:anywhere;font-size:clamp(30px,5vw,96px)}
 body[data-broadcast-mode="result"] .athlete-photo.crop-photo{background-repeat:no-repeat}
 body[data-broadcast-mode="result"]:is([data-broadcast-format="split"],[data-broadcast-format="reel"]) .athlete-content{left:6vw;right:6vw;bottom:7vh}
@@ -33,6 +44,23 @@ body[data-broadcast-mode="result"] .result-presentation .headline.single-word-fa
 body[data-broadcast-mode="result"] #broadcast-video-export{display:none!important}
 body[data-broadcast-motion="off"] .athlete-meta,body[data-broadcast-motion="off"] .athlete-text,body[data-broadcast-motion="off"] .athlete-wins{opacity:1!important;transform:none!important}
 @media (prefers-reduced-motion:reduce){body[data-broadcast-mode="team"] .athlete-meta,body[data-broadcast-mode="team"] .athlete-text,body[data-broadcast-mode="team"] .athlete-wins,body[data-broadcast-mode="result"] .athlete-meta,body[data-broadcast-mode="result"] .athlete-text,body[data-broadcast-mode="result"] .athlete-wins{opacity:1!important;transform:none!important}}
+@media (max-width:600px){
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .result-presentation .content{left:4vw;right:4vw}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .result-presentation .headline{font-size:clamp(20px,6.2vw,30px);line-height:1;margin:8px 0;max-width:100%;overflow-wrap:anywhere}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .result-presentation .details{gap:4px 8px;font-size:clamp(10px,3vw,15px)}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .result-presentation .detail{padding:4px 8px}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .result-presentation .desc{margin-top:6px;font-size:clamp(8px,2.2vw,11px);line-height:1.15}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .podium-finish-list{gap:4px}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .podium-finish-row{grid-template-columns:minmax(30px,.32fr) minmax(0,1.8fr) minmax(40px,.55fr);gap:4px;padding:4px 6px;font-size:clamp(8px,2.1vw,11px)}
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .podium-finish-row .place,
+  body[data-broadcast-podium="true"][data-broadcast-format="events"] .podium-finish-row .value{font-size:inherit}
+  body[data-broadcast-podium="true"] .podium-brand{top:2vh;left:3vw;gap:6px}
+  body[data-broadcast-podium="true"] .podium-brand .brand-logo{max-width:20vw;max-height:8vh}
+  body[data-broadcast-podium="true"] .podium-brand .brand-text,
+  body[data-broadcast-podium="true"] .podium-brand .brand-label{font-size:10px}
+  body[data-broadcast-podium="true"] .podium-brand .brand-label{top:2vh;right:3vw}
+  body[data-broadcast-podium="true"] .podium-footer{left:3vw;right:3vw;bottom:1vh;font-size:8px;line-height:1.1}
+}
 
 .athlete-scene .athlete-photo{object-position:center 18%;filter:brightness(.86) saturate(1.08)}.athlete-scrim{background:linear-gradient(0deg,rgba(2,11,24,.95) 0%,rgba(2,11,24,.70) 32%,rgba(2,11,24,.08) 65%,transparent 82%),linear-gradient(90deg,rgba(2,11,24,.62),transparent 58%)}.athlete-kicker{animation:strip .45s .25s both}.athlete-name{animation:head .72s .55s both}.athlete-meta{opacity:0;animation:detail .55s 1.05s both}.athlete-text{opacity:0;animation:detail .55s 1.35s both}.athlete-wins{opacity:0;animation:detail .55s 1.65s both}.athlete-stat{display:inline-flex;align-items:center;gap:8px;margin-right:12px}.athlete-stat b{color:#78d5ff}.athlete-win small{display:block;color:#c9dfed;margin-top:3px}
 .scene{--medal-accent:#78D5FF;--medal-ink:#03152D;--medal-bg:#063A72AA}.scene.medal-gold{--medal-accent:#DDB84A;--medal-ink:#271B00;--medal-bg:#8C6A12CC}.scene.medal-silver{--medal-accent:#C7D0D9;--medal-ink:#18222B;--medal-bg:#66717DCC}.scene.medal-bronze{--medal-accent:#C47A44;--medal-ink:#2B1305;--medal-bg:#784324CC}.scene .sport{background:var(--medal-accent);color:var(--medal-ink)}.scene .result{border-left-color:var(--medal-accent);background:var(--medal-bg)}
@@ -1839,6 +1867,125 @@ function renderProgramEntry(scene){
   root.innerHTML=html;
 }
 
+function broadcastPodiumBranding(){
+  if(document.body.dataset.broadcastPodium!=='true')return;
+  const brand=document.createElement('div');
+  brand.className='podium-brand';
+  const logoDataUrl=window._broadcastPodiumLogoDataUrl||'';
+  const logoIsEmbedded=/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl);
+  const fallback=document.createElement('span');
+  fallback.className='brand-text';
+  fallback.textContent='SLZB';
+  if(logoIsEmbedded){
+    const logo=document.createElement('img');
+    logo.className='brand-logo';
+    logo.alt='SLZB';
+    logo.src=logoDataUrl;
+    logo.onload=()=>{fallback.hidden=true};
+    logo.onerror=()=>{logo.remove();fallback.hidden=false};
+    brand.append(logo);
+    fallback.hidden=true;
+  }
+  brand.append(fallback);
+  const label=document.createElement('span');
+  label.className='brand-label';
+  label.textContent='PODIUM';
+  brand.append(label);
+  const footer=document.createElement('div');
+  footer.className='podium-footer';
+  footer.textContent='Schul- und Leistungssportzentrum Berlin · #SLZBerlin';
+  root.append(brand,footer);
+}
+
+function renderPodiumPlace(scene){
+  const result=scene.presentation?.result||{};
+  const participants=Array.isArray(result.participants)?result.participants:[];
+  const names=participants.map(person=>String(person.name||'').trim()).filter(Boolean);
+  const isTeam=Boolean(result.isTeam);
+  const subject=isTeam
+    ? String(result.teamName||'').trim()||names.join(' · ')
+    : names.join(' · ');
+  const placement=Number(result.placement);
+  const performance=String(result.resultText||'').trim()||
+    (result.resultValue===null||result.resultValue===undefined
+      ?''
+      :`${result.resultValue}${result.resultUnit?` ${result.resultUnit}`:''}`);
+  const photoUrl=result.mediaSelection==='none'
+    ?''
+    :result.selectedMedia?.url||(!isTeam?participants[0]?.profileMedia:'')||'';
+  const photo=photoUrl
+    ?broadcastCropPhoto(photoUrl,result.crop||{},'photo','Freigegebenes PODIUM-Foto')
+    :'';
+  const details=[
+    performance?`<div class="detail result">${esc(performance)}</div>`:'',
+    result.discipline?`<div class="detail">${esc(result.discipline)}</div>`:'',
+    result.category?`<div class="detail result-placement">${esc(result.category)}</div>`:'',
+    result.round?`<div class="detail">${esc(result.round)}</div>`:''
+  ].filter(Boolean).join('');
+  const typeLabel=String(result.resultType||'').toLowerCase()==='relay'
+    ?'STAFFEL'
+    :isTeam?'MANNSCHAFT':'PODIUM';
+  root.innerHTML=`
+    <section class="scene team championship result-presentation result-presentation-performance ${medalClass({placement,medal:result.medal})}">
+      ${photo}
+      <div class="scrim"></div>
+      <div class="grid"></div>
+      <div class="content">
+        <div class="sport">${typeLabel} · PLATZ ${esc(placement)}</div>
+        <h1 class="headline ${headlineClass(subject)}">${esc(subject)}</h1>
+        <div class="details">${details}</div>
+        <div class="desc">${esc([scene.competition?.name,result.discipline,subject].filter(Boolean).join(' · '))}</div>
+      </div>
+    </section>
+  `;
+  root.querySelectorAll('.crop-photo').forEach(applyBroadcastPhotoCrop);
+}
+
+function renderPodiumFinish(scene){
+  const results=[...(scene.results||[])].sort((a,b)=>Number(a.placement)-Number(b.placement));
+  const rows=results.map(result=>{
+    const names=(result.participants||[])
+      .map(person=>String(person.name||'').trim())
+      .filter(Boolean)
+      .join(' · ');
+    const performance=String(result.resultText||'').trim()||
+      (result.resultValue===null||result.resultValue===undefined
+        ?''
+        :`${result.resultValue}${result.resultUnit?` ${result.resultUnit}`:''}`);
+    return `<div class="detail result podium-finish-row">
+      <strong class="place">${esc(result.placement)}. Platz</strong>
+      <span class="name">${esc(names)}</span>
+      ${performance?`<span class="value">${esc(performance)}</span>`:''}
+    </div>`;
+  }).join('');
+  root.innerHTML=`
+    <section class="scene team championship result-presentation podium-finish">
+      <div class="scrim"></div>
+      <div class="grid"></div>
+      <div class="content">
+        <div class="sport">PODIUM</div>
+        <h1 class="headline ${headlineClass(scene.competition?.name)}">${esc(scene.competition?.name||'')}</h1>
+        <div class="details podium-finish-list">${rows}</div>
+        <div class="desc">${esc([scene.discipline?.name,scene.discipline?.category,scene.discipline?.round].filter(Boolean).join(' · '))}</div>
+      </div>
+    </section>
+  `;
+}
+
+function renderPodiumOutro(){
+  root.innerHTML=`
+    <section class="scene team championship result-presentation podium-outro">
+      <div class="scrim"></div>
+      <div class="grid"></div>
+      <div class="content">
+        <div class="sport">Schul- und Leistungssportzentrum Berlin</div>
+        <h1 class="headline">SLZB</h1>
+        <div class="details"><div class="detail result">#SLZBerlin</div></div>
+      </div>
+    </section>
+  `;
+}
+
 function renderTeamScene(scene){
   if(!scene)return;
 
@@ -1871,11 +2018,13 @@ function renderTeamScene(scene){
       scene.results,
       scene.presentation||null
     );
+    broadcastPodiumBranding();
     return;
   }
 
   if(scene.type==='program-entry'){
     renderProgramEntry(scene);
+    broadcastPodiumBranding();
     return;
   }
 
@@ -1893,6 +2042,7 @@ function renderTeamScene(scene){
     }else{
       renderAthlete(scene.athlete);
     }
+    broadcastPodiumBranding();
     return;
   }
 
@@ -1903,19 +2053,22 @@ function renderTeamScene(scene){
       scene.results,
       scene.presentation||null
     );
+    broadcastPodiumBranding();
   }
 
   if(scene.type==='podium-place'){
-    if(scene.presentation?.isTeam){
-      renderTeamSummary(
-        scene.competition,
-        [],
-        [scene.presentation.result],
-        scene.presentation
-      );
-    }else{
-      renderAthlete(scene.presentation?.athlete||{});
-    }
+    renderPodiumPlace(scene);
+    broadcastPodiumBranding();
+  }
+
+  if(scene.type==='podium-finish'){
+    renderPodiumFinish(scene);
+    broadcastPodiumBranding();
+  }
+
+  if(scene.type==='podium-outro'){
+    renderPodiumOutro(scene);
+    broadcastPodiumBranding();
   }
 }
 
@@ -2133,6 +2286,7 @@ function broadcastDynamicStandaloneHtml(){
   const data=JSON.stringify({
     scenes,
     durations:teamScenes.map(broadcastTeamSceneDuration),
+    phases:teamScenes.map(scene=>scene.phase||scene.type),
     motionEnabled
   }).replace(/</g,'\\u003c');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8">
@@ -2155,9 +2309,11 @@ ${ausgabeSzenenSteuerung.toString()}
 ${broadcastResultWipe.toString()}
 const data=JSON.parse(document.getElementById('scene-data').textContent);
 const root=document.getElementById('root');
-const scenes=data.scenes.map(()=>{
+const scenes=data.scenes.map((markup,index)=>{
  const holder=document.createElement('section');
  holder.className='dynamic-standalone-scene';
+ holder.dataset.phase=data.phases?.[index]||String(index);
+ holder.dataset.duration=String(data.durations[index]||0);
  root.append(holder);return holder;
 });
 function render(index){
@@ -2219,6 +2375,7 @@ function broadcastTeamAthleteDuration(){
 
 function broadcastTeamSceneDuration(scene){
   if(document.body.dataset.broadcastMode==='result'&&scene){
+    if(Number.isFinite(scene.duration)&&scene.duration>0)return scene.duration;
     return scene.type==='athlete'?7000:4500;
   }
   if(!scene){
@@ -2941,6 +3098,9 @@ function loadBroadcastManifestMode(manifest){
       !competition.id||
       !results.length||
       results.length>3||
+      !['events','split','reel'].includes(manifest.format)||
+      (manifest.logoDataUrl!==null&&manifest.logoDataUrl!==undefined&&
+        !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(manifest.logoDataUrl))||
       ids.some(id=>!id)||
       new Set(ids).size!==ids.length||
       placements.some(placement=>!Number.isInteger(placement)||![1,2,3].includes(placement))||
@@ -2959,67 +3119,42 @@ function loadBroadcastManifestMode(manifest){
       family:'podium-event',
       discipline:manifest.discipline?.name||first.discipline||'',
       category:manifest.discipline?.category||first.category||'',
-      round:manifest.discipline?.round||first.round||''
+      round:manifest.discipline?.round||first.round||'',
+      motionEnabled:manifest.motion?.enabled!==false
     };
     const placeScenes=[...results]
       .sort((a,b)=>Number(b.placement)-Number(a.placement))
       .map(result=>{
-        const isTeam=Boolean(result.isTeam);
-        const teamType=String(result.resultType||'').toLowerCase()==='relay'
-          ?'relay':'team';
-        const teamName=String(result.teamName||'').trim()||
-          (teamType==='relay'?'Staffel':'Mannschaft');
-        const performance=String(result.resultText||'').trim()||
-          (result.resultValue===null||result.resultValue===undefined
-            ?''
-            :`${result.resultValue}${result.resultUnit?` ${result.resultUnit}`:''}`);
-        const teamPresentation={
-          family:'sports-team-result',
-          teamType,
-          teamName,
-          teamPhoto:result.selectedMedia?.url||null,
-          result,
-          isTeam:true,
-          isPodium:true
-        };
-        const person=result.participants[0];
-        const athlete={
-          id:person.profileId||'',
-          name:isTeam?teamName:person.name,
-          bild_url:result.selectedMedia?.url||person.profileMedia||'',
-          presentation_context:'podium',
-          competition_name:competition.name||'',
-          placement:result.placement,
-          wettkaempfe:[{
-            title:result.discipline||presentation.discipline,
-            round:result.round||presentation.round||''
-          }].filter(item=>item.title),
-          letzte_erfolge:[{
-            title:competition.name||'PODIUM',
-            result_text:performance,
-            placement:result.placement,
-            medal:result.medal||null
-          }]
-        };
         return {
           type:'podium-place',
+          phase:`place-${result.placement}`,
+          duration:Number(result.placement)===1?4000:3000,
           competition,
-          presentation:isTeam?teamPresentation:{
-            isTeam:false,
-            athlete,
-            result
-          }
+          presentation:{result}
         };
       });
 
     broadcastTeamWiedergabeStoppen();
     document.body.dataset.broadcastMode='result';
+    document.body.dataset.broadcastPodium='true';
     document.body.dataset.broadcastFormat=
-      ['split','reel'].includes(manifest.format)?manifest.format:'events';
+      manifest.format;
     document.body.dataset.broadcastMotion=manifest.motion?.enabled===false?'off':'on';
+    window._broadcastPodiumLogoDataUrl=manifest.logoDataUrl||null;
     teamScenes=[
-      {type:'intro',competition,athletes:[],results,presentation},
-      ...placeScenes
+      {type:'intro',phase:'intro',duration:2000,competition,athletes:[],results,presentation},
+      ...placeScenes,
+      {
+        type:'podium-finish',
+        phase:'podium',
+        duration:manifest.format==='reel'?4000:6000,
+        competition,
+        discipline:manifest.discipline||{},
+        results
+      },
+      ...(manifest.format==='reel'
+        ?[{type:'podium-outro',phase:'outro',duration:2000,competition}]
+        :[])
     ];
     teamSceneIndex=0;
     renderTeamScene(teamScenes[0]);

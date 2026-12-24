@@ -1630,9 +1630,10 @@ async function buildPodiumPreview(competition, group, format, mediaMode, motionE
   );
 }
 
-function podiumDynamicPreviewFrame(viewModel, title) {
-  const manifestId = `slzb_podium_preview_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  localStorage.setItem(manifestId, JSON.stringify({
+function podiumDynamicPreviewFrame(viewModel, title, logoDataUrl) {
+  const manifestId = Array.from(crypto.getRandomValues(new Uint32Array(4)),
+    value => value.toString(16).padStart(8, '0')).join('');
+  const manifest = {
     mode: 'podium',
     competition: viewModel.competition,
     discipline: viewModel.discipline,
@@ -1640,8 +1641,11 @@ function podiumDynamicPreviewFrame(viewModel, title) {
     format: viewModel.format === 'screen-split'
       ? 'split'
       : viewModel.format === 'reel-9x16' ? 'reel' : 'events',
-    motion: viewModel.motion
-  }));
+    motion: viewModel.motion,
+    logoDataUrl: /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logoDataUrl || '')
+      ? logoDataUrl
+      : null
+  };
   const frame = document.createElement('iframe');
   frame.title = title;
   const ratio = viewModel.format === 'screen-split'
@@ -1651,15 +1655,65 @@ function podiumDynamicPreviewFrame(viewModel, title) {
     ? 'min(100%, 53.333vh)'
     : viewModel.format === 'reel-9x16' ? 'min(100%, 33.75vh)' : '100%';
   frame.style.cssText = `display:block;width:${width};aspect-ratio:${ratio};margin:0 auto;border:0;background:#020b18`;
-  frame.addEventListener('load', () => {
-    localStorage.removeItem(manifestId);
-    try {
-      frame._standaloneHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
-    } catch (error) {
-      frame._presentationError = error;
-    }
-  }, { once: true });
-  frame.src = `sports-broadcast.html?mode=manifest&manifestId=${encodeURIComponent(manifestId)}`;
+  let sent = false;
+  let settled = false;
+  const ready = new Promise((resolve, reject) => {
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      frame.removeEventListener('error', onFrameError);
+      clearTimeout(timeout);
+      frame._cancelManifestTransfer = null;
+    };
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+    const onMessage = event => {
+      if (event.origin !== window.location.origin ||
+          event.source !== frame.contentWindow ||
+          event.data?.manifestId !== manifestId) return;
+      if (event.data.type === 'slzb-broadcast-ready' && !sent) {
+        sent = true;
+        try {
+          const payload = typeof sportsStoryPackManifest === 'function'
+            ? sportsStoryPackManifest(manifest)
+            : { manifest, images: [] };
+          frame.contentWindow.postMessage({
+            type: 'slzb-broadcast-manifest',
+            manifestId,
+            payload
+          }, window.location.origin);
+        } catch (error) {
+          fail(error);
+        }
+      } else if (event.data.type === 'slzb-broadcast-accepted' && sent) {
+        try {
+          frame._standaloneHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
+          settled = true;
+          cleanup();
+          resolve(frame._standaloneHtml);
+        } catch (error) {
+          fail(error);
+        }
+      } else if (event.data.type === 'slzb-broadcast-rejected' && sent) {
+        fail(new Error('Die dynamische PODIUM-Vorschau hat das Manifest abgelehnt.'));
+      }
+    };
+    const onFrameError = () => fail(new Error('Die PODIUM-Vorschau konnte nicht geladen werden.'));
+    const timeout = setTimeout(() => {
+      fail(new Error('Zeitüberschreitung beim Initialisieren der PODIUM-Vorschau.'));
+    }, 15000);
+    window.addEventListener('message', onMessage);
+    frame.addEventListener('error', onFrameError, { once: true });
+    frame._cancelManifestTransfer = () => {
+      fail(new Error('Die PODIUM-Vorschau wurde abgebrochen.'));
+    };
+    frame.src = `sports-broadcast.html?mode=manifest&transport=message&manifestId=${encodeURIComponent(manifestId)}`;
+  });
+  ready.catch(() => {});
+  frame._manifestReady = ready;
   return frame;
 }
 
@@ -1703,7 +1757,7 @@ function openPodiumOutput(competitionId) {
         <h3 style="color:#fff;margin:0">Ausgaben erstellen · Podium</h3>
         <div style="font-size:.82rem;color:rgba(255,255,255,.78)">${esc(competition.name)}${competition.location ? ` · ${esc(competition.location)}` : ''}</div>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()" style="color:#fff">Schließen</button>
+      <button class="btn btn-ghost btn-sm" id="podium-output-close" style="color:#fff">Schließen</button>
     </div>
     <div class="modal-body">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
@@ -1742,7 +1796,10 @@ function openPodiumOutput(competitionId) {
     </div>`;
   overlay.appendChild(modal);
   overlay.addEventListener('click', event => {
-    if (event.target === overlay) overlay.remove();
+    if (event.target === overlay) {
+      invalidatePreview();
+      overlay.remove();
+    }
   });
   document.body.appendChild(overlay);
 
@@ -1757,6 +1814,7 @@ function openPodiumOutput(competitionId) {
   const previewButton = modal.querySelector('#podium-preview-button');
   let currentViewModel = null;
   let screenHtml = '';
+  let cancelPendingManifest = null;
   const cropState = new Map();
   const cropKey = (result, format = formatSelect.value) => {
     const media = result.selectedMedia || {};
@@ -1806,22 +1864,28 @@ function openPodiumOutput(competitionId) {
       return;
     }
     if (isScreenFormat(format)) {
+      const logoDataUrl = await podiumLogoDataUrl();
+      if (version !== previewVersion) return;
       const frame = podiumDynamicPreviewFrame(
         currentViewModel,
         format === 'screen-split' ? 'Vorschau des dynamischen PODIUM Monitor Split'
           : format === 'reel-9x16' ? 'Vorschau des dynamischen PODIUM Reel'
-            : 'Vorschau des dynamischen PODIUM Monitor Full'
+            : 'Vorschau des dynamischen PODIUM Monitor Full',
+        logoDataUrl
       );
-      frame.addEventListener('load', () => {
-        if (version !== previewVersion) return;
-        try {
-          screenHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
-          createButton.disabled = false;
-        } catch (error) {
-          podiumOpenError(error.message);
-        }
-      }, { once: true });
       previewArea.replaceChildren(frame);
+      createButton.disabled = true;
+      const cancelTransfer = frame._cancelManifestTransfer;
+      cancelPendingManifest = cancelTransfer;
+      frame._manifestReady.then(html => {
+        if (version !== previewVersion || !frame.isConnected) return;
+        screenHtml = html;
+        createButton.disabled = false;
+      }).catch(error => {
+        if (version === previewVersion) podiumOpenError(error.message);
+      }).finally(() => {
+        if (cancelPendingManifest === cancelTransfer) cancelPendingManifest = null;
+      });
       return;
     }
     if (format === 'print-a3-landscape') {
@@ -1850,11 +1914,17 @@ function openPodiumOutput(competitionId) {
   let previewVersion = 0;
   const invalidatePreview = () => {
     previewVersion += 1;
+    cancelPendingManifest?.();
+    cancelPendingManifest = null;
     previewArea.replaceChildren();
     currentViewModel = null;
     screenHtml = '';
     createButton.disabled = true;
   };
+  modal.querySelector('#podium-output-close').addEventListener('click', () => {
+    invalidatePreview();
+    overlay.remove();
+  });
   const setFormatUi = () => {
     const dynamicScreen = isScreenFormat(formatSelect.value);
     motionLabel.hidden = !dynamicScreen;
@@ -1916,37 +1986,43 @@ function openPodiumOutput(competitionId) {
         const canvas = document.createElement('canvas');
         canvas.style.width = 'min(100%, 432px)';
         canvas.style.height = 'auto';
-        canvas.style.display = 'block';
         canvas.style.margin = '0 auto';
+        canvas.style.display = 'none';
         canvas.setAttribute('aria-label', 'Instagram-Podiumvorschau');
+        previewArea.append(canvas);
         await renderPodiumFeed(canvas, viewModel);
         if (version !== previewVersion) return;
-        previewArea.append(canvas);
+        canvas.style.display = 'block';
       } else if (isScreenFormat(format)) {
+        const logoDataUrl = await podiumLogoDataUrl();
+        if (version !== previewVersion) return;
         const title = format === 'screen-split'
           ? 'Vorschau des dynamischen PODIUM Monitor Split'
           : format === 'reel-9x16' ? 'Vorschau des dynamischen PODIUM Reel'
             : 'Vorschau des dynamischen PODIUM Monitor Full';
-        const frame = podiumDynamicPreviewFrame(viewModel, title);
-        frame.addEventListener('load', () => {
-          if (version !== previewVersion) return;
-          try {
-            screenHtml = frame.contentWindow.broadcastDynamicStandaloneHtml();
-            currentViewModel = viewModel;
-            createButton.disabled = false;
-          } catch (error) {
-            podiumOpenError(error.message);
-          }
-        }, { once: true });
+        const frame = podiumDynamicPreviewFrame(viewModel, title, logoDataUrl);
         previewArea.append(frame);
+        const cancelTransfer = frame._cancelManifestTransfer;
+        cancelPendingManifest = cancelTransfer;
+        frame._manifestReady.then(html => {
+          if (version !== previewVersion || !frame.isConnected) return;
+          screenHtml = html;
+          currentViewModel = viewModel;
+          createButton.disabled = false;
+        }).catch(error => {
+          if (version === previewVersion) podiumOpenError(error.message);
+        }).finally(() => {
+          if (cancelPendingManifest === cancelTransfer) cancelPendingManifest = null;
+        });
       } else if (format === 'print-a3-landscape') {
         const canvas = document.createElement('canvas');
         canvas.id = 'podium-a3-preview';
         canvas.title = 'Vorschau A3 quer';
-        canvas.style.cssText = 'width:min(100%,900px);aspect-ratio:420/297;display:block;margin:0 auto;background:#fff';
+        canvas.style.cssText = 'width:min(100%,900px);aspect-ratio:420/297;display:none;margin:0 auto;background:#fff';
+        previewArea.append(canvas);
         await renderPodiumA3Canvas(canvas, viewModel);
         if (version !== previewVersion) return;
-        previewArea.append(canvas);
+        canvas.style.display = 'block';
         currentViewModel = viewModel;
         createButton.disabled = false;
         await renderCropControls();

@@ -290,17 +290,18 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
       motion: { enabled: false }
     };
     await load('fixture-podium-full', fullPodium, sizes.events);
-    assert.deepEqual(await page.evaluate(() => teamScenes.slice(1).map(scene =>
-      scene.presentation.result.placement
+    assert.deepEqual(await page.evaluate(() => teamScenes
+      .filter(scene => scene.type === 'podium-place')
+      .map(scene => scene.presentation.result.placement
     )), [3, 2, 1]);
     await page.screenshot({ path: path.join(screenshotDir, 'podium-event.png') });
     for (const [index, place] of [3, 2, 1].entries()) {
       await page.locator('#native-scene-controls button').nth(1).click();
       await page.waitForFunction(expected => teamSceneIndex === expected, index + 1);
+      assert.match(await page.locator('#root .sport').textContent(), new RegExp(`PLATZ ${place}`));
+      assert.equal(await page.locator('#root > .scene').count(), 1);
       if (place === 1) {
-        assert.equal(await page.locator('#root .athlete-wins').first().evaluate(node =>
-          getComputedStyle(node).opacity
-        ), '1');
+        assert.equal(await page.locator('#root .scene.medal-gold').count(), 1);
       }
       await page.screenshot({ path: path.join(screenshotDir, `podium-place-${place}.png`) });
     }
@@ -311,9 +312,10 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
       format: 'split'
     };
     await load('fixture-podium-partial', partial, sizes.split);
-    assert.equal(await page.evaluate(() => teamScenes.length), 3);
-    assert.deepEqual(await page.evaluate(() => teamScenes.slice(1).map(scene =>
-      scene.presentation.result.placement
+    assert.equal(await page.evaluate(() => teamScenes.length), 4);
+    assert.deepEqual(await page.evaluate(() => teamScenes
+      .filter(scene => scene.type === 'podium-place')
+      .map(scene => scene.presentation.result.placement
     )), [3, 1]);
     await page.locator('#native-scene-controls button').nth(1).click();
     await page.waitForFunction(() => teamSceneIndex === 1);
@@ -325,8 +327,16 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
     await page.waitForFunction(() => teamSceneIndex === 1);
     await page.screenshot({ path: path.join(screenshotDir, 'podium-reel.png') });
     const standalone = await page.evaluate(() => broadcastDynamicStandaloneHtml());
+    const standaloneData = await page.evaluate(html => {
+      const document = new DOMParser().parseFromString(html, 'text/html');
+      return JSON.parse(document.querySelector('#scene-data').textContent);
+    }, standalone);
+    assert.deepEqual(standaloneData.phases, [
+      'intro', 'place-3', 'place-2', 'place-1', 'podium', 'outro'
+    ]);
+    assert.deepEqual(standaloneData.durations, [2000, 3000, 3000, 4000, 4000, 2000]);
     await page.setContent(standalone);
-    await page.waitForFunction(() => document.querySelectorAll('.dynamic-standalone-scene').length === 4);
+    await page.waitForFunction(() => document.querySelectorAll('.dynamic-standalone-scene').length === 6);
 
     await page.goto(`${origin}/slzb-v3/fixture.html`);
     await page.setContent('<main id="main-page"></main>');
@@ -778,10 +788,12 @@ test('dynamic team, relay and podium share broadcast scenes and standalone rende
     const podiumPreview = podiumFrame.contentFrame();
     await podiumPreview.locator('#root .scene').first().waitFor();
     assert.deepEqual(await podiumPreview.locator('body').evaluate(() =>
-      teamScenes.slice(1).map(scene => scene.presentation.result.placement)
+      teamScenes
+        .filter(scene => scene.type === 'podium-place')
+        .map(scene => scene.presentation.result.placement)
     ), [3, 2, 1]);
     await podiumPreview.locator('#native-scene-controls button').nth(1).click();
-    await podiumPreview.getByText('UI Athlet Platz 3').waitFor();
+    await podiumPreview.locator('#root .headline', { hasText: 'UI Athlet Platz 3' }).waitFor();
     assert.equal(await page.locator('#podium-create-button').isEnabled(), true);
     const [podiumDownload] = await Promise.all([
       page.waitForEvent('download'),
