@@ -107,8 +107,12 @@ async function batchFreigeben(event) {
   let erfolg = 0;
   for (const cb of checked) {
     try {
-      await DB.statusWechsel(cb.value, 'Freigegeben', 'Batch-Freigabe');
-      erfolg++;
+      const result = await DB.statusWechsel(cb.value, 'Freigegeben', 'Batch-Freigabe');
+      if (result?.ok) {
+        erfolg++;
+      } else if (result?.fehler) {
+        console.warn('Batch-Freigabe gesperrt:', result.fehler);
+      }
     } catch(e) { console.warn('Batch-Fehler:', e.message); }
   }
 

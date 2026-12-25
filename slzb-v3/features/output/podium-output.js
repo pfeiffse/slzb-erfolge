@@ -1237,7 +1237,15 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
   if (typeof pruefeDatenschutzKanal !== 'function') {
     throw new Error('Die Datenschutzprüfung ist nicht verfügbar; die Ausgabe wurde abgebrochen.');
   }
-  const nameCheck = await pruefeDatenschutzKanal(names, channel, { requiresPhoto: false });
+  const privacySourceId =
+    vm.results?.[0]?.id ||
+    competition?.id ||
+    '';
+  const nameCheck = await pruefeDatenschutzKanal(names, channel, {
+    requiresPhoto: false,
+    sourceType: 'competition_result',
+    sourceId: privacySourceId
+  });
   if (!nameCheck.allowed) {
     if (typeof zeigeDatenschutzAusgabeSperre === 'function') {
       await zeigeDatenschutzAusgabeSperre(names, channel, { requiresPhoto: false });
@@ -1266,7 +1274,11 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
       )
       .map(([name]) => name)
   );
-  const photoCheck = await pruefeDatenschutzKanal(names, channel, { requiresPhoto: true });
+  const photoCheck = await pruefeDatenschutzKanal(names, channel, {
+    requiresPhoto: true,
+    sourceType: 'competition_result',
+    sourceId: vm.results?.[0]?.id || competition?.id || ''
+  });
   const photoAllowed = new Set(
     (photoCheck.decisions || [])
       .filter(decision =>
@@ -1335,7 +1347,11 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
 
   const allPeople = vm.results.flatMap(result => result.participants);
   const names = allPeople.map(person => person.name);
-  const photoCheck = await pruefeDatenschutzKanal(names, channel, { requiresPhoto: true });
+  const photoCheck = await pruefeDatenschutzKanal(names, channel, {
+    requiresPhoto: true,
+    sourceType: 'competition_result',
+    sourceId: vm.results?.[0]?.id || competition?.id || ''
+  });
   const identityByName = new Map();
   for (const person of allPeople) {
     const key = podiumPrivacyNameKey(person.name);

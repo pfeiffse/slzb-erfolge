@@ -681,6 +681,37 @@ const DB = {
   async statusWechsel(erfolgId, statusNeu, kommentar = '') {
     const alt = await this.getErfolgById(erfolgId);
     if (!alt) return { ok: false };
+    if (['Freigegeben','Veröffentlicht','Teilweise freigegeben'].includes(statusNeu)) {
+      if (typeof pruefeDatenschutzKanal !== 'function') {
+        return { ok: false, fehler: 'Datenschutzprüfung nicht verfügbar.', privacyStatus: 'BLOCKED', technicalBlock: true };
+      }
+      const names = (alt.beteiligte || [])
+        .map(item => item.anzeigename || '')
+        .filter(Boolean);
+      try {
+        const privacy = await pruefeDatenschutzKanal(names, 'social', {
+          requiresPhoto: true,
+          forceListReload: true,
+          sourceType: 'achievement',
+          sourceId: erfolgId
+        });
+        if (!privacy.allowed) {
+          return {
+            ok: false,
+            fehler: privacy.reviewRequired
+              ? 'Unsichere Namenszuordnung; Freigabe bleibt zurückgestellt.'
+              : privacy.technicalBlock
+                ? 'Technische Sperre: Negativliste konnte nicht geprüft werden.'
+                : 'Bestätigte Datenschutzsperre verhindert die Freigabe.',
+            privacyStatus: privacy.status,
+            technicalBlock: Boolean(privacy.technicalBlock),
+            reviewRequired: Boolean(privacy.reviewRequired)
+          };
+        }
+      } catch (error) {
+        return { ok: false, fehler: 'Datenschutzprüfung fehlgeschlagen: ' + error.message, privacyStatus: 'BLOCKED', technicalBlock: true };
+      }
+    }
     const { error } = await Backend.client
       .from('achievements')
       .update({ status: statusNeu })
