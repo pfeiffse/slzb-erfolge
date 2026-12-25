@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -980,6 +981,34 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=pixel-reuse-fixture");
+  const experimentDir = process.env.PODIUM_FONT_EXPERIMENT_DIR;
+  if (experimentDir) {
+    const fontFiles = {
+      "normal.ttf": ["Montserrat-variable.ttf", "0f7b311b2f3279e4eef9b2f968bcdbab6e28f4daeb1f049f4f278a902bcd82f7"],
+      "italic.ttf": ["Montserrat-italic-variable.ttf", "51607f316bc020e59f03cbf51543eecffbea501c0b31d73e5b82927c5cca442c"]
+    };
+    for (const [filename, hash] of Object.values(fontFiles)) {
+      const actual = createHash("sha256").update(fs.readFileSync(path.join(experimentDir, filename))).digest("hex");
+      if (actual !== hash) throw new Error(`Unexpected font hash: ${filename}`);
+    }
+    await page.route("**/font-experiment/*.ttf", async route => {
+      const filename = new URL(route.request().url()).pathname.split("/").pop();
+      const font = fontFiles[filename];
+      if (!font) throw new Error(`Unexpected font request: ${filename}`);
+      await route.fulfill({ path: path.join(experimentDir, font[0]), contentType: "font/ttf" });
+    });
+    await page.addStyleTag({ content: `
+      @font-face { font-family: Montserrat; font-style: normal; font-weight: 100 900; src: url('/font-experiment/normal.ttf'); }
+      @font-face { font-family: Montserrat; font-style: italic; font-weight: 100 900; src: url('/font-experiment/italic.ttf'); }
+    ` });
+    await page.evaluate(async () => {
+      for (const font of ["700 28px Montserrat", "800 35px Montserrat", "800 italic 97px Montserrat", "900 italic 45px Montserrat"]) {
+        const faces = await document.fonts.load(font);
+        if (!faces.length || faces.some(face => face.status !== "loaded")) throw new Error(`Font not loaded: ${font}`);
+      }
+      await document.fonts.ready;
+    });
+  }
   const baselinePng = fs.readFileSync(
     new URL("../output/fixtures/athlete-006b1b-reference.png", import.meta.url)
   ).toString("base64");

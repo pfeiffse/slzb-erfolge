@@ -1,0 +1,99 @@
+{
+  "resolution": {
+    "width": 1080,
+    "height": 1350
+  },
+  "differingPixels": 57701,
+  "bounds": {
+    "minX": 147,
+    "minY": 34,
+    "maxX": 839,
+    "maxY": 1284,
+    "width": 693,
+    "height": 1251
+  },
+  "differenceLegend": "Magenta pixels differ from the stored baseline; transparent pixels match.",
+  "sourceMatches": true,
+  "reusedOutputDifferingPixels": 0,
+  "rendererBaselineDifferingPixels": 57701,
+  "fontDiagnostics": {
+    "documentFontSetStatus": "loaded",
+    "registeredFontFaces": [
+      {
+        "family": "Montserrat",
+        "style": "normal",
+        "weight": "100 900",
+        "status": "loaded"
+      },
+      {
+        "family": "Montserrat",
+        "style": "italic",
+        "weight": "100 900",
+        "status": "loaded"
+      }
+    ],
+    "stylesheetLinks": [],
+    "canvasMetrics": [
+      {
+        "role": "sport",
+        "font": "800 35px Montserrat, Arial, sans-serif",
+        "text": "SCHWIMMEN",
+        "width": 246,
+        "actualBoundingBoxLeft": 0,
+        "actualBoundingBoxRight": 244,
+        "actualBoundingBoxAscent": 25,
+        "actualBoundingBoxDescent": 1
+      },
+      {
+        "role": "subtitle",
+        "font": "800 23px Montserrat, Arial, sans-serif",
+        "text": "LANDESKADER",
+        "width": 185,
+        "actualBoundingBoxLeft": -1,
+        "actualBoundingBoxRight": 185,
+        "actualBoundingBoxAscent": 17,
+        "actualBoundingBoxDescent": 1
+      },
+      {
+        "role": "name",
+        "font": "800 italic 97px Montserrat, Arial, sans-serif",
+        "text": "SYNTHETIC",
+        "width": 581,
+        "actualBoundingBoxLeft": 2,
+        "actualBoundingBoxRight": 584,
+        "actualBoundingBoxAscent": 70,
+        "actualBoundingBoxDescent": 2
+      },
+      {
+        "role": "name",
+        "font": "800 italic 97px Montserrat, Arial, sans-serif",
+        "text": "ATHLETE",
+        "width": 464,
+        "actualBoundingBoxLeft": 7,
+        "actualBoundingBoxRight": 468,
+        "actualBoundingBoxAscent": 68,
+        "actualBoundingBoxDescent": 0
+      },
+      {
+        "role": "school",
+        "font": "700 28px Montserrat, Arial, sans-serif",
+        "text": "Schul- und Leistungssportzentrum Berlin",
+        "width": 602,
+        "actualBoundingBoxLeft": 0,
+        "actualBoundingBoxRight": 601,
+        "actualBoundingBoxAscent": 23,
+        "actualBoundingBoxDescent": 6
+      },
+      {
+        "role": "hashtag",
+        "font": "900 italic 45px Montserrat, Arial, sans-serif",
+        "text": "#SLZBerlin",
+        "width": 269,
+        "actualBoundingBoxLeft": 1,
+        "actualBoundingBoxRight": 268,
+        "actualBoundingBoxAscent": 37,
+        "actualBoundingBoxDescent": 1
+      }
+    ]
+  }
+}

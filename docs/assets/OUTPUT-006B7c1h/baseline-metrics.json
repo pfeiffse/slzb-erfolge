@@ -1,0 +1,79 @@
+{
+  "resolution": {
+    "width": 1080,
+    "height": 1350
+  },
+  "differingPixels": 0,
+  "bounds": null,
+  "differenceLegend": "Magenta pixels differ from the stored baseline; transparent pixels match.",
+  "sourceMatches": true,
+  "reusedOutputDifferingPixels": 0,
+  "rendererBaselineDifferingPixels": 0,
+  "fontDiagnostics": {
+    "documentFontSetStatus": "loaded",
+    "registeredFontFaces": [],
+    "stylesheetLinks": [],
+    "canvasMetrics": [
+      {
+        "role": "sport",
+        "font": "800 35px Montserrat, Arial, sans-serif",
+        "text": "SCHWIMMEN",
+        "width": 223.58642578125,
+        "actualBoundingBoxLeft": -1,
+        "actualBoundingBoxRight": 221.310546875,
+        "actualBoundingBoxAscent": 24,
+        "actualBoundingBoxDescent": 0
+      },
+      {
+        "role": "subtitle",
+        "font": "800 23px Montserrat, Arial, sans-serif",
+        "text": "LANDESKADER",
+        "width": 176.3408203125,
+        "actualBoundingBoxLeft": -1,
+        "actualBoundingBoxRight": 176.73095703125,
+        "actualBoundingBoxAscent": 17,
+        "actualBoundingBoxDescent": 0
+      },
+      {
+        "role": "name",
+        "font": "800 italic 97px Montserrat, Arial, sans-serif",
+        "text": "SYNTHETIC",
+        "width": 549.6982421875,
+        "actualBoundingBoxLeft": -1,
+        "actualBoundingBoxRight": 551.64794921875,
+        "actualBoundingBoxAscent": 67,
+        "actualBoundingBoxDescent": 1
+      },
+      {
+        "role": "name",
+        "font": "800 italic 97px Montserrat, Arial, sans-serif",
+        "text": "ATHLETE",
+        "width": 440.05224609375,
+        "actualBoundingBoxLeft": 2,
+        "actualBoundingBoxRight": 443.35400390625,
+        "actualBoundingBoxAscent": 67,
+        "actualBoundingBoxDescent": 0
+      },
+      {
+        "role": "school",
+        "font": "700 28px Montserrat, Arial, sans-serif",
+        "text": "Schul- und Leistungssportzentrum Berlin",
+        "width": 550.689453125,
+        "actualBoundingBoxLeft": 0,
+        "actualBoundingBoxRight": 549.5859375,
+        "actualBoundingBoxAscent": 20,
+        "actualBoundingBoxDescent": 6
+      },
+      {
+        "role": "hashtag",
+        "font": "900 italic 45px Montserrat, Arial, sans-serif",
+        "text": "#SLZBerlin",
+        "width": 237.54638671875,
+        "actualBoundingBoxLeft": -1,
+        "actualBoundingBoxRight": 236.05859375,
+        "actualBoundingBoxAscent": 32,
+        "actualBoundingBoxDescent": 0
+      }
+    ]
+  }
+}
