@@ -1161,6 +1161,42 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
         : null
     };
   });
+  const fontDiagnostics = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d");
+    const samples = [
+      { role: "sport", font: "800 35px Montserrat, Arial, sans-serif", text: "SCHWIMMEN" },
+      { role: "subtitle", font: "800 23px Montserrat, Arial, sans-serif", text: "LANDESKADER" },
+      { role: "name", font: "800 italic 97px Montserrat, Arial, sans-serif", text: "SYNTHETIC" },
+      { role: "name", font: "800 italic 97px Montserrat, Arial, sans-serif", text: "ATHLETE" },
+      { role: "school", font: "700 28px Montserrat, Arial, sans-serif", text: "Schul- und Leistungssportzentrum Berlin" },
+      { role: "hashtag", font: "900 italic 45px Montserrat, Arial, sans-serif", text: "#SLZBerlin" }
+    ];
+    const canvasMetrics = samples.map(({ role, font, text }) => {
+      context.font = font;
+      const metrics = context.measureText(text);
+      return {
+        role,
+        font,
+        text,
+        width: metrics.width,
+        actualBoundingBoxLeft: metrics.actualBoundingBoxLeft,
+        actualBoundingBoxRight: metrics.actualBoundingBoxRight,
+        actualBoundingBoxAscent: metrics.actualBoundingBoxAscent,
+        actualBoundingBoxDescent: metrics.actualBoundingBoxDescent
+      };
+    });
+    return {
+      documentFontSetStatus: document.fonts.status,
+      registeredFontFaces: Array.from(document.fonts, face => ({
+        family: face.family,
+        style: face.style,
+        weight: face.weight,
+        status: face.status
+      })),
+      stylesheetLinks: Array.from(document.querySelectorAll('link[rel="stylesheet"]'), link => link.href),
+      canvasMetrics
+    };
+  });
 
   fs.writeFileSync(
     testInfo.outputPath("pixel-actual-athlete-1080x1350.png"),
@@ -1183,7 +1219,8 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
       differenceLegend: "Magenta pixels differ from the stored baseline; transparent pixels match.",
       sourceMatches: comparison.sourceMatches,
       reusedOutputDifferingPixels: comparison.differingPixels,
-      rendererBaselineDifferingPixels: comparison.baselineDifferingPixels
+      rendererBaselineDifferingPixels: comparison.baselineDifferingPixels,
+      fontDiagnostics
     }, null, 2)
   );
 
