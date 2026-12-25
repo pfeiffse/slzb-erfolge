@@ -453,6 +453,12 @@ function renderDatenschutzTab(e) {
         <button class="btn btn-warning btn-sm" onclick="statusWechselUI('${e.id}','Wegen Einwilligung gesperrt')">🔒 Sperren</button>
         <button class="btn btn-danger btn-sm" onclick="statusWechselUI('${e.id}','Zur Löschung vorgemerkt')">🗑️ Löschung vormerken</button>
       </div>`:''}
+      ${(Auth.canDo('datenschutz') || Auth.canDo('bearbeiten') || Auth.canDo('freigeben')) ? `
+        <hr class="divider">
+        <button type="button" class="btn btn-outline" onclick="zeigeDatenschutzRedaktionsklaerung('achievement','${esc(e.id)}',${JSON.stringify((e.beteiligte||[]).map(b=>b.anzeigename||'').filter(Boolean)).replace(/<\//g,'<\\/')},'social')">
+          Unsichere Namenszuordnung prüfen
+        </button>
+      ` : ''}
     </div>
   </div>`;
 }
@@ -543,6 +549,42 @@ function getStatusAktionen(status,rolle) {
 
 async function statusWechselUI(erfolgId,statusNeu) {
   const kommentar=document.getElementById('status-kommentar')?.value||'';
+  if (['Freigegeben','Veröffentlicht','Teilweise freigegeben'].includes(statusNeu)) {
+    if (typeof pruefeDatenschutzKanal !== 'function') {
+      toast('Datenschutzprüfung nicht verfügbar. Freigabe wurde zurückgestellt.', 'danger');
+      return;
+    }
+    try {
+      const erfolg = await DB.getErfolgById(erfolgId);
+      const names = (erfolg?.beteiligte || [])
+        .map(item => item.anzeigename || '')
+        .filter(Boolean);
+      const privacy = await pruefeDatenschutzKanal(names, 'social', {
+        requiresPhoto: true,
+        forceListReload: true,
+        sourceType: 'achievement',
+        sourceId: erfolgId
+      });
+      if (!privacy.allowed) {
+        if (typeof zeigeDatenschutzRedaktionsklaerung === 'function' &&
+            privacy.reviewRequired) {
+          await zeigeDatenschutzRedaktionsklaerung('achievement', erfolgId, names, 'social');
+          toast('Freigabe bleibt bis zur Datenschutzklärung zurückgestellt.', 'warning');
+        } else {
+          toast(
+            privacy.technicalBlock
+              ? 'Technische Sperre: Negativliste konnte nicht geprüft werden.'
+              : 'Bestätigte oder verbindliche Datenschutzsperre. Freigabe wurde verhindert.',
+            'danger'
+          );
+        }
+        return;
+      }
+    } catch (error) {
+      toast('Datenschutzprüfung fehlgeschlagen. Freigabe wurde zurückgestellt: ' + error.message, 'danger');
+      return;
+    }
+  }
   const result=await DB.statusWechsel(erfolgId,statusNeu,kommentar);
   if(!result.ok){
     toast('Fehler beim Statuswechsel: '+(result.fehler||'Unbekannter Fehler'),'danger');

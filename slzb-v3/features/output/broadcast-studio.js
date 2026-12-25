@@ -3773,7 +3773,9 @@ async function broadcastTeamAusgabeErzeugen() {
       channel,
       {
         requiresPhoto:
-          usesPhoto
+          usesPhoto,
+        sourceType: 'competition',
+        sourceId: competitionId
       }
     );
 
