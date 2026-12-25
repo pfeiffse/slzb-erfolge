@@ -21,6 +21,10 @@ export default defineConfig({
       testMatch: "**/result-import-browser.spec.mjs"
     },
     {
+      name: "privacy-browser",
+      testMatch: "**/output007b1-security.spec.mjs"
+    },
+    {
       name: "achievement-number-browser",
       testMatch: "**/achievement-number.spec.mjs"
     },
