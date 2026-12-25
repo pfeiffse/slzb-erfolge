@@ -24,26 +24,39 @@
 
   function datenschutzNameTeile(value) {
     const raw = String(value || '').trim();
-    if (!raw) return { firstname: '', lastname: '', parts: [] };
+    if (!raw) return { candidates: [], parts: [] };
 
-    let firstname = '';
-    let lastname = '';
+    const normalized = datenschutzNormalisiereName(raw);
+    const parts = normalized.split(' ').filter(Boolean);
+    if (raw.length > 300 || parts.length > 16) {
+      return { candidates: [], parts };
+    }
     if (raw.includes(',')) {
       const [last, first] = raw.split(',', 2);
-      lastname = datenschutzNormalisiereName(last);
-      firstname = datenschutzNormalisiereName(first);
-    } else {
-      const parts = datenschutzNormalisiereName(raw).split(' ').filter(Boolean);
-      if (parts.length < 2) return { firstname: '', lastname: '', parts };
-      lastname = parts.pop();
-      firstname = parts.join(' ');
+      return {
+        candidates: [{
+          firstname: datenschutzNormalisiereName(first),
+          lastname: datenschutzNormalisiereName(last),
+          reversed: false
+        }],
+        parts
+      };
     }
 
-    return {
-      firstname,
-      lastname,
-      parts: datenschutzNormalisiereName(raw).split(' ').filter(Boolean)
-    };
+    const candidates = [];
+    for (let split = 1; split < parts.length; split++) {
+      candidates.push({
+        firstname: parts.slice(0, split).join(' '),
+        lastname: parts.slice(split).join(' '),
+        reversed: false
+      });
+      candidates.push({
+        firstname: parts.slice(split).join(' '),
+        lastname: parts.slice(0, split).join(' '),
+        reversed: true
+      });
+    }
+    return { candidates, parts };
   }
 
   function datenschutzLevenshtein(a, b) {
@@ -54,7 +67,7 @@
     if (!right.length) return left.length;
     let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
     for (let i = 1; i <= left.length; i++) {
-      let current = [i];
+      const current = [i];
       for (let j = 1; j <= right.length; j++) {
         current[j] = Math.min(
           current[j - 1] + 1,
@@ -81,38 +94,35 @@
     const entry = datenschutzNormalisiereName(entryFirst).split(' ').filter(Boolean);
     if (!athlete.length || !entry.length) return { kind: 'none', reasons: ['Vorname fehlt'] };
 
-    if (JSON.stringify(athlete) === JSON.stringify(entry)) {
-      return { kind: 'exact', reasons: [] };
+    const exactTokens = athlete.length === entry.length &&
+      athlete.every((token, index) => token === entry[index]);
+    if (exactTokens) return { kind: 'exact', reasons: [] };
+
+    const athleteFirstToken = athlete[0];
+    const entryFirstToken = entry[0];
+    if (!datenschutzFuzzyToken(athleteFirstToken, entryFirstToken)) {
+      return { kind: 'none', reasons: ['Erster Vorname unterscheidet sich'] };
+    }
+
+    if (athlete.length === 1 && entry.length === 1 &&
+        athleteFirstToken !== entryFirstToken) {
+      return { kind: 'uncertain', reasons: ['Möglicher Tippfehler im Vornamen'] };
     }
 
     const shorter = athlete.length <= entry.length ? athlete : entry;
     const longer = athlete.length > entry.length ? athlete : entry;
-    const firstMatch = datenschutzFuzzyToken(shorter[0], longer[0]);
-    if (!firstMatch) {
-      return { kind: 'none', reasons: ['Erster Vorname unterscheidet sich'] };
-    }
-
-    if (shorter.length === 1 && longer.length === 1 &&
-        shorter[0] !== longer[0]) {
-      return { kind: 'uncertain', reasons: ['Möglicher Tippfehler im Vornamen'] };
-    }
-
     const shorterExtras = shorter.slice(1);
     const longerExtras = longer.slice(1);
-    if (shorterExtras.length === 0 || longerExtras.length === 0) {
+    if (!shorterExtras.length || !longerExtras.length) {
       return { kind: 'possible', reasons: ['Fehlende oder abgekürzte zusätzliche Vornamen'] };
     }
 
-    const overlap =
-      shorterExtras.some(shortToken =>
-        longerExtras.some(longToken =>
-          datenschutzFuzzyToken(shortToken, longToken)
-        )
-      );
-    if (overlap) {
-      return { kind: 'possible', reasons: ['Abgekürzte oder fehlende zusätzliche Vornamen'] };
-    }
-    return { kind: 'uncertain', reasons: ['Zusätzliche Vornamen sind nicht eindeutig zugeordnet'] };
+    const overlap = shorterExtras.some(shortToken =>
+      longerExtras.some(longToken => datenschutzFuzzyToken(shortToken, longToken))
+    );
+    return overlap
+      ? { kind: 'possible', reasons: ['Abgekürzte oder fehlende zusätzliche Vornamen'] }
+      : { kind: 'uncertain', reasons: ['Zusätzliche Vornamen sind nicht eindeutig zugeordnet'] };
   }
 
   function datenschutzNachnameVergleich(athleteLast, entryLast) {
@@ -120,49 +130,58 @@
     const entry = datenschutzNormalisiereName(entryLast).split(' ').filter(Boolean);
     if (!athlete.length || !entry.length) return { kind: 'none', reasons: ['Nachname fehlt'] };
     if (athlete.join(' ') === entry.join(' ')) return { kind: 'exact', reasons: [] };
-
-    const athleteCompact = athlete.join('');
-    const entryCompact = entry.join('');
-    if (athleteCompact === entryCompact) return { kind: 'possible', reasons: ['Zusammengesetzter Nachname anders getrennt'] };
+    if (athlete.join('') === entry.join('')) {
+      return { kind: 'exact', reasons: [] };
+    }
 
     const a = athlete.join('');
     const b = entry.join('');
     const threshold = Math.max(a.length, b.length) >= 7 ? 2 : 1;
-    if (datenschutzLevenshtein(a, b) <= threshold) {
-      return { kind: 'uncertain', reasons: ['Möglicher Tippfehler oder Namensvariante im Nachnamen'] };
-    }
-    return { kind: 'none', reasons: ['Nachname unterscheidet sich'] };
+    return datenschutzLevenshtein(a, b) <= threshold
+      ? { kind: 'uncertain', reasons: ['Möglicher Tippfehler oder Namensvariante im Nachnamen'] }
+      : { kind: 'none', reasons: ['Nachname unterscheidet sich'] };
   }
 
   function datenschutzVergleicheNamen(athleteName, privacyEntry) {
     const athlete = datenschutzNameTeile(athleteName);
     const entryFirst = datenschutzNormalisiereName(privacyEntry?.vorname);
     const entryLast = datenschutzNormalisiereName(privacyEntry?.nachname);
-    if (!athlete.firstname || !athlete.lastname || !entryFirst || !entryLast) {
+    if (!athlete.candidates.length || !entryFirst || !entryLast) {
       return { kind: 'none', reasons: ['Unvollständige Namensangabe'] };
     }
 
-    const first = datenschutzVornameVergleich(athlete.firstname, entryFirst);
-    if (first.kind === 'none') return first;
+    const comparisons = athlete.candidates.map(candidate => {
+      const first = datenschutzVornameVergleich(candidate.firstname, entryFirst);
+      const last = datenschutzNachnameVergleich(candidate.lastname, entryLast);
+      if (first.kind === 'none' || last.kind === 'none') {
+        return { kind: 'none', reasons: [...first.reasons, ...last.reasons] };
+      }
+      if (first.kind === 'exact' && last.kind === 'exact') {
+        return {
+          kind: candidate.reversed ? 'possible' : 'exact',
+          reasons: candidate.reversed ? ['Namensreihenfolge ist mehrdeutig'] : []
+        };
+      }
+      return {
+        kind: first.kind === 'uncertain' || last.kind === 'uncertain' ? 'uncertain' : 'possible',
+        reasons: [...first.reasons, ...last.reasons].filter(Boolean)
+      };
+    });
 
-    const last = datenschutzNachnameVergleich(athlete.lastname, entryLast);
-    if (last.kind === 'none') return last;
-
-    if (first.kind === 'exact' && last.kind === 'exact') {
-      return { kind: 'exact', reasons: [] };
-    }
-    if (first.kind === 'uncertain' || last.kind === 'uncertain') {
-      return { kind: 'uncertain', reasons: [...first.reasons, ...last.reasons].filter(Boolean) };
-    }
-    return { kind: 'possible', reasons: [...first.reasons, ...last.reasons].filter(Boolean) };
+    const rank = { exact: 0, possible: 1, uncertain: 2, none: 3 };
+    comparisons.sort((a, b) => rank[a.kind] - rank[b.kind]);
+    const best = comparisons[0];
+    return best || { kind: 'none', reasons: ['Unvollständige Namensangabe'] };
   }
 
   function datenschutzFindeTreffer(athleteName, privacyList) {
-    const matches = (Array.isArray(privacyList) ? privacyList : []).map(entry => ({
+    if (!Array.isArray(privacyList)) {
+      throw new TypeError('Negativliste ist ungültig.');
+    }
+    return privacyList.map(entry => ({
       entry,
       match: datenschutzVergleicheNamen(athleteName, entry)
     })).filter(item => item.match.kind !== 'none');
-    return matches;
   }
 
   function datenschutzBewerteTreffer(matches, channelFields, requiresPhoto) {
@@ -170,11 +189,8 @@
       return { status: 'CLEAR', entry: null, nameBlocked: false, photoBlocked: false, reasons: [] };
     }
 
-    const exact =
-      matches.filter(item => item.match.kind === 'exact');
-    const uncertain =
-      matches.filter(item => item.match.kind !== 'exact');
-
+    const exact = matches.filter(item => item.match.kind === 'exact');
+    const uncertain = matches.filter(item => item.match.kind !== 'exact');
     if (uncertain.length || !exact.length) {
       return {
         status: 'REVIEW_REQUIRED',
@@ -188,32 +204,39 @@
       };
     }
 
-    const entry =
-      exact.find(item =>
-        item.entry[channelFields.name] === true ||
-        (requiresPhoto && item.entry[channelFields.photo] === true)
-      )?.entry || exact[0].entry;
-    const nameBlocked = entry[channelFields.name] === true;
-    const photoBlocked =
-      Boolean(requiresPhoto) &&
-      entry[channelFields.photo] === true;
+    const blockedEntries = exact.filter(item =>
+      item.entry[channelFields.name] === true ||
+      (requiresPhoto && item.entry[channelFields.photo] === true)
+    );
+    const nameBlocked = blockedEntries.some(item => item.entry[channelFields.name] === true);
+    const photoBlocked = Boolean(requiresPhoto) &&
+      blockedEntries.some(item => item.entry[channelFields.photo] === true);
     const reasons = [];
-    if (nameBlocked) reasons.push(`Name gesperrt`);
-    if (photoBlocked) reasons.push(`Foto gesperrt`);
+    if (nameBlocked) reasons.push('Name gesperrt');
+    if (photoBlocked) reasons.push('Foto gesperrt');
     return {
       status: nameBlocked || photoBlocked ? 'BLOCKED' : 'CLEAR',
-      entry,
+      entry: blockedEntries[0]?.entry || exact[0].entry,
       nameBlocked,
       photoBlocked,
       reasons
     };
   }
 
-  function datenschutzEntscheidungGilt(decision, listVersion, sourceHash) {
-    if (!decision) return false;
-    if (decision.list_version && listVersion && decision.list_version !== listVersion) return false;
-    if (decision.source_hash && sourceHash && decision.source_hash !== sourceHash) return false;
-    return ['identical', 'different', 'unresolved'].includes(decision.decision_type);
+  function datenschutzEntscheidungGilt(decision, listVersion, sourceHash, channel) {
+    return Boolean(
+      decision &&
+      decision.list_version &&
+      listVersion &&
+      decision.list_version === listVersion &&
+      decision.source_hash &&
+      sourceHash &&
+      decision.source_hash === sourceHash &&
+      decision.channel &&
+      channel &&
+      decision.channel === channel &&
+      ['identical', 'different', 'unresolved'].includes(decision.decision_type)
+    );
   }
 
   function datenschutzIstRedaktionsberechtigt(role) {
@@ -228,7 +251,7 @@
       status: 'BLOCKED',
       technicalBlock: true,
       allowed: false,
-      reason: listStatus.error || 'Negativliste nicht verfügbar'
+      reason: 'Negativliste nicht verfügbar'
     };
   }
 

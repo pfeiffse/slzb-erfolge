@@ -455,7 +455,12 @@ function renderDatenschutzTab(e) {
       </div>`:''}
       ${(Auth.canDo('datenschutz') || Auth.canDo('bearbeiten') || Auth.canDo('freigeben')) ? `
         <hr class="divider">
-        <button type="button" class="btn btn-outline" onclick="zeigeDatenschutzRedaktionsklaerung('achievement','${esc(e.id)}',${JSON.stringify((e.beteiligte||[]).map(b=>b.anzeigename||'').filter(Boolean)).replace(/<\//g,'<\\/')},'social')">
+        <button type="button" class="btn btn-outline"
+          data-source-type="achievement"
+          data-source-id="${esc(e.id)}"
+          data-athlete-names="${esc(JSON.stringify((e.beteiligte||[]).map(b=>b.anzeigename||'').filter(Boolean)))}"
+          data-channel="social"
+          onclick="zeigeDatenschutzRedaktionsklaerungAusButton(this)">
           Unsichere Namenszuordnung prüfen
         </button>
       ` : ''}

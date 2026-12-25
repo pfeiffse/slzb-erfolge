@@ -212,10 +212,6 @@ async function importiereDatenschutzExcel() {
     }
 
     toast(`✅ ${daten.length} Einträge importiert`, 'success');
-    APP._dsCache = null; // Cache leeren
-    _dsCache = null;
-    _dsCacheTime = 0;
-    _dsCacheStatus = null;
     navigateTo('einwilligungen');
   } catch(e) {
     toast('Fehler: ' + e.message, 'danger');
@@ -227,53 +223,42 @@ async function loescheDatenschutzListe() {
   if (!confirm(`Alle Datenschutz-Einträge für ${schuljahr} löschen?`)) return;
   await Backend.client.from('datenschutz_widerspruch').delete().eq('schuljahr', schuljahr);
   toast('🗑️ Liste geleert', 'success');
-  APP._dsCache = null;
-  _dsCache = null;
-  _dsCacheTime = 0;
-  _dsCacheStatus = null;
   navigateTo('einwilligungen');
 }
 
 // ── Datenschutz-Prüfung beim Anlegen ─────────────────────────
-let _dsCache = null;
-let _dsCacheTime = 0;
-let _dsCacheStatus = null;
-
-async function ladeDatenschutzListeMitStatus(options = {}) {
-  const jetzt = Date.now();
-  if (!options.force && _dsCache && (jetzt - _dsCacheTime) < 5 * 60 * 1000) {
-    return {
-      available: true,
-      data: _dsCache,
-      checkedAt: new Date(_dsCacheTime).toISOString(),
-      version: datenschutzListenVersion(_dsCache)
-    };
-  }
-
+async function ladeDatenschutzListeMitStatus() {
   try {
+    if (!Backend?.client) throw new Error('Backend unavailable');
     const { data, error } = await Backend.client
       .from('datenschutz_widerspruch')
       .select('*');
     if (error) throw new Error(error.message);
-
-    _dsCache = Array.isArray(data) ? data : [];
-    _dsCacheTime = jetzt;
-    _dsCacheStatus = null;
+    if (!Array.isArray(data)) throw new Error('Invalid negative list response');
+    const restrictionFields = [
+      'name_print', 'name_presse', 'name_homepage', 'name_events', 'name_social',
+      'foto_print', 'foto_presse', 'foto_homepage', 'foto_events', 'foto_social'
+    ];
+    if (data.some(item =>
+      !item?.id ||
+      !String(item.vorname || '').trim() ||
+      !String(item.nachname || '').trim() ||
+      restrictionFields.some(field => typeof item[field] !== 'boolean')
+    )) {
+      throw new Error('Invalid negative list data');
+    }
     return {
       available: true,
-      data: _dsCache,
-      checkedAt: new Date(_dsCacheTime).toISOString(),
-      version: datenschutzListenVersion(_dsCache)
+      data,
+      checkedAt: new Date().toISOString(),
+      version: await datenschutzListenVersion(data)
     };
-  } catch (error) {
-    _dsCache = null;
-    _dsCacheTime = 0;
-    _dsCacheStatus = error?.message || 'Negativliste konnte nicht geladen werden';
+  } catch {
     return {
       available: false,
       data: [],
       checkedAt: new Date().toISOString(),
-      error: _dsCacheStatus,
+      error: 'Negativliste nicht verfügbar',
       version: null
     };
   }
@@ -284,8 +269,8 @@ async function ladeDatenschutzListe() {
   return status.data;
 }
 
-function datenschutzListenVersion(list) {
-  const values = (Array.isArray(list) ? list : [])
+async function datenschutzListenVersion(list) {
+  const values = list
     .map(item => [
       item.id || '',
       item.vorname || '',
@@ -297,16 +282,15 @@ function datenschutzListenVersion(list) {
        'foto_print','foto_presse','foto_homepage','foto_events','foto_social']
         .map(field => item[field] === true ? '1' : '0')
         .join('')
-    ].join('|'))
-    .sort();
-  let hash = 2166136261;
-  for (const value of values) {
-    for (let i = 0; i < value.length; i++) {
-      hash ^= value.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-  }
-  return `v1-${(hash >>> 0).toString(16)}`;
+    ])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(values))
+  );
+  return `sha256-${Array.from(new Uint8Array(digest), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')}`;
 }
 
 async function pruefeDatenschutz(athletenNamen) {
@@ -324,14 +308,22 @@ async function pruefeDatenschutz(athletenNamen) {
       keinHomepage: true
     }));
   }
+  if (typeof window?.DSMatching?.datenschutzFindeTreffer !== 'function') {
+    return athletenNamen.map(name => ({
+      name,
+      status: 'BLOCKED',
+      technicalBlock: true,
+      einschraenkungen: ['Datenschutzprüfung nicht verfügbar'],
+      keinSocial: true,
+      keinPrint: true,
+      keinHomepage: true
+    }));
+  }
   const liste = listeStatus.data;
   const warnungen = [];
 
   for (const name of athletenNamen) {
-    const matches =
-      typeof window?.DSMatching?.datenschutzFindeTreffer === 'function'
-        ? window.DSMatching.datenschutzFindeTreffer(name, liste)
-        : [];
+    const matches = window.DSMatching.datenschutzFindeTreffer(name, liste);
     if (!matches.length) continue;
 
     const exact = matches.find(item => item.match.kind === 'exact');
@@ -473,21 +465,7 @@ function datenschutzNamenPassen(
       );
     return match.kind === 'exact';
   }
-
-  const athlete =
-    datenschutzNameTeile(athleteName);
-  const entryFirstname =
-    datenschutzNormalisiereName(privacyEntry?.vorname);
-  const entryLastname =
-    datenschutzNormalisiereName(privacyEntry?.nachname);
-  return Boolean(
-    athlete.firstname &&
-    athlete.lastname &&
-    entryFirstname &&
-    entryLastname &&
-    athlete.lastname === entryLastname &&
-    athlete.firstname.split(' ')[0] === entryFirstname.split(' ')[0]
-  );
+  return false;
 }
 
 
@@ -539,18 +517,20 @@ function datenschutzKanalFelder(channel) {
   return fields[channel] || null;
 }
 
-function datenschutzQuellHash(value) {
-  const text = JSON.stringify(value || '');
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `h1-${(hash >>> 0).toString(16)}`;
+async function datenschutzQuellHash(value) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(value || ''))
+  );
+  return `sha256-${Array.from(new Uint8Array(digest), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')}`;
 }
 
 async function ladeDatenschutzRedaktionsentscheidung(options = {}) {
-  if (!options.sourceType || !options.sourceId || !options.resultName) return null;
+  if (!options.sourceType || !options.sourceId || !options.resultName ||
+      !options.negativeEntryId || !options.channel ||
+      !options.listVersion || !options.sourceHash) return null;
   if (!Backend?.client) return null;
   try {
     const { data, error } = await Backend.client
@@ -559,28 +539,38 @@ async function ladeDatenschutzRedaktionsentscheidung(options = {}) {
       .eq('source_type', options.sourceType)
       .eq('source_id', String(options.sourceId))
       .eq('result_name_normalized', datenschutzNormalisiereName(options.resultName))
+      .eq('negative_entry_id', options.negativeEntryId)
+      .eq('channel', options.channel)
       .order('created_at', { ascending: false })
       .limit(1);
     if (error) return null;
     const decision = data?.[0] || null;
     if (
       typeof window?.DSMatching?.datenschutzEntscheidungGilt === 'function'
-        ? !window.DSMatching.datenschutzEntscheidungGilt(decision, options.listVersion, options.sourceHash)
+        ? !window.DSMatching.datenschutzEntscheidungGilt(
+          decision,
+          options.listVersion,
+          options.sourceHash,
+          options.channel
+        )
         : !decision
     ) return null;
     return decision;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
 
 async function speichereDatenschutzRedaktionsentscheidung(decision) {
-  if (!Auth.canDo('datenschutz') &&
-      !Auth.canDo('bearbeiten') &&
-      !Auth.canDo('freigeben')) {
+  if (!window?.DSMatching?.datenschutzIstRedaktionsberechtigt?.(Auth.rolle())) {
     throw new Error('Keine Berechtigung für redaktionelle Datenschutzentscheidungen.');
   }
   if (!Backend?.client) throw new Error('Backend nicht verfügbar.');
+  if (!decision.sourceType || !decision.sourceId || !decision.resultName ||
+      !decision.negativeEntryId || !decision.channel ||
+      !decision.listVersion || !decision.sourceHash) {
+    throw new Error('Datenschutzentscheidung ist nicht vollständig gebunden.');
+  }
   if (!['identical','different','unresolved'].includes(decision.decisionType)) {
     throw new Error('Ungültige Datenschutzentscheidung.');
   }
@@ -594,10 +584,11 @@ async function speichereDatenschutzRedaktionsentscheidung(decision) {
     result_name: decision.resultName,
     result_name_normalized: datenschutzNormalisiereName(decision.resultName),
     negative_entry_id: decision.negativeEntryId || null,
+    channel: decision.channel,
     decision_type: decision.decisionType,
     reason: decision.reason.trim(),
-    list_version: decision.listVersion || null,
-    source_hash: decision.sourceHash || null,
+    list_version: decision.listVersion,
+    source_hash: decision.sourceHash,
     created_by: Auth.id()
   };
   const { error } = await Backend.client
@@ -634,12 +625,7 @@ async function pruefeDatenschutzKanal(
         .filter(Boolean)
     )];
 
-  const listStatus =
-    await ladeDatenschutzListeMitStatus(
-      options.forceListReload
-        ? { force: true }
-        : {}
-    );
+  const listStatus = await ladeDatenschutzListeMitStatus();
 
   const requiresPhoto =
     options.requiresPhoto !== false;
@@ -664,7 +650,7 @@ async function pruefeDatenschutzKanal(
       status: 'BLOCKED',
       technicalBlock: true,
       listAvailable: false,
-      listError: listStatus.error,
+      listError: 'Negativliste nicht verfügbar',
       allowed: false,
       blocked: true,
       reviewRequired: false,
@@ -674,17 +660,102 @@ async function pruefeDatenschutzKanal(
     };
   }
 
-  const sourceHash = datenschutzQuellHash({
-    sourceType: options.sourceType || '',
-    sourceId: options.sourceId || '',
-    athleteNames: names
-  });
+  const matcher = window?.DSMatching;
+  if (typeof matcher?.datenschutzFindeTreffer !== 'function') {
+    return {
+      channel,
+      channelLabel: channelFields.label,
+      requiresPhoto,
+      status: 'BLOCKED',
+      technicalBlock: true,
+      listAvailable: true,
+      allowed: false,
+      blocked: true,
+      reviewRequired: false,
+      decisions: names.map(name => ({
+        name,
+        channel,
+        channelLabel: channelFields.label,
+        status: 'BLOCKED',
+        technicalBlock: true,
+        nameBlocked: true,
+        photoBlocked: requiresPhoto,
+        blocked: true,
+        reasons: ['Datenschutzprüfung nicht verfügbar']
+      })),
+      blockedDecisions: names.map(name => ({
+        name,
+        channel,
+        channelLabel: channelFields.label,
+        status: 'BLOCKED',
+        technicalBlock: true,
+        nameBlocked: true,
+        photoBlocked: requiresPhoto,
+        blocked: true,
+        reasons: ['Datenschutzprüfung nicht verfügbar']
+      })),
+      reviewDecisions: []
+    };
+  }
+
+  let sourceHash;
+  try {
+    sourceHash = await datenschutzQuellHash({
+      sourceType: options.sourceType || '',
+      sourceId: options.sourceId || '',
+      athleteNames: names,
+      channel
+    });
+  } catch {
+    return {
+      channel,
+      channelLabel: channelFields.label,
+      requiresPhoto,
+      status: 'BLOCKED',
+      technicalBlock: true,
+      listAvailable: true,
+      allowed: false,
+      blocked: true,
+      reviewRequired: false,
+      decisions: [],
+      blockedDecisions: [],
+      reviewDecisions: []
+    };
+  }
+
+  if (!names.length) {
+    return {
+      channel,
+      channelLabel: channelFields.label,
+      requiresPhoto,
+      status: 'REVIEW_REQUIRED',
+      technicalBlock: false,
+      listAvailable: true,
+      allowed: false,
+      blocked: false,
+      reviewRequired: true,
+      decisions: [{
+        name: '',
+        channel,
+        channelLabel: channelFields.label,
+        status: 'REVIEW_REQUIRED',
+        blocked: true,
+        reasons: ['Keine Personenangaben zur Prüfung verfügbar']
+      }],
+      blockedDecisions: [],
+      reviewDecisions: [{
+        name: '',
+        channel,
+        channelLabel: channelFields.label,
+        status: 'REVIEW_REQUIRED',
+        blocked: true,
+        reasons: ['Keine Personenangaben zur Prüfung verfügbar']
+      }]
+    };
+  }
 
   const decisions = await Promise.all(names.map(async name => {
-    const matches =
-      typeof window?.DSMatching?.datenschutzFindeTreffer === 'function'
-        ? window.DSMatching.datenschutzFindeTreffer(name, listStatus.data)
-        : [];
+    const matches = matcher.datenschutzFindeTreffer(name, listStatus.data);
 
     if (!matches.length) {
       return {
@@ -702,62 +773,50 @@ async function pruefeDatenschutzKanal(
       };
     }
 
-    const exactMatches =
-      matches.filter(item => item.match.kind === 'exact');
-    const uncertainMatches =
-      matches.filter(item => item.match.kind !== 'exact');
-
-    if (uncertainMatches.length || !exactMatches.length) {
-      const editorial =
-        await ladeDatenschutzRedaktionsentscheidung({
+    const editorialDecisions = await Promise.all(matches.map(item =>
+      ladeDatenschutzRedaktionsentscheidung({
           sourceType: options.sourceType,
           sourceId: options.sourceId,
           resultName: name,
+          negativeEntryId: item.entry.id,
+          channel,
           listVersion: listStatus.version,
           sourceHash
-        });
-      if (editorial?.decision_type === 'different') {
-        return {
-          name,
-          entry: null,
-          matches,
-          channel,
-          channelLabel: channelFields.label,
-          status: 'CLEAR',
-          technicalBlock: false,
-          nameBlocked: false,
-          photoBlocked: false,
-          blocked: false,
-          reasons: ['Redaktionell als unterschiedliche Person geklärt']
-        };
-      }
-      if (editorial?.decision_type === 'identical') {
-        const entry = uncertainMatches[0]?.entry || editorial.negative_entry_id
-          ? uncertainMatches[0]?.entry || exactMatches[0]?.entry || null
-          : null;
-        const nameBlocked = entry?.[channelFields.name] === true;
-        const photoBlocked =
-          requiresPhoto &&
-          entry?.[channelFields.photo] === true;
-        const reasons = [
-          'Redaktionell als identische Person bestätigt',
-          ...(nameBlocked ? [`Name für ${channelFields.label} gesperrt`] : []),
-          ...(photoBlocked ? [`Foto für ${channelFields.label} gesperrt`] : [])
-        ];
-        return {
-          name,
-          entry,
-          matches,
-          channel,
-          channelLabel: channelFields.label,
-          status: nameBlocked || photoBlocked ? 'BLOCKED' : 'CLEAR',
-          technicalBlock: false,
-          nameBlocked,
-          photoBlocked,
-          blocked: nameBlocked || photoBlocked,
-          reasons
-        };
-      }
+        })
+    ));
+    const resolvedMatches = matches.map((item, index) => ({
+      ...item,
+      editorial: editorialDecisions[index]
+    })).filter(item =>
+      item.editorial?.decision_type !== 'different' ||
+      item.match.kind === 'exact'
+    ).map(item => ({
+      ...item,
+      match: item.editorial?.decision_type === 'identical'
+        ? { kind: 'exact', reasons: [] }
+        : item.match
+    }));
+
+    if (!resolvedMatches.length) {
+      return {
+        name,
+        entry: null,
+        matches,
+        channel,
+        channelLabel: channelFields.label,
+        status: 'CLEAR',
+        technicalBlock: false,
+        nameBlocked: false,
+        photoBlocked: false,
+        blocked: false,
+        reasons: []
+      };
+    }
+
+    const exactMatches = resolvedMatches.filter(item => item.match.kind === 'exact');
+    const uncertainMatches = resolvedMatches.filter(item => item.match.kind !== 'exact');
+
+    if (uncertainMatches.length || !exactMatches.length) {
       const reasons = [...new Set(
         uncertainMatches
           .flatMap(item => item.match.reasons)
@@ -766,7 +825,7 @@ async function pruefeDatenschutzKanal(
       return {
         name,
         entry: uncertainMatches[0]?.entry || exactMatches[0]?.entry || null,
-        matches,
+        matches: resolvedMatches,
         channel,
         channelLabel: channelFields.label,
         status: 'REVIEW_REQUIRED',
@@ -778,16 +837,14 @@ async function pruefeDatenschutzKanal(
       };
     }
 
-    const entry =
-      exactMatches.find(item =>
-        item.entry[channelFields.name] === true ||
-        (requiresPhoto && item.entry[channelFields.photo] === true)
-      )?.entry || exactMatches[0].entry;
-
-    const nameBlocked = entry[channelFields.name] === true;
-    const photoBlocked =
-      requiresPhoto &&
-      entry[channelFields.photo] === true;
+    const blockedEntries = exactMatches.filter(item =>
+      item.entry[channelFields.name] === true ||
+      (requiresPhoto && item.entry[channelFields.photo] === true)
+    );
+    const entry = blockedEntries[0]?.entry || exactMatches[0].entry;
+    const nameBlocked = blockedEntries.some(item => item.entry[channelFields.name] === true);
+    const photoBlocked = requiresPhoto &&
+      blockedEntries.some(item => item.entry[channelFields.photo] === true);
     const reasons = [];
     if (nameBlocked) reasons.push(`Name für ${channelFields.label} gesperrt`);
     if (photoBlocked) reasons.push(`Foto für ${channelFields.label} gesperrt`);
@@ -795,7 +852,7 @@ async function pruefeDatenschutzKanal(
     return {
       name,
       entry,
-      matches,
+      matches: resolvedMatches,
       channel,
       channelLabel: channelFields.label,
       status: nameBlocked || photoBlocked ? 'BLOCKED' : 'CLEAR',
@@ -815,6 +872,51 @@ async function pruefeDatenschutzKanal(
     decisions.filter(item =>
       item.status === 'REVIEW_REQUIRED'
     );
+
+  const localAllowed = decisions.every(item => item.status === 'CLEAR');
+  if (localAllowed && !options.localReviewOnly) {
+    try {
+      if (!Backend?.client) throw new Error('Backend unavailable');
+      const { data, error } = await Backend.client.rpc('datenschutz_pruefe_ausgabe', {
+        p_names: names,
+        p_channel: channel,
+        p_requires_photo: requiresPhoto,
+        p_source_type: options.sourceType || null,
+        p_source_id: options.sourceId ? String(options.sourceId) : null
+      });
+      if (error || data !== true) throw new Error('Server verification unavailable');
+    } catch {
+      const blockedDecisions = names.map(name => ({
+        name,
+        entry: null,
+        matches: [],
+        channel,
+        channelLabel: channelFields.label,
+        status: 'BLOCKED',
+        technicalBlock: true,
+        nameBlocked: true,
+        photoBlocked: requiresPhoto,
+        blocked: true,
+        reasons: ['Serverseitige Datenschutzprüfung nicht verfügbar']
+      }));
+      return {
+        channel,
+        channelLabel: channelFields.label,
+        requiresPhoto,
+        status: 'BLOCKED',
+        technicalBlock: true,
+        listAvailable: true,
+        listVersion: listStatus.version,
+        listCheckedAt: listStatus.checkedAt,
+        allowed: false,
+        blocked: true,
+        reviewRequired: false,
+        decisions: blockedDecisions,
+        blockedDecisions,
+        reviewDecisions: []
+      };
+    }
+  }
 
   return {
     channel,
@@ -837,10 +939,7 @@ async function pruefeDatenschutzKanal(
       listStatus.version,
     listCheckedAt:
       listStatus.checkedAt,
-    allowed:
-      decisions.every(item =>
-        item.status === 'CLEAR'
-      ),
+    allowed: localAllowed,
     blocked:
       decisions.some(item =>
         item.status === 'BLOCKED'
@@ -861,9 +960,7 @@ async function zeigeDatenschutzRedaktionsklaerung(
   athleteNames,
   channel
 ) {
-  if (!Auth.canDo('datenschutz') &&
-      !Auth.canDo('bearbeiten') &&
-      !Auth.canDo('freigeben')) {
+  if (!window?.DSMatching?.datenschutzIstRedaktionsberechtigt?.(Auth.rolle())) {
     toast('Du bist nicht berechtigt, unsichere Datenschutztreffer zu klären.', 'warning');
     return;
   }
@@ -873,7 +970,7 @@ async function zeigeDatenschutzRedaktionsklaerung(
     channel,
     {
       requiresPhoto: true,
-      forceListReload: true,
+      localReviewOnly: true,
       sourceType,
       sourceId
     }
@@ -888,7 +985,7 @@ async function zeigeDatenschutzRedaktionsklaerung(
     .filter(item => item.status === 'REVIEW_REQUIRED')
     .map(item => ({
       name: item.name,
-      matches: item.matches || []
+      matches: (item.matches || []).filter(match => match.match.kind !== 'exact')
     }));
 
   if (!candidates.length) {
@@ -912,7 +1009,7 @@ async function zeigeDatenschutzRedaktionsklaerung(
       <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.modal-overlay').remove()">✕</button>
     </div>
     <div class="modal-body">
-      ${candidates.map((candidate, index) => `
+      ${candidates.map(candidate => `
         <div style="border:1px solid var(--slzb-border);border-radius:8px;padding:12px;margin-bottom:12px">
           <div style="font-weight:800;margin-bottom:6px">${esc(candidate.name)}</div>
           <div class="text-sm text-muted">Mögliche Einträge in der Negativliste:</div>
@@ -924,20 +1021,40 @@ async function zeigeDatenschutzRedaktionsklaerung(
             </div>
           `).join('') || '<div class="text-sm">Keine lesbaren Kandidaten verfügbar.</div>'}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-            ${(candidate.matches || []).map((item, matchIndex) => `
-              <button type="button" class="btn btn-danger btn-sm"
-                onclick="datenschutzRedaktionEntscheiden('${esc(sourceType)}','${esc(String(sourceId))}','${esc(candidate.name).replace(/'/g, '&#39;')}','identical','${esc(String(item.entry.id))}',${index},${matchIndex})">
-                Identische Person
-              </button>
+            ${(candidate.matches || []).map(item => `
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button type="button" class="btn btn-danger btn-sm"
+                  data-source-type="${esc(sourceType)}"
+                  data-source-id="${esc(String(sourceId))}"
+                  data-result-name="${esc(candidate.name)}"
+                  data-entry-id="${esc(String(item.entry.id))}"
+                  data-channel="${esc(channel)}"
+                  data-decision-type="identical"
+                  onclick="datenschutzRedaktionsklaerungAusButton(this)">
+                  Identische Person: ${esc(`${item.entry.vorname} ${item.entry.nachname}`)}
+                </button>
+                <button type="button" class="btn btn-warning btn-sm"
+                  data-source-type="${esc(sourceType)}"
+                  data-source-id="${esc(String(sourceId))}"
+                  data-result-name="${esc(candidate.name)}"
+                  data-entry-id="${esc(String(item.entry.id))}"
+                  data-channel="${esc(channel)}"
+                  data-decision-type="different"
+                  onclick="datenschutzRedaktionsklaerungAusButton(this)">
+                  Nachweislich verschieden
+                </button>
+                <button type="button" class="btn btn-outline btn-sm"
+                  data-source-type="${esc(sourceType)}"
+                  data-source-id="${esc(String(sourceId))}"
+                  data-result-name="${esc(candidate.name)}"
+                  data-entry-id="${esc(String(item.entry.id))}"
+                  data-channel="${esc(channel)}"
+                  data-decision-type="unresolved"
+                  onclick="datenschutzRedaktionsklaerungAusButton(this)">
+                  Nicht eindeutig
+                </button>
+              </div>
             `).join('')}
-            <button type="button" class="btn btn-warning btn-sm"
-              onclick="datenschutzRedaktionEntscheiden('${esc(sourceType)}','${esc(String(sourceId))}','${esc(candidate.name).replace(/'/g, '&#39;')}','different','',${index},-1)">
-              Nachweislich verschieden
-            </button>
-            <button type="button" class="btn btn-outline btn-sm"
-              onclick="datenschutzRedaktionEntscheiden('${esc(sourceType)}','${esc(String(sourceId))}','${esc(candidate.name).replace(/'/g, '&#39;')}','unresolved','',${index},-1)">
-              Nicht eindeutig
-            </button>
           </div>
         </div>
       `).join('')}
@@ -953,6 +1070,45 @@ async function zeigeDatenschutzRedaktionsklaerung(
 
   overlay._datenschutzResult = result;
   overlay._datenschutzCandidateNames = candidates.map(item => item.name);
+  overlay._datenschutzAthleteNames = [...new Set(
+    (result.decisions || []).map(item => item.name).filter(Boolean)
+  )];
+}
+
+function zeigeDatenschutzRedaktionsklaerungAusButton(button) {
+  const { sourceType, sourceId, athleteNames, channel } = button?.dataset || {};
+  if (!sourceType || !sourceId || !athleteNames || !channel) {
+    toast('Datenschutzprüfung ist ungültig.', 'danger');
+    return;
+  }
+  try {
+    const names = JSON.parse(athleteNames);
+    if (!Array.isArray(names) || names.some(name => typeof name !== 'string')) {
+      throw new Error('Invalid participant names');
+    }
+    zeigeDatenschutzRedaktionsklaerung(sourceType, sourceId, names, channel);
+  } catch {
+    toast('Datenschutzprüfung ist ungültig.', 'danger');
+  }
+}
+
+function datenschutzRedaktionsklaerungAusButton(button) {
+  const { sourceType, sourceId, resultName, entryId, channel, decisionType } =
+    button?.dataset || {};
+  if (!sourceType || !sourceId || !resultName || !entryId ||
+      !channel || !['identical', 'different', 'unresolved'].includes(decisionType)) {
+    toast('Datenschutzentscheidung ist ungültig.', 'danger');
+    return;
+  }
+  datenschutzRedaktionEntscheiden(
+    sourceType,
+    sourceId,
+    resultName,
+    decisionType,
+    entryId,
+    channel,
+    button.closest('.modal-overlay')?._datenschutzAthleteNames || []
+  );
 }
 
 async function datenschutzRedaktionEntscheiden(
@@ -960,7 +1116,9 @@ async function datenschutzRedaktionEntscheiden(
   sourceId,
   resultName,
   decisionType,
-  negativeEntryId
+  negativeEntryId,
+  channel,
+  athleteNames
 ) {
   const labels = {
     identical: 'Begründung für die Identitätsbestätigung',
@@ -974,19 +1132,31 @@ async function datenschutzRedaktionEntscheiden(
   }
 
   try {
-    const listStatus = await ladeDatenschutzListeMitStatus({ force: true });
+    const listStatus = await ladeDatenschutzListeMitStatus();
+    if (!listStatus.available) {
+      throw new Error('Negativliste nicht verfügbar. Entscheidung bleibt gesperrt.');
+    }
+    const currentMatch = window.DSMatching.datenschutzFindeTreffer(
+      resultName,
+      listStatus.data
+    ).find(item => String(item.entry.id) === String(negativeEntryId));
+    if (!currentMatch) {
+      throw new Error('Negativlisteneintrag wurde geändert. Bitte erneut prüfen.');
+    }
     await speichereDatenschutzRedaktionsentscheidung({
       sourceType,
       sourceId,
       resultName,
-      negativeEntryId: negativeEntryId || null,
+      negativeEntryId,
+      channel,
       decisionType,
       reason,
       listVersion: listStatus.version,
-      sourceHash: datenschutzQuellHash({
+      sourceHash: await datenschutzQuellHash({
         sourceType,
         sourceId,
-        athleteNames: [resultName]
+        athleteNames,
+        channel
       })
     });
     document.querySelector('.modal-overlay')?.remove();
@@ -1025,24 +1195,7 @@ function datenschutzGateMeldung(result) {
     return '';
   }
 
-  const people =
-    [
-      ...(result.blockedDecisions || []),
-      ...(result.reviewDecisions || [])
-    ]
-      .map(item =>
-        item.name +
-        ': ' +
-        item.reasons.join(', ')
-      )
-      .join(' | ');
-
-  return (
-    'Ausgabe f?r ' +
-    result.channelLabel +
-    ' gesperrt. ' +
-    people
-  );
+  return 'Datenschutzprüfung verhindert die öffentliche Ausgabe.';
 }
 
 

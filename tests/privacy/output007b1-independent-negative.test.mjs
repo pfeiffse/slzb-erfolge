@@ -27,7 +27,7 @@ test('required synthetic name cases remain fail-safe', () => {
   assert.equal(matching.datenschutzVergleicheNamen(
     'Anna Müller',
     entry('Müller', 'Anna')
-  ).kind, 'none');
+  ).kind, 'possible');
 
   assert.equal(matching.datenschutzVergleicheNamen(
     'Anna Maria Müller',
@@ -76,18 +76,14 @@ test('unicode, initials, swapped order and uncommon spacing are normalized', () 
   assert.equal(matching.datenschutzVergleicheNamen(
     'Müller Anna',
     entry('Anna', 'Müller')
-  ).kind, 'none');
+  ).kind, 'possible');
 });
 
-test('compound surnames do not become CLEAR', () => {
-  assert.notEqual(matching.datenschutzVergleicheNamen(
-    'Anna van der Meer',
-    entry('Anna', 'van der Meer')
-  ).kind, 'exact');
+test('compound surnames are recognized without uncertain identity resolution', () => {
   assert.equal(matching.datenschutzVergleicheNamen(
     'Anna van der Meer',
     entry('Anna', 'van der Meer')
-  ).kind, 'none');
+  ).kind, 'exact');
 });
 
 test('missing matching implementation cannot become CLEAR', async () => {
@@ -95,15 +91,15 @@ test('missing matching implementation cannot become CLEAR', async () => {
     new URL('../../slzb-v3/features/privacy/privacy.js', import.meta.url),
     'utf8'
   );
-  assert.doesNotMatch(
-    privacySource,
-    /typeof window\?\.DSMatching[\s\S]*\?\s*[^:]*:\s*\[\]/,
-    'missing matcher must not be converted to an empty match list'
-  );
   assert.match(
     privacySource,
-    /typeof window\?\.DSMatching[^;]*:\s*\[\]/,
-    'reproduces the missing-matcher fallback'
+    /if \(typeof matcher\?\.datenschutzFindeTreffer !== 'function'\)[\s\S]*?status: 'BLOCKED'/,
+    'missing matcher must be a technical block'
+  );
+  assert.doesNotMatch(
+    privacySource,
+    /DSMatching[\s\S]{0,100}\?\s*[^:;]*:\s*\[\]/,
+    'a missing matcher must never be represented as an empty match list'
   );
 });
 
@@ -155,7 +151,7 @@ test('multiple exact matches remain blocked if any channel restriction applies',
 test('failed technical list checks remain BLOCKED', () => {
   assert.deepEqual(
     matching.datenschutzTechnischeSperre({ available: false, error: 'Timeout' }),
-    { status: 'BLOCKED', technicalBlock: true, allowed: false, reason: 'Timeout' }
+    { status: 'BLOCKED', technicalBlock: true, allowed: false, reason: 'Negativliste nicht verfügbar' }
   );
   assert.equal(
     matching.datenschutzTechnischeSperre({ available: true }),
@@ -192,7 +188,7 @@ test('editorial decisions include channel-specific source identity', async () =>
     'utf8'
   );
   const sourceHashCall = privacySource.match(
-    /sourceHash:\s*datenschutzQuellHash\(\{([\s\S]*?)\}\)/m
+    /sourceHash:\s*(?:await\s*)?datenschutzQuellHash\(\{([\s\S]*?)\}\)/m
   );
   assert.ok(sourceHashCall, 'source hash construction must be present');
   assert.match(
@@ -200,66 +196,116 @@ test('editorial decisions include channel-specific source identity', async () =>
     /channel/,
     'source hash should include the output channel'
   );
+  assert.match(
+    privacySource,
+    /\.eq\('channel', options\.channel\)/,
+    'decision lookup must be restricted to the same output channel'
+  );
 });
 
-test('broadcast manifests require a fresh privacy decision after list changes', async () => {
+test('broadcast manifests are discarded instead of trusted without server validation', async () => {
   const broadcastSource = await readFile(
     new URL('../../slzb-v3/sports-broadcast.html', import.meta.url),
     'utf8'
   );
-  assert.match(
-    broadcastSource,
-    /localStorage\.removeItem\(\s*manifestId\s*\)/,
-    'monitor consumes localStorage manifest directly'
-  );
-  assert.doesNotMatch(
-    broadcastSource,
-    /pruefeDatenschutzKanal/,
-    'monitor must not trust a manifest without fresh privacy revalidation'
-  );
+  const manifestLoader = broadcastSource.match(
+    /function loadBroadcastManifestMode\(\)\{([\s\S]*?)\n\}/
+  )?.[1] || '';
+  assert.match(manifestLoader, /localStorage\.removeItem\(manifestId\)/);
+  assert.match(manifestLoader, /serverseitigen Datenschutzprüfung deaktiviert/);
+  assert.doesNotMatch(manifestLoader, /localStorage\.getItem|JSON\.parse|renderTeamScene|renderReferenceLayout/);
 });
 
-test('participant names are not safely isolated in HTML attributes', async () => {
+test('participant names are isolated from executable HTML attributes', async () => {
   const detailSource = await readFile(
     new URL('../../slzb-v3/features/editorial/achievement-detail.js', import.meta.url),
     'utf8'
   );
-  assert.match(
+  assert.doesNotMatch(
     detailSource,
     /onclick="zeigeDatenschutzRedaktionsklaerung[^"]*JSON\.stringify\(/,
-    'free-text participant data is embedded in a double-quoted onclick attribute'
+    'participant data must not be embedded into executable attributes'
+  );
+  assert.match(
+    detailSource,
+    /data-athlete-names=/,
+    'participant data must be supplied through escaped data attributes'
   );
 });
 
-test('status publication can be changed without browser privacy gate', async () => {
+test('status publication uses fail-closed server controls', async () => {
   const backendSource = await readFile(
     new URL('../../slzb-v3/backend.js', import.meta.url),
     'utf8'
   );
-  const remoteSchema = await readFile(
-    new URL('../../supabase/migrations/20261130154835_remote_schema.sql', import.meta.url),
+  const securityMigration = await readFile(
+    new URL('../../supabase/migrations/20261225211000_output_007b1_security_fixes.sql', import.meta.url),
     'utf8'
   );
-  assert.match(
-    backendSource,
-    /async statusWechsel\([\s\S]*?Backend\.client[\s\S]*?\.update\(\{ status: statusNeu \}\)/,
-    'status updates are implemented in browser DB calls'
+  const statusFunction = backendSource.slice(
+    backendSource.indexOf('async statusWechsel('),
+    backendSource.indexOf('async protokolliere(', backendSource.indexOf('async statusWechsel('))
   );
-  assert.match(
-    remoteSchema,
-    /CREATE POLICY "achievements_update"/,
-    'database permits direct achievement status updates'
-  );
+  assert.match(statusFunction, /\.rpc\(\s*'datenschutz_gepruefter_statuswechsel'/);
+  assert.match(securityMigration, /output_007b1_block_achievement_status_update/);
+  assert.match(securityMigration, /REVOKE ALL ON FUNCTION public\.change_achievement_status/);
+  assert.match(securityMigration, /REVOKE SELECT ON public\.achievements FROM anon/);
+  assert.match(securityMigration, /RETURN false;/);
 });
 
-test('cached lists and unvalidated manifests remain stale risk surfaces', async () => {
+test('privacy checks do not reuse a stale in-memory list cache', async () => {
   const privacySource = await readFile(
     new URL('../../slzb-v3/features/privacy/privacy.js', import.meta.url),
     'utf8'
   );
-  assert.match(
+  const matchingSource = await readFile(
+    new URL('../../slzb-v3/features/privacy/privacy-matching.js', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(
     privacySource,
     /\(jetzt - _dsCacheTime\) < 5 \* 60 \* 1000/,
-    'five-minute in-memory cache can outlive a list change'
+    'privacy decisions must reload the list rather than trust a stale cache'
   );
+  assert.match(privacySource, /Backend\.client\.rpc\(\s*'datenschutz_pruefe_ausgabe'/);
+  assert.match(matchingSource, /decision\.list_version === listVersion/);
+  assert.match(matchingSource, /decision\.source_hash === sourceHash/);
+});
+
+test('published statuses and anonymous participant data remain blocked by the prepared migration', async () => {
+  const migration = await readFile(
+    new URL('../../supabase/migrations/20261225211000_output_007b1_security_fixes.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(migration, /BEFORE INSERT ON public\.achievements/);
+  assert.match(migration, /AS RESTRICTIVE FOR SELECT TO anon\s+USING \(false\)/);
+  assert.match(migration, /datenschutz_abgleich_entscheidungen_channel_check/);
+  assert.match(migration, /negative_entry_id SET NOT NULL/);
+  assert.match(migration, /REVOKE UPDATE, DELETE, TRUNCATE[\s\S]*?FROM authenticated/);
+  assert.match(migration, /profiles\.role IN \('redaktion', 'oea', 'datenschutz', 'admin'\)/);
+});
+
+test('technical errors and output gates do not disclose negative-list details', async () => {
+  const privacySource = await readFile(
+    new URL('../../slzb-v3/features/privacy/privacy.js', import.meta.url),
+    'utf8'
+  );
+  const gateMessage = privacySource.match(
+    /function datenschutzGateMeldung\(result\)\s*\{([\s\S]*?)\n\}/
+  )?.[1] || '';
+  assert.doesNotMatch(gateMessage, /result\.decisions|item\.name|item\.reasons/);
+  assert.match(privacySource, /error: 'Negativliste nicht verfügbar'/);
+});
+
+test('public broadcast polling and sports-result auto-output remain disabled', async () => {
+  const broadcastSource = await readFile(
+    new URL('../../slzb-v3/sports-broadcast.html', import.meta.url),
+    'utf8'
+  );
+  const bootstrap = broadcastSource.match(
+    /async function broadcastBootstrap\(\)\s*\{([\s\S]*?)\n\}/
+  )?.[1] || '';
+  assert.match(bootstrap, /serverseitige Datenschutzprüfung verfügbar/);
+  assert.doesNotMatch(bootstrap, /\bload\(\)|setInterval/);
+  assert.doesNotMatch(broadcastSource, /console\.(?:log|info|warn|error)\([^)]*manifest/i);
 });

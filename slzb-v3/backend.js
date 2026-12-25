@@ -709,8 +709,31 @@ const DB = {
           };
         }
       } catch (error) {
-        return { ok: false, fehler: 'Datenschutzprüfung fehlgeschlagen: ' + error.message, privacyStatus: 'BLOCKED', technicalBlock: true };
+        return {
+          ok: false,
+          fehler: 'Datenschutzprüfung nicht verfügbar. Veröffentlichung bleibt gesperrt.',
+          privacyStatus: 'BLOCKED',
+          technicalBlock: true
+        };
       }
+      const { data, error } = await Backend.client.rpc(
+        'datenschutz_gepruefter_statuswechsel',
+        {
+          p_achievement_id: erfolgId,
+          p_status: statusNeu,
+          p_comment: kommentar || ''
+        }
+      );
+      if (error || data !== true) {
+        return {
+          ok: false,
+          fehler: 'Serverseitige Datenschutzfreigabe ist nicht verfügbar. Veröffentlichung bleibt gesperrt.',
+          privacyStatus: 'BLOCKED',
+          technicalBlock: true
+        };
+      }
+      await this.protokolliere(erfolgId, alt.status, statusNeu, kommentar);
+      return { ok: true };
     }
     const { error } = await Backend.client
       .from('achievements')

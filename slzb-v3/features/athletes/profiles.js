@@ -1129,6 +1129,23 @@ async function smEinreichen(mitPoster, profilJson) {
     toast(`✅ Meldung ${result.nr} eingereicht!`, 'success');
 
     if (mitPoster) {
+      if (typeof pruefeDatenschutzKanal !== 'function') {
+        toast('Datenschutzprüfung nicht verfügbar. Das Poster bleibt gesperrt.', 'warning');
+        return;
+      }
+      const privacy = await pruefeDatenschutzKanal(
+        [profil.name],
+        'social',
+        {
+          requiresPhoto: Boolean(profil.bild_url),
+          sourceType: 'achievement',
+          sourceId: result.id
+        }
+      );
+      if (!privacy.allowed) {
+        toast('Datenschutzprüfung verhindert den Poster-Download.', 'warning');
+        return;
+      }
       // Poster erstellen
       const W = 1080, H = 1350;
       const canvas = document.createElement('canvas');

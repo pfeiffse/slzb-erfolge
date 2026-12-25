@@ -1578,6 +1578,25 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   createButton.addEventListener('click', async () => {
     if (!currentViewModel) return;
     try {
+      if (typeof pruefeDatenschutzKanal !== 'function') {
+        throw new Error('Datenschutzprüfung nicht verfügbar. Die Ausgabe bleibt gesperrt.');
+      }
+      const names = [...new Set(currentViewModel.results.flatMap(result =>
+        result.participants.map(person => String(person.name || '').trim()).filter(Boolean)
+      ))];
+      const channel = currentViewModel.format === 'print-a3-landscape'
+        ? 'print'
+        : ['feed-4x5', 'reel-9x16'].includes(currentViewModel.format)
+          ? 'social'
+          : 'events';
+      const privacy = await pruefeDatenschutzKanal(names, channel, {
+        requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+        sourceType: 'competition_result',
+        sourceId: currentViewModel.results[0]?.id || ''
+      });
+      if (!privacy.allowed) {
+        throw new Error('Datenschutzprüfung verhindert die Sports-Story-Ausgabe.');
+      }
       if (currentViewModel.format === 'feed-4x5') {
         const canvases = [...previewArea.querySelectorAll('canvas[aria-label^="Social Sports-Story-Vorschau"]')];
         if (!canvases.length) throw new Error('Die Bildvorschau fehlt. Bitte erstelle sie erneut.');

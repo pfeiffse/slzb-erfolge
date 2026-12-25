@@ -159,6 +159,24 @@ async function broadcastMeldungAusgabeErstellen(format) {
     if (!['Freigegeben', 'Veröffentlicht'].includes(meldung.status)) {
       throw new Error('Die Meldung muss redaktionell freigegeben sein, bevor eine Ausgabe erstellt wird.');
     }
+    if (typeof pruefeDatenschutzKanal !== 'function') {
+      throw new Error('Datenschutzprüfung nicht verfügbar. Die Ausgabe bleibt gesperrt.');
+    }
+    const names = [...new Set([
+      ...(meldung.beteiligte || []).map(item => item.anzeigename || ''),
+      ...(meldung.achievementResults || []).flatMap(result =>
+        (result.participants || []).map(item => item.profile?.name || item.name || '')
+      )
+    ].map(name => String(name || '').trim()).filter(Boolean))];
+    const channel = format === 'a3' ? 'print' : format === 'monitor' ? 'events' : 'social';
+    const privacy = await pruefeDatenschutzKanal(names, channel, {
+      requiresPhoto: true,
+      sourceType: 'achievement',
+      sourceId: achievementId
+    });
+    if (!privacy.allowed) {
+      throw new Error('Datenschutzprüfung verhindert die Broadcast-Ausgabe.');
+    }
     const conflicts = broadcastMeldungsKonflikte(meldung);
     if (conflicts.length) {
       throw new Error(`Redaktionelle Angaben weichen von kanonischen Ergebnisdaten ab (${conflicts.join(', ')}). Bitte zuerst prüfen und korrigieren.`);
@@ -2858,6 +2876,8 @@ function broadcastErgebnisFotoAendern() {
 
 
 async function broadcastErgebnisAusgabeStarten() {
+  toast('Broadcast-Manifeste sind bis zur serverseitigen Datenschutzprüfung deaktiviert.', 'warning');
+  return;
   const selection =
     broadcastErgebnisAuswahl();
 
@@ -3054,11 +3074,6 @@ async function broadcastErgebnisAusgabeStarten() {
     JSON.stringify(manifest)
   );
 
-  console.log(
-    '[Broadcast Result] Manifest:',
-    manifest
-  );
-
   window.open(
     'sports-broadcast.html?v=floatingdownload1&' +
       new URLSearchParams({
@@ -3218,6 +3233,8 @@ async function broadcastProgrammOeffnen(mode='day'){
 }
 
 async function broadcastProgrammAusgabeStarten(){
+  toast('Broadcast-Manifeste sind bis zur serverseitigen Datenschutzprüfung deaktiviert.','warning');
+  return;
   const modal=document.getElementById('broadcast-program-modal');
   const competition=modal?._broadcastCompetition||null;
   const entries=modal?._broadcastEntries||[];
@@ -3261,7 +3278,6 @@ async function broadcastProgrammAusgabeStarten(){
     })
   };
   localStorage.setItem(manifestId,JSON.stringify(manifest));
-  console.log('[Broadcast Programm] Manifest:',manifest);
   const params=new URLSearchParams({mode:'manifest',manifestId:manifestId});
   window.open('sports-broadcast.html?v=floatingdownload1&'+params.toString(),'_blank','noopener');
 }
@@ -3684,6 +3700,8 @@ function broadcastTeamVorstellenOeffnen() {
 
 
 async function broadcastTeamAusgabeErzeugen() {
+  toast('Broadcast-Manifeste sind bis zur serverseitigen Datenschutzprüfung deaktiviert.', 'warning');
+  return;
   const competitionId =
     String(
       window._broadcastTeamCompetitionId ||
@@ -4261,21 +4279,6 @@ async function broadcastTeamAusgabeErzeugen() {
 
       manifestId
     });
-
-  console.log(
-    '[Broadcast Team] Manifest:',
-    {
-      manifestId,
-      competitionId:
-        manifest.competition.id,
-      competitionName:
-        manifest.competition.name,
-      athletes:
-        manifest.athletes.length,
-      results:
-        manifest.results.length
-    }
-  );
 
   window.open(
     'sports-broadcast.html?v=floatingdownload1&' +

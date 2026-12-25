@@ -78,7 +78,10 @@ async function jtfoDatenschutzPruefen(
     jtfoAthletenNamen(e);
 
   if (!names.length) {
-    return true;
+    if (typeof toast === 'function') {
+      toast('Keine Personenangaben zur Datenschutzprüfung verfügbar. Ausgabe abgebrochen.', 'danger');
+    }
+    return false;
   }
 
   /*

@@ -51,6 +51,37 @@ test('abgekürzte und zusammengesetzte Namen werden geprüft', () => {
   );
 });
 
+test('mehrere Vornamen, Initialen und mehrteilige Nachnamen bleiben fail-closed', () => {
+  assert.equal(
+    matching.datenschutzVergleicheNamen(
+      'Anna Maria Luise van der Meer',
+      entry('Anna Maria Luise', 'van der Meer')
+    ).kind,
+    'exact'
+  );
+  assert.equal(
+    matching.datenschutzVergleicheNamen(
+      'Anna M. van der Meer',
+      entry('Anna Maria', 'van der Meer')
+    ).kind,
+    'possible'
+  );
+  assert.equal(
+    matching.datenschutzVergleicheNamen(
+      'Meer Anna',
+      entry('Anna', 'Meer')
+    ).kind,
+    'possible'
+  );
+  assert.equal(
+    matching.datenschutzVergleicheNamen(
+      'Anna-Maria Müller',
+      entry('Anna Maria', 'Müller')
+    ).kind,
+    'exact'
+  );
+});
+
 test('Tippfehler und Namensähnlichkeiten bleiben unsicher', () => {
   assert.equal(
     matching.datenschutzVergleicheNamen('Sophie Neumann', entry('Sofie', 'Neumann')).kind,
@@ -108,20 +139,35 @@ test('kanalbezogene Auswertung trennt CLEAR, REVIEW_REQUIRED und BLOCKED', () =>
 });
 
 test('entscheidungen werden bei Listen- oder Datensatzänderung ungültig', () => {
+  const decision = {
+    decision_type: 'different',
+    list_version: 'v1',
+    source_hash: 'h1',
+    channel: 'social'
+  };
   assert.equal(matching.datenschutzEntscheidungGilt(
-    { decision_type: 'different', list_version: 'v1', source_hash: 'h1' },
+    decision,
     'v1',
-    'h1'
+    'h1',
+    'social'
   ), true);
   assert.equal(matching.datenschutzEntscheidungGilt(
-    { decision_type: 'different', list_version: 'v1', source_hash: 'h1' },
+    decision,
     'v2',
-    'h1'
+    'h1',
+    'social'
   ), false);
   assert.equal(matching.datenschutzEntscheidungGilt(
-    { decision_type: 'different', list_version: 'v1', source_hash: 'h1' },
+    decision,
     'v1',
-    'h2'
+    'h2',
+    'social'
+  ), false);
+  assert.equal(matching.datenschutzEntscheidungGilt(
+    decision,
+    'v1',
+    'h1',
+    'homepage'
   ), false);
 });
 
@@ -137,7 +183,7 @@ test('nur berechtigte Redaktionsrollen dürfen Entscheidungen speichern', () => 
 test('nicht erreichbare oder fehlende Negativliste erzeugt technische Sperre', () => {
   assert.deepEqual(
     matching.datenschutzTechnischeSperre({ available: false, error: 'Timeout' }),
-    { status: 'BLOCKED', technicalBlock: true, allowed: false, reason: 'Timeout' }
+    { status: 'BLOCKED', technicalBlock: true, allowed: false, reason: 'Negativliste nicht verfügbar' }
   );
   assert.equal(matching.datenschutzTechnischeSperre({ available: true }), null);
 });
