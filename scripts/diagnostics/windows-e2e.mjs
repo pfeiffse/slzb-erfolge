@@ -9,7 +9,7 @@ import { loadScriptsOnce } from "./windows-e2e-helpers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const outputDir = path.join(root, ".diagnostics", "windows-e2e");
-const expectedBasisCommit = "df0e63aa8dc0cea67306dff4d07510a28b123e55";
+const expectedBasisCommit = "8a7db47defc95da6528a08823abeea3fce012391";
 const expectedBasisBranch = "agent/OUTPUT-006B7c1e-windows-suite-isolation";
 const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
 const runDir = path.join(outputDir, "runs", runId);
@@ -567,7 +567,7 @@ const summary = {
   generatedAt: new Date().toISOString(),
   repository: "pfeiffse/slzb-erfolge",
   basisBranch: expectedBasisBranch,
-  targetBranch: "agent/OUTPUT-006B7c1e-windows-suite-isolation",
+  targetBranch: "agent/OUTPUT-006B7c1f-final-pixel-validation",
   expectedBasisCommit,
   headCommit: gitValue(["rev-parse", "HEAD"]),
   branch: gitValue(["branch", "--show-current"]),

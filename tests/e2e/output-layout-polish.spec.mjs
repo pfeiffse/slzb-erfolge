@@ -1099,49 +1099,39 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
     };
   });
 
-  expect(comparison).toEqual({
-    width: 1080,
-    height: 1350,
-    differingPixels: 0,
-    baselineDifferingPixels: 0,
-    sourceMatches: true
-  });
-
   const pixelArtifacts = await page.evaluate(() => {
+    const image = document.querySelector("#root #original-athlete-output");
     const actualCanvas = document.createElement("canvas");
-    actualCanvas.width = 1080;
-    actualCanvas.height = 1350;
+    actualCanvas.width = image.naturalWidth;
+    actualCanvas.height = image.naturalHeight;
     const actualContext = actualCanvas.getContext("2d");
-    actualContext.putImageData(
-      new ImageData(window.__originalAthletePixels, 1080, 1350),
-      0,
-      0
-    );
+    actualContext.drawImage(image, 0, 0);
+    const actual = actualContext.getImageData(0, 0, actualCanvas.width, actualCanvas.height);
 
     const differenceCanvas = document.createElement("canvas");
-    differenceCanvas.width = 1080;
-    differenceCanvas.height = 1350;
+    differenceCanvas.width = actualCanvas.width;
+    differenceCanvas.height = actualCanvas.height;
     const differenceContext = differenceCanvas.getContext("2d");
     differenceContext.putImageData(
-      new ImageData(window.__originalAthletePixels, 1080, 1350),
+      new ImageData(actual.data, actualCanvas.width, actualCanvas.height),
       0,
       0
     );
-    const difference = differenceContext.getImageData(0, 0, 1080, 1350);
-    let minX = 1080;
-    let minY = 1350;
+    const difference = differenceContext.getImageData(0, 0, actualCanvas.width, actualCanvas.height);
+    let minX = actualCanvas.width;
+    let minY = actualCanvas.height;
     let maxX = -1;
     let maxY = -1;
     let differingPixels = 0;
     for (let index = 0; index < difference.data.length; index += 4) {
       const pixel = index / 4;
-      const x = pixel % 1080;
-      const y = Math.floor(pixel / 1080);
+      const x = pixel % actualCanvas.width;
+      const y = Math.floor(pixel / actualCanvas.width);
       if (
-        window.__originalAthletePixels[index] !== window.__baselineAthletePixels[index] ||
-        window.__originalAthletePixels[index + 1] !== window.__baselineAthletePixels[index + 1] ||
-        window.__originalAthletePixels[index + 2] !== window.__baselineAthletePixels[index + 2] ||
-        window.__originalAthletePixels[index + 3] !== window.__baselineAthletePixels[index + 3]
+        actual.data[index] !== window.__baselineAthletePixels[index] ||
+        actual.data[index + 1] !== window.__baselineAthletePixels[index + 1] ||
+        actual.data[index + 2] !== window.__baselineAthletePixels[index + 2] ||
+        actual.data[index + 3] !== window.__baselineAthletePixels[index + 3]
       ) {
         differingPixels += 1;
         minX = Math.min(minX, x);
@@ -1163,6 +1153,8 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
     return {
       actualDataUrl: actualCanvas.toDataURL("image/png"),
       differenceDataUrl: differenceCanvas.toDataURL("image/png"),
+      width: actualCanvas.width,
+      height: actualCanvas.height,
       differingPixels,
       bounds: differingPixels > 0
         ? { minX, minY, maxX, maxY, width: maxX - minX + 1, height: maxY - minY + 1 }
@@ -1185,14 +1177,23 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
   fs.writeFileSync(
     testInfo.outputPath("pixel-difference-documentation.json"),
     JSON.stringify({
-      resolution: { width: 1080, height: 1350 },
+      resolution: { width: pixelArtifacts.width, height: pixelArtifacts.height },
       differingPixels: pixelArtifacts.differingPixels,
       bounds: pixelArtifacts.bounds,
       differenceLegend: "Magenta pixels differ from the stored baseline; transparent pixels match.",
       sourceMatches: comparison.sourceMatches,
-      reusedOutputDifferingPixels: comparison.differingPixels
+      reusedOutputDifferingPixels: comparison.differingPixels,
+      rendererBaselineDifferingPixels: comparison.baselineDifferingPixels
     }, null, 2)
   );
+
+  expect(comparison).toEqual({
+    width: 1080,
+    height: 1350,
+    differingPixels: 0,
+    baselineDifferingPixels: 0,
+    sourceMatches: true
+  });
 
   const originalPage = await page.context().newPage();
   await originalPage.setViewportSize({ width: 1080, height: 1350 });
