@@ -11,10 +11,10 @@ $branch = (& git.exe branch --show-current 2>$null)
 Write-Host "Branch: $branch"
 Write-Host "HEAD: $head"
 
-& git.exe merge-base --is-ancestor "32f5eb359694454182607da7d24364f1c8eb13fd" "$head" 2>$null
+& git.exe merge-base --is-ancestor "df0e63aa8dc0cea67306dff4d07510a28b123e55" "$head" 2>$null
 $basisStatus = $LASTEXITCODE
 if ($basisStatus -ne 0) {
-    Write-Error "STOP: HEAD $head does not contain basis commit 32f5eb359694454182607da7d24364f1c8eb13fd"
+    Write-Error "STOP: HEAD $head does not contain basis commit df0e63aa8dc0cea67306dff4d07510a28b123e55"
     exit 2
 }
 

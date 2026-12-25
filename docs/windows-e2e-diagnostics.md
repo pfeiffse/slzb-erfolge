@@ -7,9 +7,19 @@ cd C:\Users\User\Downloads\slzb-output006b-7c1b-review
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-e2e-diagnostics.ps1
 ```
 
+For a direct full-suite run after dependencies and Chromium are installed:
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+npm.cmd run test:e2e:podium
+npm.cmd run diagnose:windows-e2e
+```
+
 The script does not change PowerShell execution policy and does not require administrator rights.
-It verifies the exact basis commit `29c9db0542034f152589c8e796889a2f08ed8a87`, uses the lockfile,
-checks Chromium, starts the existing local E2E server, and runs each of the ten known cases separately.
+It verifies the basis commit `df0e63aa8dc0cea67306dff4d07510a28b123e55`, uses the lockfile,
+checks Chromium, starts the existing local E2E server, runs the complete PODIUM project suite,
+and runs each of the ten known targeted cases separately.
 
 Artifacts are written to `.diagnostics/windows-e2e/`, which is ignored by Git:
 

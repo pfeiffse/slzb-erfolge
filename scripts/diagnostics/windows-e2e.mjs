@@ -9,8 +9,8 @@ import { loadScriptsOnce } from "./windows-e2e-helpers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const outputDir = path.join(root, ".diagnostics", "windows-e2e");
-const expectedBasisCommit = "32f5eb359694454182607da7d24364f1c8eb13fd";
-const expectedBasisBranch = "agent/OUTPUT-006B7c1c-windows-e2e-diagnostics";
+const expectedBasisCommit = "df0e63aa8dc0cea67306dff4d07510a28b123e55";
+const expectedBasisBranch = "agent/OUTPUT-006B7c1e-windows-suite-isolation";
 const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
 const runDir = path.join(outputDir, "runs", runId);
 const browserProbeDir = path.join(runDir, "probe");
@@ -28,6 +28,13 @@ if (basisCheck.status !== 0) {
 }
 
 const cases = [
+  {
+    id: "00-full-podium-suite",
+    title: "complete PODIUM E2E suite",
+    project: "podium-workspace",
+    grep: false,
+    category: "full-suite"
+  },
   {
     id: "01-social-reel-a3",
     title: "social, reel and A3 output layouts render without clipping",
@@ -101,7 +108,7 @@ function runPlaywright(testCase) {
   return new Promise(resolve => {
     const playwrightArgs = [
       "test",
-      testCase.file,
+      ...(testCase.file ? [testCase.file] : []),
       `--project=${testCase.project || "podium-workspace"}`,
       ...(testCase.grep === false || !testCase.title
         ? []
@@ -560,7 +567,7 @@ const summary = {
   generatedAt: new Date().toISOString(),
   repository: "pfeiffse/slzb-erfolge",
   basisBranch: expectedBasisBranch,
-  targetBranch: "agent/OUTPUT-006B7c1d-windows-initialization-fixes",
+  targetBranch: "agent/OUTPUT-006B7c1e-windows-suite-isolation",
   expectedBasisCommit,
   headCommit: gitValue(["rev-parse", "HEAD"]),
   branch: gitValue(["branch", "--show-current"]),
@@ -624,7 +631,7 @@ const report = `# Windows E2E Diagnostics
 - Locale: ${summary.environment.locale || "unknown"}
 - Timezone: ${summary.environment.timezone}
 
-## Diagnostic self-test and ten targeted E2E cases
+## Diagnostic self-test, complete PODIUM suite and targeted E2E cases
 
 | ID | Test | Status | Duration | Category | Reproduction |
 |---|---|---|---:|---|---|

@@ -1107,6 +1107,93 @@ test("full, split, and reel stages reuse the original athlete PNG without overla
     sourceMatches: true
   });
 
+  const pixelArtifacts = await page.evaluate(() => {
+    const actualCanvas = document.createElement("canvas");
+    actualCanvas.width = 1080;
+    actualCanvas.height = 1350;
+    const actualContext = actualCanvas.getContext("2d");
+    actualContext.putImageData(
+      new ImageData(window.__originalAthletePixels, 1080, 1350),
+      0,
+      0
+    );
+
+    const differenceCanvas = document.createElement("canvas");
+    differenceCanvas.width = 1080;
+    differenceCanvas.height = 1350;
+    const differenceContext = differenceCanvas.getContext("2d");
+    differenceContext.putImageData(
+      new ImageData(window.__originalAthletePixels, 1080, 1350),
+      0,
+      0
+    );
+    const difference = differenceContext.getImageData(0, 0, 1080, 1350);
+    let minX = 1080;
+    let minY = 1350;
+    let maxX = -1;
+    let maxY = -1;
+    let differingPixels = 0;
+    for (let index = 0; index < difference.data.length; index += 4) {
+      const pixel = index / 4;
+      const x = pixel % 1080;
+      const y = Math.floor(pixel / 1080);
+      if (
+        window.__originalAthletePixels[index] !== window.__baselineAthletePixels[index] ||
+        window.__originalAthletePixels[index + 1] !== window.__baselineAthletePixels[index + 1] ||
+        window.__originalAthletePixels[index + 2] !== window.__baselineAthletePixels[index + 2] ||
+        window.__originalAthletePixels[index + 3] !== window.__baselineAthletePixels[index + 3]
+      ) {
+        differingPixels += 1;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+        difference.data[index] = 255;
+        difference.data[index + 1] = 0;
+        difference.data[index + 2] = 255;
+        difference.data[index + 3] = 255;
+      } else {
+        difference.data[index] = 0;
+        difference.data[index + 1] = 0;
+        difference.data[index + 2] = 0;
+        difference.data[index + 3] = 0;
+      }
+    }
+    differenceContext.putImageData(difference, 0, 0);
+    return {
+      actualDataUrl: actualCanvas.toDataURL("image/png"),
+      differenceDataUrl: differenceCanvas.toDataURL("image/png"),
+      differingPixels,
+      bounds: differingPixels > 0
+        ? { minX, minY, maxX, maxY, width: maxX - minX + 1, height: maxY - minY + 1 }
+        : null
+    };
+  });
+
+  fs.writeFileSync(
+    testInfo.outputPath("pixel-actual-athlete-1080x1350.png"),
+    Buffer.from(pixelArtifacts.actualDataUrl.split(",")[1], "base64")
+  );
+  fs.copyFileSync(
+    new URL("../output/fixtures/athlete-006b1b-reference.png", import.meta.url),
+    testInfo.outputPath("pixel-reference-athlete-1080x1350.png")
+  );
+  fs.writeFileSync(
+    testInfo.outputPath("pixel-difference-athlete-1080x1350.png"),
+    Buffer.from(pixelArtifacts.differenceDataUrl.split(",")[1], "base64")
+  );
+  fs.writeFileSync(
+    testInfo.outputPath("pixel-difference-documentation.json"),
+    JSON.stringify({
+      resolution: { width: 1080, height: 1350 },
+      differingPixels: pixelArtifacts.differingPixels,
+      bounds: pixelArtifacts.bounds,
+      differenceLegend: "Magenta pixels differ from the stored baseline; transparent pixels match.",
+      sourceMatches: comparison.sourceMatches,
+      reusedOutputDifferingPixels: comparison.differingPixels
+    }, null, 2)
+  );
+
   const originalPage = await page.context().newPage();
   await originalPage.setViewportSize({ width: 1080, height: 1350 });
   const outputDataUrl = await page.evaluate(() => window.__rendererOutput.dataUrl);
