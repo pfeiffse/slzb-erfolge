@@ -293,6 +293,90 @@ async function datenschutzListenVersion(list) {
   ).join('')}`;
 }
 
+async function datenschutzOutputPayloadHash(payload) {
+  let bytes;
+  if (payload instanceof Blob) {
+    bytes = await payload.arrayBuffer();
+  } else if (payload instanceof ArrayBuffer) {
+    bytes = payload;
+  } else if (payload && typeof payload.arrayBuffer === 'function') {
+    bytes = await payload.arrayBuffer();
+  } else {
+    bytes = new TextEncoder().encode(String(payload ?? '')).buffer;
+  }
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return `sha256-${Array.from(new Uint8Array(digest), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')}`;
+}
+
+async function datenschutzPrepareOutputDelivery(options) {
+  if (!Backend?.client || typeof Backend.client.rpc !== 'function') {
+    throw new Error('Serverseitige Ausgabeberechtigung nicht verfügbar.');
+  }
+  const sourceIds = [...new Set((options.sourceIds || [])
+    .map(value => String(value || '').trim())
+    .filter(Boolean))];
+  if (!sourceIds.length) {
+    throw new Error('Für die Ausgabe fehlt eine eindeutige servergebundene Quell-ID.');
+  }
+  const channel = String(options.channel || '').trim();
+  const sourceType = String(options.sourceType || '').trim();
+  if (!channel || !sourceType) {
+    throw new Error('Ausgabekanal oder Quelltyp fehlt.');
+  }
+  const idempotencyPayload = JSON.stringify({
+    sourceType,
+    sourceIds: sourceIds.slice().sort(),
+    channel,
+    requiresPhoto: Boolean(options.requiresPhoto)
+  });
+  const idempotencyKey = `export-${await datenschutzOutputPayloadHash(idempotencyPayload)}`;
+  const { data: authorization, error: authorizationError } =
+    await Backend.client.rpc('output_request_publication', {
+      p_source_type: sourceType,
+      p_source_ids: sourceIds,
+      p_names: (options.names || []).map(value => String(value || '').trim()).filter(Boolean),
+      p_channel: channel,
+      p_requires_photo: Boolean(options.requiresPhoto),
+      p_idempotency_key: idempotencyKey,
+      p_expires_seconds: 300
+    });
+  if (authorizationError || !authorization?.allowed ||
+      authorization.state !== 'CLEAR' || !authorization.authorizationId) {
+    throw new Error('Die serverseitige Ausgabeberechtigung ist abgelaufen, gesperrt oder nicht verfügbar.');
+  }
+  const contentHash = await datenschutzOutputPayloadHash(options.payload);
+  const monitorId = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `browser-${await datenschutzOutputPayloadHash(idempotencyPayload)}`;
+  const { data: delivery, error: deliveryError } =
+    await Backend.client.rpc('output_issue_delivery_token', {
+      p_authorization_id: authorization.authorizationId,
+      p_monitor_id: monitorId,
+      p_content_hash: contentHash,
+      p_ttl_seconds: 60
+    });
+  if (deliveryError || !delivery?.allowed || !delivery.token) {
+    throw new Error('Das serverseitige Ausgabetoken konnte nicht erteilt werden.');
+  }
+  const { data: validated, error: validationError } =
+    await Backend.client.rpc('output_validate_delivery', {
+      p_token: delivery.token,
+      p_monitor_id: monitorId,
+      p_content_hash: contentHash
+    });
+  if (validationError || !validated?.allowed || validated.state !== 'CLEAR') {
+    throw new Error('Die serverseitige Ausgabeberechtigung wurde vor dem Export widerrufen.');
+  }
+  return Object.freeze({
+    authorizationId: authorization.authorizationId,
+    contentHash,
+    monitorId,
+    expiresAt: delivery.expiresAt
+  });
+}
+
 async function pruefeDatenschutz(athletenNamen) {
   // athletenNamen: Array von Strings ["Max Mustermann", "Lisa Müller"]
   if (!athletenNamen?.length) return [];
@@ -1414,3 +1498,8 @@ function datenschutzBadgeHTML(warnungen) {
 // Bild-Offset und Zoom für aktuelles Poster
 window._bildOffset = { x: 0.5, y: 0.5 }; // 0-1, Mittelpunkt des sichtbaren Bereichs
 window._bildZoom = 1.0; // 1.0 = normal, >1 = hineingezoomt
+
+if (typeof window !== 'undefined') {
+  window.datenschutzPrepareOutputDelivery = datenschutzPrepareOutputDelivery;
+  window.datenschutzOutputPayloadHash = datenschutzOutputPayloadHash;
+}

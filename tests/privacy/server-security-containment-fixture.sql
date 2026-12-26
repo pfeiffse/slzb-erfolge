@@ -75,7 +75,8 @@ CREATE TABLE public.competition_results (
   id uuid PRIMARY KEY,
   created_by uuid NOT NULL,
   status text NOT NULL,
-  title text
+  title text,
+  athlete_profile_id uuid
 );
 ALTER TABLE public.competition_results ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.competition_results TO anon, authenticated;
@@ -95,8 +96,12 @@ INSERT INTO public.profiles VALUES
   ('00000000-0000-0000-0000-000000000002', true, 'redaktion');
 INSERT INTO public.achievements VALUES
   ('00000000-0000-0000-0000-000000000020', 'Entwurf');
+INSERT INTO public.athleten_profile (id,name,vorname,nachname) VALUES
+  ('00000000-0000-0000-0000-000000000030','Synthetic Person','Synthetic','Person');
 INSERT INTO public.competition_results VALUES
   ('00000000-0000-0000-0000-000000000010',
-   '00000000-0000-0000-0000-000000000001', 'bestaetigt', 'Synthetic result'),
+   '00000000-0000-0000-0000-000000000001', 'bestaetigt', 'Synthetic result',
+   '00000000-0000-0000-0000-000000000030'),
   ('00000000-0000-0000-0000-000000000011',
-   '00000000-0000-0000-0000-000000000001', 'veroeffentlicht', 'Legacy result');
+   '00000000-0000-0000-0000-000000000001', 'veroeffentlicht', 'Legacy result',
+   '00000000-0000-0000-0000-000000000030');

@@ -5,6 +5,23 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.datenschutzPrepareOutputDelivery = async function (options) {
+      if (!Array.isArray(options?.sourceIds) || !options.sourceIds.length ||
+          !options.channel || !options.sourceType) {
+        throw new Error("Synthetic server authorization fixture: missing output identity.");
+      }
+      return {
+        authorizationId: "00000000-0000-4000-8000-000000000007",
+        contentHash: "sha256-" + "0".repeat(64),
+        monitorId: "synthetic-monitor",
+        expiresAt: "2099-01-01T00:00:00.000Z"
+      };
+    };
+  });
+});
+
 test("full-screen motion respects reduced-motion changes", async ({ page }) => {
   await page.goto("/tests/e2e/blank.html");
   await page.addScriptTag({ path: path.join(root, "slzb-v3/features/output/podium-output.js") });

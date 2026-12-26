@@ -30,7 +30,7 @@ export function stagingProxyTarget(requestUrl, localOrigin, gates) {
   const request = new URL(requestUrl);
   if (
     request.origin !== localOrigin ||
-    !/^\/__staging\/(?:auth|rest|storage)\/v1(?:\/|$)/.test(request.pathname) ||
+    !/^\/__staging\/(?:auth|rest)\/v1(?:\/|$)/.test(request.pathname) ||
     /%2f|%5c/i.test(request.pathname)
   ) {
     throw new Error("Request is outside the permitted staging proxy paths.");

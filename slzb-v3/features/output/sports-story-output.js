@@ -1497,6 +1497,23 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       currentViewModel = await sportsStoryApprovedMediaViewModel(
         base, definition, competition, format
       );
+      if (typeof datenschutzPrepareOutputDelivery !== 'function') {
+        throw new Error('Serverseitige Ausgabeberechtigung ist nicht verfügbar.');
+      }
+      await datenschutzPrepareOutputDelivery({
+        names: [...new Set(currentViewModel.results.flatMap(result =>
+          result.participants.map(person => String(person.name || '').trim()).filter(Boolean)
+        ))],
+        sourceIds: currentViewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+        sourceType: 'competition_result',
+        channel: format === 'print-a3-landscape'
+          ? 'print'
+          : ['feed-4x5', 'reel-9x16'].includes(format)
+            ? 'social'
+            : 'events',
+        requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+        payload: JSON.stringify(currentViewModel)
+      });
       if (version !== previewVersion) return;
       restoreCrops(currentViewModel);
       previewArea.replaceChildren();
@@ -1578,6 +1595,9 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
   createButton.addEventListener('click', async () => {
     if (!currentViewModel) return;
     try {
+      if (typeof datenschutzPrepareOutputDelivery !== 'function') {
+        throw new Error('Serverseitige Ausgabeberechtigung ist nicht verfügbar.');
+      }
       if (typeof pruefeDatenschutzKanal !== 'function') {
         throw new Error('Datenschutzprüfung nicht verfügbar. Die Ausgabe bleibt gesperrt.');
       }
@@ -1614,6 +1634,14 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
           }
         })));
         if (blobs.length === 1) {
+          await datenschutzPrepareOutputDelivery({
+            names,
+            sourceIds: currentViewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+            sourceType: 'competition_result',
+            channel,
+            requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+            payload: blobs[0]
+          });
           podiumOutputDownload(blobs[0], `slzb-sports-story-${currentViewModel.storyType}.png`);
         } else {
           if (typeof window.JSZip !== 'function') {
@@ -1624,6 +1652,14 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
             zip.file(`slzb-ergebnisse-${String(index + 1).padStart(2, '0')}.png`, blob);
           });
           const archive = await zip.generateAsync({ type: 'blob' });
+          await datenschutzPrepareOutputDelivery({
+            names,
+            sourceIds: currentViewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+            sourceType: 'competition_result',
+            channel,
+            requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+            payload: archive
+          });
           podiumOutputDownload(
             archive,
             `slzb-sports-story-${currentViewModel.storyType}.zip`
@@ -1635,11 +1671,28 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
         if (sportsStoryFrameHasOverflow(frame, currentViewModel.format)) {
           throw new Error('Die Angaben passen nicht vollständig ins A3-Layout; der Druck wurde blockiert.');
         }
+        await datenschutzPrepareOutputDelivery({
+          names,
+          sourceIds: currentViewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+          sourceType: 'competition_result',
+          channel,
+          requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+          payload: outputHtml
+        });
         frame.contentWindow.focus();
         frame.contentWindow.print();
       } else {
+        const standaloneBlob = new Blob([outputHtml], { type: 'text/html;charset=utf-8' });
+        await datenschutzPrepareOutputDelivery({
+          names,
+          sourceIds: currentViewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+          sourceType: 'competition_result',
+          channel,
+          requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
+          payload: standaloneBlob
+        });
         podiumOutputDownload(
-          new Blob([outputHtml], { type: 'text/html;charset=utf-8' }),
+          standaloneBlob,
           currentViewModel.format === 'reel-9x16'
             ? `slzb-sports-story-${currentViewModel.storyType}-reel.html`
             : `slzb-sports-story-${currentViewModel.storyType}-monitor.html`

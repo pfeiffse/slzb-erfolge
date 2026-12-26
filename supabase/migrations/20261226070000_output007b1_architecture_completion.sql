@@ -150,6 +150,148 @@ RETURNS text LANGUAGE sql IMMUTABLE AS $$
   FROM r, e
 $$;
 
+CREATE OR REPLACE FUNCTION public.output_resolve_source_identity(
+  p_source_type text,
+  p_source_ids text[]
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  v_source text;
+  v_names text[] := ARRAY[]::text[];
+  v_profile_ids text[] := ARRAY[]::text[];
+  v_name text;
+  v_profile record;
+  v_missing_count integer := 0;
+  v_source_hash text;
+  v_dataset_hash text;
+  v_source_payload text := '';
+  v_sql text;
+BEGIN
+  IF p_source_type IS NULL OR p_source_ids IS NULL OR cardinality(p_source_ids)=0
+     OR cardinality(p_source_ids)>100 THEN
+    RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Missing canonical source identity');
+  END IF;
+
+  FOREACH v_source IN ARRAY p_source_ids LOOP
+    v_source := btrim(v_source);
+    IF v_source='' THEN
+      RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Missing canonical source ID');
+    END IF;
+
+    IF p_source_type='competition_result' THEN
+      IF NOT EXISTS (SELECT 1 FROM public.competition_results r WHERE r.id::text=v_source) THEN
+        RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Unknown canonical result');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='competition_results'
+          AND column_name='athlete_profile_id'
+      ) THEN
+        v_sql := 'SELECT p.id::text AS profile_id,
+          coalesce(nullif(btrim(concat_ws('' '',p.vorname,p.nachname)),''''),nullif(btrim(p.name),'''')) AS canonical_name,
+          ''epoch''::text AS updated_at
+          FROM public.competition_results r
+          JOIN public.athleten_profile p ON p.id=r.athlete_profile_id
+          WHERE r.id::text=$1';
+        FOR v_profile IN EXECUTE v_sql USING v_source LOOP
+          IF v_profile.profile_id IS NULL OR v_profile.canonical_name IS NULL THEN
+            v_missing_count := v_missing_count+1;
+          ELSE
+            v_profile_ids := array_append(v_profile_ids,v_profile.profile_id);
+            v_names := array_append(v_names,v_profile.canonical_name);
+            v_source_payload := v_source_payload || chr(10) ||
+              v_source || '|' || v_profile.profile_id || '|' || v_profile.canonical_name;
+          END IF;
+        END LOOP;
+      END IF;
+      IF to_regclass('public.competition_result_participants') IS NOT NULL THEN
+        v_sql := 'SELECT p.id::text AS profile_id,
+          coalesce(nullif(btrim(concat_ws('' '',p.vorname,p.nachname)),''''),nullif(btrim(p.name),'''')) AS canonical_name,
+          ''epoch''::text AS updated_at
+          FROM public.competition_result_participants rp
+          JOIN public.athleten_profile p ON p.id=rp.athlete_profile_id
+          WHERE rp.result_id::text=$1';
+        FOR v_profile IN EXECUTE v_sql USING v_source LOOP
+          IF v_profile.profile_id IS NULL OR v_profile.canonical_name IS NULL THEN
+            v_missing_count := v_missing_count+1;
+          ELSE
+            v_profile_ids := array_append(v_profile_ids,v_profile.profile_id);
+            v_names := array_append(v_names,v_profile.canonical_name);
+            v_source_payload := v_source_payload || chr(10) ||
+              v_source || '|' || v_profile.profile_id || '|' || v_profile.canonical_name;
+          END IF;
+        END LOOP;
+      END IF;
+    ELSIF p_source_type='achievement' THEN
+      IF NOT EXISTS (SELECT 1 FROM public.achievements a WHERE a.id::text=v_source) THEN
+        RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Unknown canonical achievement');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='achievements'
+          AND column_name='profil_id'
+      ) THEN
+        v_sql := 'SELECT p.id::text AS profile_id,
+          coalesce(nullif(btrim(concat_ws('' '',p.vorname,p.nachname)),''''),nullif(btrim(p.name),'''')) AS canonical_name,
+          ''epoch''::text AS updated_at
+          FROM public.achievements a
+          JOIN public.athleten_profile p ON p.id=a.profil_id
+          WHERE a.id::text=$1';
+        FOR v_profile IN EXECUTE v_sql USING v_source LOOP
+          IF v_profile.profile_id IS NULL OR v_profile.canonical_name IS NULL THEN
+            v_missing_count := v_missing_count+1;
+          ELSE
+            v_profile_ids := array_append(v_profile_ids,v_profile.profile_id);
+            v_names := array_append(v_names,v_profile.canonical_name);
+            v_source_payload := v_source_payload || chr(10) ||
+              v_source || '|' || v_profile.profile_id || '|' || v_profile.canonical_name;
+          END IF;
+        END LOOP;
+      END IF;
+    ELSE
+      RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Unsupported canonical source type');
+    END IF;
+  END LOOP;
+
+  SELECT array_agg(DISTINCT x)
+  INTO v_profile_ids
+  FROM unnest(v_profile_ids) x
+  WHERE x IS NOT NULL;
+  SELECT array_agg(DISTINCT x)
+  INTO v_names
+  FROM unnest(v_names) x
+  WHERE x IS NOT NULL;
+
+  IF v_missing_count>0 OR v_names IS NULL OR cardinality(v_names)=0 OR v_profile_ids IS NULL OR cardinality(v_profile_ids)=0 THEN
+    RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Canonical person identity missing');
+  END IF;
+
+  v_dataset_hash := 'sha256-' || encode(digest(
+    p_source_type || '|' || array_to_string(
+      ARRAY(SELECT x FROM unnest(p_source_ids) x ORDER BY x),'|'
+    ) || '|' || array_to_string(
+      ARRAY(SELECT x FROM unnest(v_profile_ids) x ORDER BY x),'|'
+    ) || '|' || array_to_string(
+      ARRAY(SELECT x FROM unnest(v_names) x ORDER BY x),'|'
+    ) || v_source_payload,'sha256'), 'hex');
+  v_source_hash := 'sha256-' || encode(digest(
+    p_source_type || '|' || array_to_string(p_source_ids,'|') || '|' ||
+    array_to_string(v_names,'|') || '|' || array_to_string(v_profile_ids,'|'),
+  'sha256'), 'hex');
+  RETURN jsonb_build_object(
+    'state','CLEAR','allowed',true,
+    'names',to_jsonb(v_names),
+    'profileIds',to_jsonb(v_profile_ids),
+    'datasetHash',v_dataset_hash,
+    'sourceHash',v_source_hash
+  );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.output_resolve_source_identity(text,text[]) FROM PUBLIC, anon, authenticated;
+
 DROP FUNCTION IF EXISTS public.datenschutz_pruefe_ausgabe(text[],text,boolean,text,text);
 CREATE OR REPLACE FUNCTION public.datenschutz_pruefe_ausgabe(
   p_names text[],
@@ -166,6 +308,8 @@ DECLARE
   v_user uuid := auth.uid();
   v_list_hash text;
   v_source_hash text;
+  v_resolution jsonb;
+  v_names text[];
   v_name text;
   v_entry record;
   v_match text;
@@ -179,17 +323,22 @@ BEGIN
   IF v_user IS NULL OR NOT public.slzb_user_active() THEN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Authentication or active profile unavailable');
   END IF;
-  IF p_channel IS NULL OR p_names IS NULL OR cardinality(p_names) = 0
-     OR p_source_type IS NULL OR p_source_id IS NULL THEN
+  IF p_channel IS NULL OR p_source_type IS NULL OR p_source_id IS NULL THEN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Missing publication identity or source');
   END IF;
   v_list_hash := public.output_privacy_list_hash();
   IF v_list_hash IS NULL THEN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Negative list unavailable');
   END IF;
+  v_resolution := public.output_resolve_source_identity(p_source_type,ARRAY[p_source_id]);
+  IF coalesce((v_resolution->>'allowed')::boolean,false) <> true THEN
+    RETURN v_resolution;
+  END IF;
+  SELECT array_agg(value)
+  INTO v_names
+  FROM jsonb_array_elements_text(v_resolution->'names') value;
   v_source_hash := 'sha256-' || encode(digest(
-    coalesce(p_source_type,'') || '|' || coalesce(p_source_id,'') || '|' ||
-    coalesce(array_to_string(p_names, '|'),'') || '|' || coalesce(p_channel,'') || '|' ||
+    coalesce(v_resolution->>'sourceHash','') || '|' || coalesce(p_channel,'') || '|' ||
     coalesce(p_requires_photo::text,'false'),
   'sha256'), 'hex');
 
@@ -217,7 +366,7 @@ BEGIN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Unknown output channel');
   END IF;
 
-  FOREACH v_name IN ARRAY p_names LOOP
+  FOREACH v_name IN ARRAY v_names LOOP
     FOR v_entry IN SELECT * FROM public.datenschutz_widerspruch LOOP
       v_match := public.output_name_match_kind(v_name, v_entry.vorname, v_entry.nachname);
       IF v_match = 'none' THEN CONTINUE; END IF;
@@ -271,6 +420,9 @@ BEGIN
     'allowed', v_state = 'CLEAR',
     'listVersion', v_list_hash,
     'sourceHash', v_source_hash,
+    'datasetHash', v_resolution->>'datasetHash',
+    'profileIds', v_resolution->'profileIds',
+    'canonicalNames', v_resolution->'names',
     'reviewRequired', v_state = 'REVIEW_REQUIRED',
     'reviewCount', jsonb_array_length(v_review),
     'blockedCount', jsonb_array_length(v_blocked)
@@ -298,8 +450,7 @@ DECLARE
   v_list_version text;
   v_source_hash text;
 BEGIN
-  IF p_source_ids IS NULL OR cardinality(p_source_ids)=0 OR cardinality(p_source_ids)>100
-     OR p_names IS NULL OR cardinality(p_names)=0 THEN
+  IF p_source_ids IS NULL OR cardinality(p_source_ids)=0 OR cardinality(p_source_ids)>100 THEN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Missing publication sources');
   END IF;
   FOREACH v_source IN ARRAY p_source_ids LOOP
@@ -338,6 +489,7 @@ DECLARE
   v_user uuid := auth.uid();
   v_names text[];
   v_decision jsonb;
+  v_resolution jsonb;
   v_role_allowed boolean;
   v_fact_active boolean;
 BEGIN
@@ -349,15 +501,13 @@ BEGIN
     UPDATE public.achievements SET status=p_status, updated_at=now() WHERE id=p_achievement_id;
     RETURN jsonb_build_object('state','CLEAR','allowed',true);
   END IF;
-  SELECT array_agg(distinct coalesce(ap.anzeigename,p.name))
-    INTO v_names
-  FROM public.achievements a
-  LEFT JOIN public.achievement_participants ap ON ap.achievement_id=a.id
-  LEFT JOIN public.athleten_profile p ON p.id=ap.profil_id
-  WHERE a.id=p_achievement_id;
-  IF v_names IS NULL OR cardinality(v_names)=0 THEN
-    RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Missing persons');
+  v_resolution := public.output_resolve_source_identity('achievement',ARRAY[p_achievement_id::text]);
+  IF coalesce((v_resolution->>'allowed')::boolean,false) <> true THEN
+    RETURN v_resolution;
   END IF;
+  SELECT array_agg(value)
+  INTO v_names
+  FROM jsonb_array_elements_text(v_resolution->'names') value;
   v_decision := public.datenschutz_pruefe_ausgabe(v_names,'social',true,'achievement',p_achievement_id::text);
   IF coalesce((v_decision->>'allowed')::boolean,false) <> true THEN
     RETURN v_decision;
@@ -383,6 +533,13 @@ BEGIN
   IF NOT v_role_allowed THEN
     RETURN jsonb_build_object('state','REVIEW_REQUIRED','allowed',false,'reason','Redaktionelle Kanalfreigabe fehlt');
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.output_publication_authorizations a
+    WHERE a.idempotency_key='achievement-status-' || p_achievement_id::text || '-' || p_status::text
+      AND a.revoked_at IS NOT NULL
+  ) THEN
+    RETURN jsonb_build_object('state','BLOCKED','allowed',false,'reason','Publication authorization was revoked');
+  END IF;
   INSERT INTO public.output_publication_authorizations(
     idempotency_key,source_type,source_ids,channel,dataset_hash,list_version,source_hash,
     decision_state,granted_by,expires_at
@@ -392,9 +549,7 @@ BEGIN
     'sha256-' || encode(digest(p_achievement_id::text || '|' || p_status::text,'sha256'),'hex'),
     v_decision->>'listVersion',v_decision->>'sourceHash','CLEAR',v_user,now()+interval '5 minutes'
   ) ON CONFLICT (idempotency_key) DO UPDATE
-    SET expires_at=GREATEST(public.output_publication_authorizations.expires_at,now()+interval '5 minutes'),
-        revoked_at=NULL,
-        revoke_reason=NULL
+    SET expires_at=GREATEST(public.output_publication_authorizations.expires_at,now()+interval '5 minutes')
   ;
   UPDATE public.achievements SET status=p_status, updated_at=now() WHERE id=p_achievement_id;
   INSERT INTO public.output_delivery_audit(actor_id,action,source_type,source_ids,channel,decision_state,reason)
@@ -420,6 +575,8 @@ SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   v_user uuid := auth.uid();
+  v_resolution jsonb;
+  v_canonical_names text[];
   v_decision jsonb;
   v_dataset_hash text;
   v_authorization public.output_publication_authorizations;
@@ -430,23 +587,70 @@ BEGIN
     RETURN jsonb_build_object('state','BLOCKED','allowed',false,'reason','Publication role required');
   END IF;
   IF p_source_ids IS NULL OR cardinality(p_source_ids)=0 OR cardinality(p_source_ids)>100
-     OR p_names IS NULL OR cardinality(p_names)=0 OR p_idempotency_key IS NULL
+     OR p_idempotency_key IS NULL
      OR p_expires_seconds IS NULL OR p_expires_seconds < 30 OR p_expires_seconds > 3600 THEN
     RETURN jsonb_build_object('state','TECHNICAL_BLOCK','allowed',false,'reason','Invalid publication request');
   END IF;
+  v_resolution := public.output_resolve_source_identity(p_source_type,p_source_ids);
+  IF coalesce((v_resolution->>'allowed')::boolean,false) <> true THEN
+    RETURN v_resolution;
+  END IF;
+  SELECT array_agg(value)
+  INTO v_canonical_names
+  FROM jsonb_array_elements_text(v_resolution->'names') value;
+  v_decision := public.datenschutz_pruefe_ausgabe(
+    v_canonical_names,p_channel,p_requires_photo,p_source_type,p_source_ids[1]
+  );
+  IF coalesce((v_decision->>'allowed')::boolean,false) <> true THEN
+    RETURN v_decision;
+  END IF;
+  IF cardinality(p_source_ids)>1 THEN
+    v_decision := public.datenschutz_pruefe_ausgabe_multi(
+      v_canonical_names,p_channel,p_requires_photo,p_source_type,p_source_ids
+    );
+    IF coalesce((v_decision->>'allowed')::boolean,false) <> true THEN
+      RETURN v_decision;
+    END IF;
+  END IF;
+  v_dataset_hash := v_resolution->>'datasetHash';
   SELECT a INTO v_authorization
   FROM public.output_publication_authorizations a
   WHERE a.idempotency_key=p_idempotency_key;
   IF FOUND THEN
     IF v_authorization.revoked_at IS NULL AND v_authorization.expires_at>now()
        AND v_authorization.source_ids=jsonb_build_array(p_source_ids)
-       AND v_authorization.channel=p_channel THEN
+       AND v_authorization.source_type=p_source_type
+       AND v_authorization.channel=p_channel
+       AND v_authorization.dataset_hash=v_dataset_hash
+       AND v_authorization.list_version=v_decision->>'listVersion' THEN
+      IF EXISTS (
+        SELECT 1 FROM unnest(p_source_ids) s(source_id)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM public.output_publication_facts f
+          WHERE f.source_type=p_source_type AND f.source_id=s.source_id
+            AND f.fact_type='fachlich_bestaetigt'
+            AND f.superseded_at IS NULL
+            AND (f.expires_at IS NULL OR f.expires_at>now())
+        )
+      ) THEN
+        RETURN jsonb_build_object('state','REVIEW_REQUIRED','allowed',false,'reason','Fachliche Bestätigung für alle Datensätze fehlt');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM unnest(p_source_ids) s(source_id)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM public.output_publication_facts f
+          WHERE f.source_type=p_source_type AND f.source_id=s.source_id
+            AND f.fact_type='redaktionelle_freigabe'
+            AND f.channel=p_channel AND f.superseded_at IS NULL
+            AND (f.expires_at IS NULL OR f.expires_at>now())
+        )
+      ) THEN
+        RETURN jsonb_build_object('state','REVIEW_REQUIRED','allowed',false,'reason','Redaktionelle Kanalfreigabe für alle Datensätze fehlt');
+      END IF;
       RETURN jsonb_build_object('state',v_authorization.decision_state,'allowed',v_authorization.decision_state='CLEAR','authorizationId',v_authorization.id,'expiresAt',v_authorization.expires_at);
+    ELSE
+      RETURN jsonb_build_object('state','BLOCKED','allowed',false,'reason','Idempotency key is stale or bound to a different publication');
     END IF;
-  END IF;
-  v_decision := public.datenschutz_pruefe_ausgabe(p_names,p_channel,p_requires_photo,p_source_type,p_source_ids[1]);
-  IF coalesce((v_decision->>'allowed')::boolean,false) <> true THEN
-    RETURN v_decision;
   END IF;
   IF EXISTS (
     SELECT s.source_id
@@ -477,10 +681,6 @@ BEGIN
   ) THEN
     RETURN jsonb_build_object('state','REVIEW_REQUIRED','allowed',false,'reason','Redaktionelle Kanalfreigabe für alle Datensätze fehlt');
   END IF;
-  v_dataset_hash := 'sha256-' || encode(digest(
-    p_source_type || '|' || array_to_string(p_source_ids,'|') || '|' ||
-    array_to_string(p_names,'|') || '|' || p_channel,
-  'sha256'), 'hex');
   v_expiry := now() + make_interval(secs=>p_expires_seconds);
   INSERT INTO public.output_publication_authorizations(
     idempotency_key,source_type,source_ids,channel,dataset_hash,list_version,source_hash,
@@ -619,6 +819,71 @@ $$;
 REVOKE ALL ON FUNCTION public.output_revoke_authorization(uuid,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.output_revoke_authorization(uuid,text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.output_authorization_is_current(
+  p_authorization public.output_publication_authorizations
+) RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  v_source_ids text[];
+  v_resolution jsonb;
+  v_source text;
+  v_list_hash text;
+BEGIN
+  IF p_authorization.revoked_at IS NOT NULL
+     OR p_authorization.expires_at<=now()
+     OR p_authorization.decision_state<> 'CLEAR' THEN
+    RETURN false;
+  END IF;
+  v_list_hash := public.output_privacy_list_hash();
+  IF v_list_hash IS NULL OR v_list_hash<>p_authorization.list_version THEN
+    RETURN false;
+  END IF;
+  SELECT array_agg(value)
+  INTO v_source_ids
+  FROM jsonb_array_elements_text(p_authorization.source_ids) value;
+  v_resolution := public.output_resolve_source_identity(p_authorization.source_type,v_source_ids);
+  IF coalesce((v_resolution->>'allowed')::boolean,false) <> true
+     OR v_resolution->>'datasetHash'<>p_authorization.dataset_hash THEN
+    RETURN false;
+  END IF;
+  FOREACH v_source IN ARRAY v_source_ids LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM public.output_publication_facts f
+      WHERE f.source_type=p_authorization.source_type AND f.source_id=v_source
+        AND f.fact_type='fachlich_bestaetigt'
+        AND f.superseded_at IS NULL
+        AND (f.expires_at IS NULL OR f.expires_at>now())
+    ) THEN
+      RETURN false;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.output_publication_facts f
+      WHERE f.source_type=p_authorization.source_type AND f.source_id=v_source
+        AND f.fact_type='redaktionelle_freigabe'
+        AND f.channel=p_authorization.channel
+        AND f.superseded_at IS NULL
+        AND (f.expires_at IS NULL OR f.expires_at>now())
+    ) THEN
+      RETURN false;
+    END IF;
+  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM public.output_delivery_revocations r
+    WHERE r.revoked_at>p_authorization.granted_at
+      AND (r.channel IS NULL OR r.channel=p_authorization.channel)
+      AND (r.source_id IS NULL OR r.source_id=ANY(v_source_ids))
+  ) THEN
+    RETURN false;
+  END IF;
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.output_authorization_is_current(public.output_publication_authorizations) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.output_007b1_block_achievement_insert()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
@@ -641,10 +906,8 @@ BEGIN
      AND NOT EXISTS (
        SELECT 1 FROM public.output_publication_authorizations a
        WHERE a.channel='social'
-         AND a.decision_state='CLEAR'
-         AND a.revoked_at IS NULL
-         AND a.expires_at>now()
          AND a.source_ids ? NEW.id::text
+         AND public.output_authorization_is_current(a)
      ) THEN
     RAISE EXCEPTION 'Public achievement publication is blocked until server-side privacy verification is activated.';
   END IF;
@@ -662,10 +925,8 @@ BEGIN
      AND NOT EXISTS (
        SELECT 1 FROM public.output_publication_authorizations a
        WHERE a.channel IN ('events','digital_signage','print','presse','homepage','social','social_media')
-         AND a.decision_state='CLEAR'
-         AND a.revoked_at IS NULL
-         AND a.expires_at>now()
          AND a.source_ids ? NEW.id::text
+         AND public.output_authorization_is_current(a)
      ) THEN
     RAISE EXCEPTION 'Result publication is blocked until server-side privacy verification is available.';
   END IF;
@@ -684,13 +945,13 @@ BEGIN
   END IF;
   IF TG_OP = 'UPDATE' AND NEW.status IS DISTINCT FROM OLD.status
      AND NEW.status::text IN ('Freigegeben','Veröffentlicht','Teilweise freigegeben') THEN
+    PERFORM pg_advisory_xact_lock(hashtext('output-achievement-'||NEW.id::text));
     IF NOT EXISTS (
-      SELECT 1 FROM public.output_publication_authorizations a
+      SELECT 1
+      FROM public.output_publication_authorizations a
       WHERE a.channel='social'
-        AND a.decision_state='CLEAR'
-        AND a.revoked_at IS NULL
-        AND a.expires_at>now()
         AND a.source_ids ? NEW.id::text
+        AND public.output_authorization_is_current(a)
     ) THEN
       RAISE EXCEPTION 'Direct achievement publication bypass is prohibited.';
     END IF;
@@ -713,10 +974,8 @@ BEGIN
   IF NEW.status = 'veroeffentlicht'
      AND NOT EXISTS (
        SELECT 1 FROM public.output_publication_authorizations a
-       WHERE a.decision_state='CLEAR'
-         AND a.revoked_at IS NULL
-         AND a.expires_at>now()
-         AND a.source_ids ? NEW.id::text
+       WHERE a.source_ids ? NEW.id::text
+         AND public.output_authorization_is_current(a)
      ) THEN
     RAISE EXCEPTION 'Direct result publication bypass is prohibited.';
   END IF;
@@ -729,5 +988,90 @@ DROP TRIGGER IF EXISTS output_007b1_authorized_result_publication ON public.comp
 CREATE TRIGGER output_007b1_authorized_result_publication
 BEFORE INSERT OR UPDATE ON public.competition_results
 FOR EACH ROW EXECUTE FUNCTION public.output_007b1_authorized_result_publication();
+
+CREATE OR REPLACE FUNCTION public.output_007b1_revoke_on_privacy_list_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.output_publication_authorizations
+     SET revoked_at=now(),
+         revoke_reason='Negative list or privacy decision changed'
+   WHERE revoked_at IS NULL;
+  UPDATE public.output_delivery_tokens
+     SET revoked_at=now()
+   WHERE revoked_at IS NULL;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.output_007b1_revoke_on_privacy_list_change() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS output_007b1_revoke_authorizations_on_list_change ON public.datenschutz_widerspruch;
+CREATE TRIGGER output_007b1_revoke_authorizations_on_list_change
+AFTER INSERT OR UPDATE OR DELETE ON public.datenschutz_widerspruch
+FOR EACH STATEMENT EXECUTE FUNCTION public.output_007b1_revoke_on_privacy_list_change();
+
+CREATE OR REPLACE FUNCTION public.output_007b1_revoke_on_fact_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE v_source_type text; v_source_id text; v_channel text;
+BEGIN
+  v_source_type := coalesce(NEW.source_type,OLD.source_type);
+  v_source_id := coalesce(NEW.source_id,OLD.source_id);
+  v_channel := coalesce(NEW.channel,OLD.channel);
+  UPDATE public.output_publication_authorizations a
+     SET revoked_at=now(),
+         revoke_reason='Publication fact or editorial decision changed'
+   WHERE a.revoked_at IS NULL
+     AND a.source_type=v_source_type
+     AND a.source_ids ? v_source_id
+     AND (v_channel IS NULL OR a.channel=v_channel);
+  UPDATE public.output_delivery_tokens t
+     SET revoked_at=now()
+   FROM public.output_publication_authorizations a
+   WHERE t.authorization_id=a.id
+     AND t.revoked_at IS NULL
+     AND a.source_type=v_source_type
+     AND a.source_ids ? v_source_id
+     AND (v_channel IS NULL OR a.channel=v_channel);
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.output_007b1_revoke_on_fact_change() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS output_007b1_revoke_authorizations_on_fact_change ON public.output_publication_facts;
+CREATE TRIGGER output_007b1_revoke_authorizations_on_fact_change
+AFTER INSERT OR UPDATE OR DELETE ON public.output_publication_facts
+FOR EACH ROW EXECUTE FUNCTION public.output_007b1_revoke_on_fact_change();
+
+CREATE OR REPLACE FUNCTION public.output_007b1_revoke_on_editorial_decision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.output_publication_authorizations a
+     SET revoked_at=now(),
+         revoke_reason='Editorial identity decision changed'
+   WHERE a.revoked_at IS NULL
+     AND a.source_type=coalesce(NEW.source_type,OLD.source_type)
+     AND a.source_ids ? coalesce(NEW.source_id,OLD.source_id)
+     AND a.channel=coalesce(NEW.channel,OLD.channel);
+  UPDATE public.output_delivery_tokens t
+     SET revoked_at=now()
+   FROM public.output_publication_authorizations a
+   WHERE t.authorization_id=a.id
+     AND t.revoked_at IS NULL
+     AND a.source_type=coalesce(NEW.source_type,OLD.source_type)
+     AND a.source_ids ? coalesce(NEW.source_id,OLD.source_id)
+     AND a.channel=coalesce(NEW.channel,OLD.channel);
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.output_007b1_revoke_on_editorial_decision() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS output_007b1_revoke_authorizations_on_editorial_decision ON public.datenschutz_abgleich_entscheidungen;
+CREATE TRIGGER output_007b1_revoke_authorizations_on_editorial_decision
+AFTER INSERT OR UPDATE OR DELETE ON public.datenschutz_abgleich_entscheidungen
+FOR EACH ROW EXECUTE FUNCTION public.output_007b1_revoke_on_editorial_decision();
 
 COMMIT;

@@ -1230,6 +1230,27 @@ function podiumOutputDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function podiumPrepareServerDelivery(viewModel, channel, payload) {
+  if (typeof datenschutzPrepareOutputDelivery !== 'function') {
+    throw new Error('Serverseitige Ausgabeberechtigung ist nicht verfügbar.');
+  }
+  const names = [...new Set((viewModel?.results || []).flatMap(result =>
+    (result.participants || []).map(person => String(person.name || '').trim()).filter(Boolean)
+  ))];
+  const sourceIds = [...new Set((viewModel?.results || [])
+    .map(result => String(result.id || '').trim())
+    .filter(Boolean))];
+  const requiresPhoto = (viewModel?.results || []).some(result => Boolean(result.selectedMedia));
+  return datenschutzPrepareOutputDelivery({
+    names,
+    sourceIds,
+    sourceType: 'competition_result',
+    channel,
+    requiresPhoto,
+    payload
+  });
+}
+
 async function podiumApprovedProfileMedia(vm, definition, channel, competition) {
   const names = vm.results.flatMap(result =>
     result.participants.map(participant => participant.name)
@@ -1688,6 +1709,23 @@ function openPodiumOutput(competitionId) {
         mediaSelect.value,
         motionSelect.checked
       );
+      if (typeof datenschutzPrepareOutputDelivery !== 'function') {
+        throw new Error('Serverseitige Ausgabeberechtigung ist nicht verfügbar.');
+      }
+      await datenschutzPrepareOutputDelivery({
+        names: [...new Set(viewModel.results.flatMap(result =>
+          result.participants.map(person => String(person.name || '').trim()).filter(Boolean)
+        ))],
+        sourceIds: viewModel.results.map(result => String(result.id || '').trim()).filter(Boolean),
+        sourceType: 'competition_result',
+        channel: format === 'print-a3-landscape'
+          ? 'print'
+          : ['feed-4x5', 'reel-9x16'].includes(format)
+            ? 'social'
+            : 'events',
+        requiresPhoto: viewModel.results.some(result => Boolean(result.selectedMedia)),
+        payload: JSON.stringify(viewModel)
+      });
       if (version !== previewVersion) return;
       restoreCrops(viewModel);
       previewArea.replaceChildren();
@@ -1752,6 +1790,12 @@ function openPodiumOutput(competitionId) {
         podiumOpenError('Der Instagram-Beitrag konnte nicht exportiert werden.');
         return;
       }
+      try {
+        await podiumPrepareServerDelivery(currentViewModel, 'social', blob);
+      } catch (error) {
+        podiumOpenError(error.message || 'Serverseitige Ausgabeberechtigung fehlgeschlagen.');
+        return;
+      }
       podiumOutputDownload(blob, 'slzb-podium-instagram.png');
     } else if (currentViewModel.format === 'print-a3-landscape') {
       const frame = previewArea.querySelector('iframe');
@@ -1765,12 +1809,28 @@ function openPodiumOutput(competitionId) {
         podiumOpenError('Die Angaben sind für das A3-Layout zu umfangreich und können nicht vollständig gedruckt werden.');
         return;
       }
+      try {
+        await podiumPrepareServerDelivery(currentViewModel, 'print', screenHtml);
+      } catch (error) {
+        podiumOpenError(error.message || 'Serverseitige Ausgabeberechtigung fehlgeschlagen.');
+        return;
+      }
       frame.contentWindow.focus();
       frame.contentWindow.print();
     } else {
       const blob = new Blob([screenHtml], { type: 'text/html;charset=utf-8' });
       const filename = currentViewModel.format === 'reel-9x16'
         ? 'slzb-podium-reel.html' : 'slzb-podium-schulmonitor.html';
+      try {
+        await podiumPrepareServerDelivery(
+          currentViewModel,
+          currentViewModel.format === 'reel-9x16' ? 'social' : 'events',
+          blob
+        );
+      } catch (error) {
+        podiumOpenError(error.message || 'Serverseitige Ausgabeberechtigung fehlgeschlagen.');
+        return;
+      }
       podiumOutputDownload(blob, filename);
     }
   });
@@ -1795,6 +1855,7 @@ if (typeof window !== 'undefined') {
   window.createPodiumPrintHtml = createPodiumPrintHtml;
   window.podiumOutputFrame = podiumOutputFrame;
   window.podiumOutputDownload = podiumOutputDownload;
+  window.podiumPrepareServerDelivery = podiumPrepareServerDelivery;
   window.openPodiumOutput = openPodiumOutput;
 }
 if (typeof module !== 'undefined' && module.exports) {
@@ -1802,6 +1863,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PODIUM_FORMATS,
     podiumOutputFrame,
     podiumOutputDownload,
+    podiumPrepareServerDelivery,
     createPodiumOutputViewModel,
     createPodiumScreenHtml,
     createPodiumPrintHtml,
