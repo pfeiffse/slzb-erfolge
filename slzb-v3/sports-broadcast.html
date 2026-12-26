@@ -1076,6 +1076,37 @@ function broadcastTargetBlocked(){
   `;
 }
 
+async function broadcastValidateConnectedDelivery(){
+  const token=broadcastParam('deliveryToken');
+  const monitorId=broadcastParam('monitorId');
+  const contentHash=broadcastParam('contentHash');
+  if(!token||!monitorId||!contentHash||!window.Backend?.client){
+    broadcastTargetBlocked();
+    return false;
+  }
+  try{
+    const {data,error}=await Backend.client.rpc('output_validate_delivery',{
+      p_token:token,
+      p_monitor_id:monitorId,
+      p_content_hash:contentHash
+    });
+    if(error||data?.allowed!==true||data?.state!== 'CLEAR'){
+      broadcastTargetBlocked();
+      return false;
+    }
+    return true;
+  }catch{
+    broadcastTargetBlocked();
+    return false;
+  }
+}
+
+setInterval(()=>{
+  if(broadcastParam('deliveryToken')){
+    broadcastValidateConnectedDelivery();
+  }
+},30000);
+
 function broadcastTargetError(message){
   root.innerHTML=`
     <section class="empty">
@@ -1102,6 +1133,7 @@ function broadcastTargetResultLabel(result){
 }
 
 async function loadTargetAthleteMode(){
+  if(!(await broadcastValidateConnectedDelivery())) return;
   const athleteId=broadcastParam('athleteId');
   const competitionId=broadcastParam('competitionId');
   const format=broadcastTargetFormat();
@@ -1763,6 +1795,7 @@ function nextTeamScene(){
 }
 
 async function loadTargetTeamMode(){
+  if(!(await broadcastValidateConnectedDelivery())) return;
   const competitionId=
     broadcastParam('competitionId');
 

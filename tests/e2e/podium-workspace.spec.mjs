@@ -914,6 +914,18 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
     await page.addScriptTag({ path: path.join(root, script) });
   }
   await page.evaluate(async () => {
+    window.Auth = { canDo: () => true };
+    window.pruefeDatenschutzKanal = async names => ({
+      allowed: true,
+      state: 'CLEAR',
+      status: 'CLEAR',
+      decisions: (names || []).map(name => ({
+        name,
+        status: 'CLEAR',
+        nameBlocked: false,
+        photoBlocked: false
+      }))
+    });
     window.ladeLogo = async () => {
       const image = new Image();
       image.src = new URL("/slzb-v3/slzb-logo.png", location.origin).href;
@@ -961,7 +973,7 @@ test(`Trainer erstellt ein Podium aus der Veranstaltungsübersicht (${device})`,
       allowed: true,
       decisions: names.map(name => ({ name, nameBlocked: false, photoBlocked: false }))
     });
-    window.Auth = { rolle: () => "trainer", id: () => "synthetic-trainer" };
+    window.Auth = { rolle: () => "trainer", id: () => "synthetic-trainer", canDo: () => true };
     window.SLZB_DB = { erfolge: [] };
     for (const name of [
       "renderNeueMeldung", "renderErgebnisErfassung", "renderMeineMeldungen",
@@ -1420,6 +1432,7 @@ test("Broadcast Studio separates result and editorial sources and blocks unappro
   for (const script of [
     "slzb-v3/app.js",
     "slzb-v3/features/events/competition-result-view-model.js",
+    "slzb-v3/features/privacy/privacy.js",
     "slzb-v3/features/output/podium-output.js",
     "slzb-v3/features/output/sports-story-output.js",
     "slzb-v3/features/output/broadcast-studio.js"
@@ -1463,6 +1476,12 @@ test("Broadcast Studio separates result and editorial sources and blocks unappro
     window._competitionsVerwaltung = [];
     window.ladeCompetitionVerwaltung = async () => {};
     window.Auth = { canDo: () => true };
+    window.pruefeDatenschutzKanal = async names => ({
+      allowed: true,
+      state: 'CLEAR',
+      status: 'CLEAR',
+      decisions: (names || []).map(name => ({ name, status: 'CLEAR', nameBlocked: false, photoBlocked: false }))
+    });
     window.DB = {
       getErfolge: async () => reports,
       getErfolgById: async id => reports.find(report => report.id === id) || null

@@ -267,7 +267,8 @@ test('privacy checks do not reuse a stale in-memory list cache', async () => {
     /\(jetzt - _dsCacheTime\) < 5 \* 60 \* 1000/,
     'privacy decisions must reload the list rather than trust a stale cache'
   );
-  assert.match(privacySource, /Backend\.client\.rpc\(\s*'datenschutz_pruefe_ausgabe'/);
+  assert.match(privacySource, /datenschutz_pruefe_ausgabe_multi/);
+  assert.match(privacySource, /datenschutz_pruefe_ausgabe/);
   assert.match(matchingSource, /decision\.list_version === listVersion/);
   assert.match(matchingSource, /decision\.source_hash === sourceHash/);
 });

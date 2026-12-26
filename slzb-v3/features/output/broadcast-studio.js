@@ -172,7 +172,13 @@ async function broadcastMeldungAusgabeErstellen(format) {
     const privacy = await pruefeDatenschutzKanal(names, channel, {
       requiresPhoto: true,
       sourceType: 'achievement',
-      sourceId: achievementId
+      sourceId: achievementId,
+      sourceIds: [
+        achievementId,
+        ...(meldung.achievementResults || [])
+          .map(result => String(result?.id || result?.result_id || '').trim())
+          .filter(Boolean)
+      ]
     });
     if (!privacy.allowed) {
       throw new Error('Datenschutzprüfung verhindert die Broadcast-Ausgabe.');
@@ -3793,7 +3799,8 @@ async function broadcastTeamAusgabeErzeugen() {
         requiresPhoto:
           usesPhoto,
         sourceType: 'competition',
-        sourceId: competitionId
+        sourceId: competitionId,
+        sourceIds: [competitionId]
       }
     );
 

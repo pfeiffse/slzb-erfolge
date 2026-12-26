@@ -666,9 +666,8 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
 
   await page.evaluate(manifest => localStorage.setItem("reference-layout-test", JSON.stringify(manifest)), fixture.manifest);
   await page.goto("/slzb-v3/sports-broadcast.html?mode=manifest&manifestId=reference-layout-test");
-  await expect(page.locator("#root .reference-result")).toBeVisible();
-  expect(await page.locator("#root .reference-result").evaluate(node => node.outerHTML))
-    .toBe(fixture.resultPreview);
+  await expect(page.locator("body")).toContainText("Öffentliche Broadcast-Ausgaben bleiben gesperrt");
+  await expect(page.locator("#root .reference-result")).toHaveCount(0);
 
   await page.route("**/slzb-v3/config.js", route => route.fulfill({
     contentType: "application/javascript",
@@ -686,7 +685,6 @@ test("event previews, monitor HTML and result broadcast reuse the same layouts",
     return route.fulfill({ json: values[table] || [] });
   });
   await page.goto("/slzb-v3/sports-broadcast.html?mode=athlete&athleteId=p1&competitionId=event&format=events");
-  await expect(page.locator("#root .reference-athlete")).toBeVisible();
-  expect(await page.locator("#root .reference-athlete").evaluate(node => node.outerHTML))
-    .toBe(fixture.athletePreview);
+  await expect(page.locator("body")).toContainText("Öffentliche Broadcast-Ausgaben bleiben gesperrt");
+  await expect(page.locator("#root .reference-athlete")).toHaveCount(0);
 });

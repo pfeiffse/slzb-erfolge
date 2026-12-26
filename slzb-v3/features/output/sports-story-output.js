@@ -1592,7 +1592,10 @@ function openSportsStoryOutput(competitionId, initialStoryType = 'single-result'
       const privacy = await pruefeDatenschutzKanal(names, channel, {
         requiresPhoto: currentViewModel.results.some(result => Boolean(result.selectedMedia)),
         sourceType: 'competition_result',
-        sourceId: currentViewModel.results[0]?.id || ''
+        sourceId: currentViewModel.results[0]?.id || '',
+        sourceIds: currentViewModel.results
+          .map(result => String(result?.id || '').trim())
+          .filter(Boolean)
       });
       if (!privacy.allowed) {
         throw new Error('Datenschutzprüfung verhindert die Sports-Story-Ausgabe.');

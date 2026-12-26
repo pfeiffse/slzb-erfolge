@@ -1241,10 +1241,14 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
     vm.results?.[0]?.id ||
     competition?.id ||
     '';
+  const privacySourceIds = (vm.results || [])
+    .map(result => String(result?.id || '').trim())
+    .filter(Boolean);
   const nameCheck = await pruefeDatenschutzKanal(names, channel, {
     requiresPhoto: false,
     sourceType: 'competition_result',
-    sourceId: privacySourceId
+    sourceId: privacySourceId,
+    sourceIds: privacySourceIds
   });
   if (!nameCheck.allowed) {
     if (typeof zeigeDatenschutzAusgabeSperre === 'function') {
@@ -1277,7 +1281,10 @@ async function podiumApprovedProfileMedia(vm, definition, channel, competition) 
   const photoCheck = await pruefeDatenschutzKanal(names, channel, {
     requiresPhoto: true,
     sourceType: 'competition_result',
-    sourceId: vm.results?.[0]?.id || competition?.id || ''
+    sourceId: vm.results?.[0]?.id || competition?.id || '',
+    sourceIds: (vm.results || [])
+      .map(result => String(result?.id || '').trim())
+      .filter(Boolean)
   });
   const photoAllowed = new Set(
     (photoCheck.decisions || [])
@@ -1350,7 +1357,10 @@ async function podiumApprovedEventMediaByResultId(vm, definition, channel, compe
   const photoCheck = await pruefeDatenschutzKanal(names, channel, {
     requiresPhoto: true,
     sourceType: 'competition_result',
-    sourceId: vm.results?.[0]?.id || competition?.id || ''
+    sourceId: vm.results?.[0]?.id || competition?.id || '',
+    sourceIds: vm.results
+      .map(result => String(result?.id || '').trim())
+      .filter(Boolean)
   });
   const identityByName = new Map();
   for (const person of allPeople) {

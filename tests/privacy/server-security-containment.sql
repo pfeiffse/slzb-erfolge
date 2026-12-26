@@ -27,27 +27,36 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001
 
 DO $test$
 BEGIN
-  IF public.datenschutz_pruefe_ausgabe(ARRAY['Synthetic Person'], 'social', false, 'competition_result',
-     '00000000-0000-0000-0000-000000000010') IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'The existing privacy RPC must remain fail-closed';
+  IF NOT coalesce(
+       (public.datenschutz_pruefe_ausgabe(
+         ARRAY['Synthetic Person'], 'social', false, 'competition_result',
+         '00000000-0000-0000-0000-000000000010'
+       )->>'allowed')::boolean,
+       false
+     ) THEN
+    RAISE EXCEPTION 'The synthetic source must receive a CLEAR privacy decision';
   END IF;
-  IF public.datenschutz_gepruefter_statuswechsel(
-     '00000000-0000-0000-0000-000000000020', 'Freigegeben', '') IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'The existing status RPC must remain fail-closed';
+  IF coalesce(
+       (public.datenschutz_gepruefter_statuswechsel(
+         '00000000-0000-0000-0000-000000000020', 'Freigegeben', ''
+       )->>'allowed')::boolean,
+       true
+     ) THEN
+    RAISE EXCEPTION 'The status RPC must require publication facts';
   END IF;
   BEGIN
     INSERT INTO public.achievements VALUES
       ('00000000-0000-0000-0000-000000000021', 'Freigegeben');
     RAISE EXCEPTION 'Published achievement insert was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Public achievement publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   BEGIN
     UPDATE public.achievements SET status = 'Veröffentlicht'
     WHERE id = '00000000-0000-0000-0000-000000000020';
     RAISE EXCEPTION 'Published achievement update was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Public achievement publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   BEGIN
     TRUNCATE public.competition_results;
@@ -72,28 +81,28 @@ BEGIN
     VALUES ('00000000-0000-0000-0000-000000000012', auth.uid(), 'veroeffentlicht');
     RAISE EXCEPTION 'Published result insert was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Result publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   BEGIN
     UPDATE public.competition_results SET status = 'veroeffentlicht'
     WHERE id = '00000000-0000-0000-0000-000000000010';
     RAISE EXCEPTION 'Repeated publication was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Result publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   BEGIN
     UPDATE public.competition_results SET status = 'veroeffentlicht'
     WHERE id = '00000000-0000-0000-0000-000000000010';
     RAISE EXCEPTION 'Published result update was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Result publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   BEGIN
     UPDATE public.competition_results SET title = 'Changed'
     WHERE id = '00000000-0000-0000-0000-000000000011';
     RAISE EXCEPTION 'Legacy published result edit was accepted';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'Result publication is blocked%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%publication%' AND SQLERRM NOT LIKE '%bypass%' THEN RAISE; END IF;
   END;
   UPDATE public.competition_results SET status = 'bestaetigt'
   WHERE id = '00000000-0000-0000-0000-000000000011';

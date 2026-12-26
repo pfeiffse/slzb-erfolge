@@ -877,14 +877,37 @@ async function pruefeDatenschutzKanal(
   if (localAllowed && !options.localReviewOnly) {
     try {
       if (!Backend?.client) throw new Error('Backend unavailable');
-      const { data, error } = await Backend.client.rpc('datenschutz_pruefe_ausgabe', {
-        p_names: names,
-        p_channel: channel,
-        p_requires_photo: requiresPhoto,
-        p_source_type: options.sourceType || null,
-        p_source_id: options.sourceId ? String(options.sourceId) : null
-      });
-      if (error || data !== true) throw new Error('Server verification unavailable');
+      const sourceIds =
+        (Array.isArray(options.sourceIds)
+          ? options.sourceIds
+          : [options.sourceId])
+          .map(value => String(value || '').trim())
+          .filter(Boolean);
+      if (!sourceIds.length) {
+        throw new Error('Eine eindeutige servergebundene Quell-ID ist erforderlich.');
+      }
+      const rpcName = sourceIds.length > 1
+        ? 'datenschutz_pruefe_ausgabe_multi'
+        : 'datenschutz_pruefe_ausgabe';
+      const rpcArgs = sourceIds.length > 1
+        ? {
+            p_names: names,
+            p_channel: channel,
+            p_requires_photo: requiresPhoto,
+            p_source_type: options.sourceType || null,
+            p_source_ids: sourceIds
+          }
+        : {
+            p_names: names,
+            p_channel: channel,
+            p_requires_photo: requiresPhoto,
+            p_source_type: options.sourceType || null,
+            p_source_id: sourceIds[0]
+          };
+      const { data, error } = await Backend.client.rpc(rpcName, rpcArgs);
+      if (error || !data || data.allowed !== true || data.state !== 'CLEAR') {
+        throw new Error('Server verification unavailable');
+      }
     } catch {
       const blockedDecisions = names.map(name => ({
         name,

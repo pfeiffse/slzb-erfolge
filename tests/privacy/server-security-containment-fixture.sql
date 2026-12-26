@@ -12,10 +12,55 @@ CREATE TYPE public.achievement_status AS ENUM (
   'Entwurf', 'Freigegeben', 'Veröffentlicht', 'Teilweise freigegeben'
 );
 CREATE TABLE public.profiles (user_id uuid PRIMARY KEY, active boolean, role text);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname='app_role' AND typnamespace='public'::regnamespace) THEN
+    CREATE TYPE public.app_role AS ENUM (
+      'trainer','mitarbeiter','schueler','redaktion','oea','datenschutz','admin'
+    );
+  END IF;
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.slzb_user_active()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.profiles WHERE user_id=auth.uid() AND active=true)
+$$;
+CREATE OR REPLACE FUNCTION public.slzb_has_role(p_roles public.app_role[])
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE user_id=auth.uid() AND active=true
+      AND role::public.app_role = ANY(p_roles)
+  )
+$$;
 GRANT SELECT ON public.profiles TO authenticated;
 CREATE TABLE public.datenschutz_widerspruch (id uuid PRIMARY KEY);
+ALTER TABLE public.datenschutz_widerspruch
+  ADD COLUMN vorname text,
+  ADD COLUMN nachname text,
+  ADD COLUMN name_print boolean DEFAULT false,
+  ADD COLUMN name_presse boolean DEFAULT false,
+  ADD COLUMN name_homepage boolean DEFAULT false,
+  ADD COLUMN name_events boolean DEFAULT false,
+  ADD COLUMN name_social boolean DEFAULT false,
+  ADD COLUMN foto_print boolean DEFAULT false,
+  ADD COLUMN foto_presse boolean DEFAULT false,
+  ADD COLUMN foto_homepage boolean DEFAULT false,
+  ADD COLUMN foto_events boolean DEFAULT false,
+  ADD COLUMN foto_social boolean DEFAULT false,
+  ADD COLUMN schuljahr text;
 CREATE TABLE public.achievements (id uuid PRIMARY KEY, status public.achievement_status);
 CREATE TABLE public.achievement_participants (id uuid PRIMARY KEY);
+ALTER TABLE public.achievement_participants
+  ADD COLUMN achievement_id uuid,
+  ADD COLUMN anzeigename text,
+  ADD COLUMN profil_id uuid;
+CREATE TABLE public.athleten_profile (
+  id uuid PRIMARY KEY,
+  name text,
+  vorname text,
+  nachname text
+);
 CREATE TABLE public.achievement_media (id uuid PRIMARY KEY);
 ALTER TABLE public.achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.achievement_participants ENABLE ROW LEVEL SECURITY;

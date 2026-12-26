@@ -48,6 +48,7 @@ try {
     'supabase/migrations/20261225211000_output_007b1_security_fixes.sql',
     'supabase/migrations/20261225220000_output_007b1_server_security_containment.sql',
     'supabase/migrations/20261225220000_output_007b1_server_security_containment.sql',
+    'supabase/migrations/20261226070000_output007b1_architecture_completion.sql',
     'tests/privacy/server-security-containment.sql'
   ];
   const sql = files.map(file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'))

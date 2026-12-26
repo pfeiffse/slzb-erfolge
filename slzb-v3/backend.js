@@ -724,7 +724,7 @@ const DB = {
           p_comment: kommentar || ''
         }
       );
-      if (error || data !== true) {
+      if (error || !data || data.allowed !== true || data.state !== 'CLEAR') {
         return {
           ok: false,
           fehler: 'Serverseitige Datenschutzfreigabe ist nicht verfügbar. Veröffentlichung bleibt gesperrt.',
